@@ -65,6 +65,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
 - Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime; membuka chat dengan tenant dan membatalkan pesanan yang masih berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
+- Melihat badge unread pada tombol chat jika tenant mengirim pesan ketika panel chat tertutup. Badge direset saat panel dibuka; hitungan berjalan di browser dan tidak disimpan sebagai status baca di database.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
 
 ### 6.2 Mahasiswa Login
@@ -92,6 +93,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Mengubah status order melalui kontrol dashboard: status proses, siap diambil, dan selesai sesuai status awal.
 - Membatalkan pesanan berstatus `Menunggu Verifikasi`, `Menunggu`, atau `Diproses` dengan alasan; aplikasi mencoba mengirim notifikasi WhatsApp ke pembeli.
 - Membuka chat pembeli pada kartu pesanan aktif dan menerima/mengirim pesan realtime.
+- Melihat badge unread per order saat pembeli mengirim pesan ketika panel chat untuk order tersebut tertutup; badge direset saat chat dibuka.
 - Mengelola ketersediaan dan informasi menu tenant pada cakupan akses yang diberikan aplikasi.
 - Membuka/menutup tenant secara manual. Jika jadwal tersedia, status manual berlaku sampai perubahan jadwal berikutnya.
 - Melihat pembaruan status pesanan dan status operasional melalui realtime.
@@ -171,8 +173,16 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Tenant dapat membatalkan order miliknya saat status `Menunggu Verifikasi`, `Menunggu`, atau `Diproses`; perubahan status dan alasan ditulis melalui dashboard dengan pembatasan status/tenant, lalu aplikasi mencoba mengirim notifikasi WhatsApp.
 - Kegagalan notifikasi WhatsApp tidak membatalkan perubahan status database. Pembatalan pembeli juga memperbarui tampilan status setelah RPC berhasil.
 - Chat tersedia dari halaman Cek Pesanan untuk pemegang token dan dari dashboard tenant untuk order aktif. Riwayat dan pengiriman pesan menggunakan RPC; pesan baru menggunakan private Supabase Realtime Broadcast, bukan akses publik `SELECT` langsung ke tabel.
+- Listener chat tetap aktif untuk order yang ditampilkan walaupun panel tertutup. Pesan dari lawan bicara menambah badge unread pada tombol order terkait; membuka panel mereset hitungan. Hitungan hanya state frontend, tidak persisten dan bukan penanda baca lintas perangkat.
 - `order_messages` membatasi pesan hingga 1000 karakter. Tenant hanya boleh mengirim sebagai tenant jika akun Auth adalah pemilik tenant order tersebut.
 - Token order adalah bearer credential untuk tracking, pembatalan guest, akses riwayat chat, dan langganan channel. Siapa pun yang memperoleh token dapat bertindak sebagai pembeli; jangan membagikannya. Implementasi saat ini belum mengikat token ke identitas pembeli atau membuat tiket guest server-side.
+
+### 7.7 Hardening Database dan Rate Limit
+
+- Migration `20261204000000_enterprise_security.sql` membangun ulang policy RLS dan privilege pada tabel profil, tenant, menu, order, detail order, dan chat; migration juga membuat `security_audit_logs` dan mengaktifkan trigger pencegah eskalasi ID/role profil.
+- Migration tersebut membatasi pengiriman chat hingga lima pesan per menit per order dan per peran pengirim, serta membatasi pembuatan order hingga tiga order per menit per nomor telepon yang dinormalisasi.
+- Audit log mencatat percobaan perubahan ID/role profil yang dicegah dan pelanggaran rate limit chat. Penolakan RLS tidak otomatis dicatat oleh trigger tabel; kegagalan tersebut memerlukan pemeriksaan log PostgreSQL/Supabase atau `pgaudit`.
+- Keberadaan migration di repository tidak membuktikan migration sudah diterapkan atau diuji pada Supabase live. Status deployment, policy, trigger, dan rate limit harus diverifikasi pada project target.
 
 ## 8. Alur Bisnis Utama
 
@@ -189,13 +199,13 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 
 ## 9. Kebutuhan Nonfungsional
 
-- **Responsif:** halaman publik dan dashboard harus dapat digunakan pada viewport mobile dan desktop.
+- **Responsif:** halaman publik dan dashboard telah ditinjau untuk viewport mobile dan desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; panel chat memakai tinggi dinamis viewport dan safe-area bawah; tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.
 - **Kredensial guest:** tiket 24 jam disimpan di browser dan masa berlakunya hanya diperiksa di frontend; token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat. Keduanya tidak boleh dianggap setara dengan autentikasi pengguna.
 - **Integritas transaksi:** server menghitung harga, subtotal, status tenant, dan kelayakan item sebelum menyimpan order.
 - **Ketersediaan:** halaman lacak order tetap bersumber dari database ketika WhatsApp tidak tersedia.
-- **SEO:** `Layout.astro` menghasilkan title, description, keywords, canonical path tanpa query string, Open Graph, dan Twitter Card dari props halaman. Sitemap dinamis hanya memuat beranda dan katalog tenant ber-slug yang dapat diakses publik; tenant yang sedang tutup tetap termasuk karena `status_buka` adalah status operasional, bukan status publikasi. `robots.txt` menunjuk ke sitemap dan melarang crawl route privat.
+- **SEO:** `Layout.astro` menghasilkan title, description, keywords, canonical path tanpa query string, Open Graph, dan Twitter Card dari props halaman. Sitemap dinamis memuat beranda, halaman publik `/bantuan`, dan katalog tenant ber-slug; tenant yang sedang tutup tetap termasuk karena `status_buka` adalah status operasional, bukan status publikasi. `robots.txt` menunjuk ke sitemap dan melarang crawl route privat.
 - **Privasi:** gunakan akun, NIM, nomor, token, QRIS, dan bukti sintetis untuk demonstrasi. Jangan menampilkan data produksi.
 
 ## 10. Tech Stack dan Arsitektur
@@ -221,6 +231,8 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Tiket Tamu hanya disimpan di `localStorage`. Frontend memeriksa masa berlaku 24 jam, tetapi Edge Function hanya memeriksa bentuk ID tiket dan tidak memverifikasi kedaluwarsa atau kepemilikan tiket di server.
 - Token order menjadi bearer credential untuk pelacakan, pembatalan oleh pembeli, dan chat. Jika token bocor, pihak lain dapat mengakses kemampuan guest terkait order; pembatasan akses yang lebih kuat perlu mengikat akses ke identitas pembeli atau kredensial khusus.
 - Chat tidak memiliki moderasi, lampiran, atau binding identitas pembeli terpisah. Subscriber yang mengetahui token dapat berlangganan channel order; tenant tetap harus terautentikasi sebagai pemilik untuk mengirim sebagai tenant.
+- Badge unread hanya menghitung pesan realtime dari lawan bicara ketika panel tertutup; hitungan tidak tersimpan dan tidak menghitung pesan yang masuk saat browser/offline.
+- Kontrol hardening, audit, serta rate limit yang didefinisikan pada `20261204000000_enterprise_security.sql` baru efektif pada database setelah migration diterapkan dan diverifikasi. Trigger tabel tidak dapat mencatat semua penolakan RLS, dan IP yang tercatat dapat berupa alamat proxy atau `NULL`.
 - Baileys adalah integrasi WhatsApp tidak resmi dan bergantung pada layanan/sesi eksternal. Perubahan protokol, pemblokiran akun, jaringan, atau gateway dapat memengaruhi notifikasi.
 - Email Auth mahasiswa memakai alamat internal sintetis berbasis NIM untuk autentikasi Supabase; aplikasi tidak mengirim email.
 - Reset password admin mengatur password menjadi NIM dan mengharuskan mahasiswa menggantinya setelah login. Karena NIM mudah diketahui, mekanisme ini berisiko dan sebaiknya diganti dengan kredensial sementara acak untuk produksi.
@@ -253,6 +265,8 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Pesanan dapat dicari melalui token dan menunjukkan status yang tersimpan.
 - Pembeli dapat membatalkan order pada status awal yang diizinkan melalui RPC dan alasan wajib; notifikasi WA pembeli bersifat best-effort.
 - Pembeli dapat membuka chat, memuat riwayat melalui RPC, dan menerima pesan baru melalui private Realtime Broadcast.
+- Pesan masuk dari lawan bicara saat chat tertutup menaikkan badge unread yang sesuai; membuka chat mereset badge. Hitungan tidak bertahan setelah halaman dimuat ulang.
+- Halaman utama, dashboard, tabel, sidebar, dan panel chat telah diuji untuk penggunaan mobile dan desktop; target pengujian harus mencakup viewport sempit dan breakpoint sidebar 768 px.
 - Mahasiswa login dapat auto-fill profil, melihat favorit/riwayat, dan memberi rating serta saran opsional setelah selesai.
 
 ### Tenant
@@ -281,6 +295,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Build Astro lulus.
 - Migration database terpasang dan cron job berjalan pada Supabase target.
 - Migration chat, RPC, policy private Broadcast, dan alur chat diuji pada project Supabase target; keberadaan berkas migration di repository saja tidak membuktikan konfigurasi live.
+- Migration hardening `20261204000000_enterprise_security.sql` harus diverifikasi pada database target; validasi mencakup policy/grant efektif, trigger profil/order, rate limit order/chat, serta keterbatasan audit penolakan RLS.
 - Edge Function pendaftaran mahasiswa dan gateway WhatsApp diuji pada proyek Supabase yang memiliki secret dan konfigurasi runtime sesuai domain aplikasi.
 - `/sitemap.xml` dapat diakses publik dengan URL/key anon dan mencantumkan halaman publik tanpa login/dashboard; policy baca publik `tenants` tersedia.
 - Skenario QRIS/WA tidak berubah hanya karena perubahan dokumentasi atau UI.

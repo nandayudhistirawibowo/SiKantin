@@ -19,6 +19,7 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 - Satu tenant demo dengan jam operasional, menu tersedia, add-on opsional, harga, serta gambar QRIS demo.
 - Satu order demo yang statusnya dapat dilanjutkan dari `Menunggu Verifikasi` ke status berikutnya.
 - Satu Tiket Tamu aktif yang baru dibuat pada browser demo; masa berlaku 24 jam dihitung oleh frontend.
+- Dua sesi browser untuk pembeli dan pemilik tenant, dengan order aktif yang punya tombol chat dan badge unread.
 - Order sintetis terpisah untuk demonstrasi pembatalan pembeli, pembatalan tenant, dan chat. Siapkan konteks tenant login dan token order demo yang cocok tanpa menampilkannya ke proyektor.
 - Satu order demo selesai agar rating, feedback opsional, ringkasan pembeli, dan riwayat tenant dapat diperagakan.
 - Token demo untuk halaman Cek Pesanan.
@@ -29,6 +30,8 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 - Pastikan aplikasi web dan Supabase target dapat diakses.
 - Pastikan Realtime tersedia bila ingin memperlihatkan perubahan langsung.
 - Untuk demo Chat Realtime, migration `20261203000003_order_messages_chat.sql` harus diterapkan dan policy private channel/RPC harus berfungsi pada Supabase demo. Siapkan pembeli dan pemilik tenant dalam dua sesi browser.
+- Untuk memperagakan Unread Badge, pastikan kedua sesi sudah berlangganan, panel penerima ditutup sebelum pesan dikirim, lalu buka panel untuk menunjukkan counter direset.
+- Jika mempresentasikan rate limit/audit dari migration `20261204000000_enterprise_security.sql`, pastikan migration dan grants/policy terkait telah diverifikasi pada project demo; jangan menganggap file migration berarti kontrol sudah aktif.
 - Migration pembatalan `20261203000001_cancel_guest_order.sql` serta Edge Functions `notify-buyer-cancelled` dan `notify-order-rejected` perlu tersedia bila akan mendemokan notifikasinya.
 - Untuk demo pengiriman WA, gateway dan sesi uji harus sudah aktif. Jangan melakukan login ulang atau mengubah sesi Baileys di tengah presentasi.
 - Akun mahasiswa demo memakai NIM sebagai password awal. Siapkan password baru untuk menggantinya melalui Profil; tidak ada email aktivasi atau reset password.
@@ -54,7 +57,7 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 | 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan nomor pesanan, nomor antrean, token secara privat, status dan estimasi pada halaman cek. | “Token melacak order dan juga membuka akses guest untuk pembatalan/chat; token harus diperlakukan seperti rahasia.” |
 | 3:00–3:55 | Dashboard tenant | Buka order demo; tunjukkan badge Ambil/Antar, alamat/estimasi, metode bayar, dan alur status QRIS/tunai. Demonstrasikan pembatalan tenant pada order yang sudah disiapkan bila waktu memungkinkan. | “Tenant mengelola order, dapat membatalkan status yang diizinkan dengan alasan, dan mencoba mengirim WhatsApp. Pendapatan mengecualikan order batal.” |
 | 3:55–4:40 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan; tunjukkan status setelah RPC berhasil. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
-| 4:40–5:25 | Chat Realtime | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi; kirim satu pesan dari masing-masing sisi dan tunjukkan kemunculan langsung. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Chat bergantung pada token order dan bukan sistem moderasi.” |
+| 4:40–5:25 | Chat Realtime dan Unread Badge | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi. Kirim pesan; tunjukkan pesan muncul langsung, lalu biarkan panel penerima tertutup untuk memperlihatkan badge merah bertambah. Buka panel dan tunjukkan badge kembali nol. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Unread Badge memberi sinyal visual per order saat panel tertutup, lalu direset ketika dibuka. Hitungannya frontend, bukan status baca yang tersimpan di database.” |
 | 5:25–5:55 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
 | 5:55–6:35 | Login mahasiswa | Tunjukkan profil, data checkout auto-fill, favorit, atau riwayat. | “Mahasiswa login memperoleh pengalaman personal; checkout guest tetap tersedia.” |
 | 6:35–7:15 | Admin dan jadwal | Tunjukkan pengelolaan tenant/menu/jadwal. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin mengelola konfigurasi; verifikasi transaksi QRIS tetap dilakukan tenant.” |
@@ -74,15 +77,18 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - Tenant memperoleh dashboard untuk melihat order dan mengatur status.
 - Tiket Tamu membantu mengisi identitas guest; checkout juga menyediakan QRIS/tunai, Ambil/Antar, alamat delivery, dan estimasi jam WIB.
 - Pembeli dan tenant dapat membatalkan order dengan batas status dan alasan; pembeli dapat chat dengan tenant melalui panel realtime.
+- Unread Badge menampilkan jumlah pesan realtime dari lawan bicara ketika panel chat tertutup, sehingga pesan tidak luput terlihat saat pengguna mengelola order lain.
 - Add-on dan harga tambahannya tampil di rincian item order; perubahan order disinkronkan melalui Supabase Realtime antartab.
 - Pembeli dapat memberi rating dan feedback opsional setelah order selesai; tenant melihatnya pada riwayat order selesai.
 - Filter statistik tenant menggunakan periode Hari Ini, 7 Hari Terakhir, atau Bulan Ini dalam tanggal WIB.
+- UI telah diuji responsif untuk perangkat mobile dan desktop, termasuk drawer sidebar mahasiswa, tabel tenant yang dapat digeser horizontal, tombol aksi yang mudah disentuh, serta panel chat mobile dengan tinggi viewport dinamis dan safe-area.
 
 ### Integritas dan keamanan
 
 - Edge Function membaca ulang tenant, status buka, NIM, item tersedia, harga, dan add-on.
 - Total tidak dipercayakan pada nilai yang dikirim browser.
 - RLS memisahkan akses mahasiswa, pemilik tenant, admin, dan guest; operasi privileged menggunakan service role hanya di sisi server.
+- Migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant lebih ketat, audit terbatas, dan rate limit chat/order. Klaim bahwa perlindungan aktif di deployment hanya boleh dibuat setelah migration diverifikasi pada project Supabase target.
 - Token order memberi akses pelacakan dan harus disimpan/dibagikan dengan hati-hati.
 - Tiket Tamu disimpan di `localStorage`; 24 jam diperiksa frontend, bukan otorisasi server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat.
 - Tabel pesan chat tidak dibuka melalui SELECT publik; RPC memvalidasi token dan role tenant. Namun pemegang token dapat mengakses riwayat/berlangganan channel dan mengirim sebagai pembeli, sehingga risiko kebocoran token tetap ada.
@@ -185,6 +191,14 @@ Pembeli membatalkan melalui RPC hanya saat `Menunggu Verifikasi` atau `Menunggu`
 
 Belum dapat disimpulkan hanya dari repository. Migration mendokumentasikan konfigurasi yang diharapkan, tetapi sebelum menyatakan kondisi live, tim perlu mencocokkan tabel/kolom dan policy melalui `pg_catalog`/`pg_policies`, serta memeriksa publication Realtime dan job `pg_cron` pada proyek Supabase target.
 
+### 20. Apa fungsi Unread Badge dan apakah status baca disimpan?
+
+Badge merah menghitung pesan realtime dari lawan bicara per order ketika panel chat tertutup, pada sisi pembeli maupun tenant. Membuka panel mereset hitungan. Ini state frontend di memori browser, bukan read receipt di database; hitungan tidak dipulihkan setelah reload atau saat pengguna offline. Pesan tetap disimpan di `order_messages` dan riwayat dimuat melalui RPC.
+
+### 21. Bagaimana memastikan UI nyaman di mobile dan desktop?
+
+UI telah diuji responsif pada perangkat mobile dan desktop. Pengujian mencakup lebar layar sempit, breakpoint sidebar mahasiswa 768 px, panel chat yang menyesuaikan dynamic viewport dan safe-area, target sentuh tombol, dan tabel tenant dengan scroll horizontal lokal. Untuk demo langsung, siapkan satu perangkat/viewport mobile dan satu desktop sebagai pembanding.
+
 ## 6. Pembagian Tugas Tim
 
 | Peran | Penanggung jawab | Fokus persiapan dan presentasi |
@@ -199,6 +213,7 @@ Belum dapat disimpulkan hanya dari repository. Migration mendokumentasikan konfi
 ## 7. Checklist Sebelum Presentasi
 
 - [ ] Beranda, katalog tenant, dan dashboard berhasil dimuat pada jaringan demo.
+- [ ] Verifikasi responsivitas UI pada viewport mobile sempit dan desktop: menu sidebar, header checkout/tiket, tabel tenant, tombol aksi, dan panel chat; sertakan breakpoint sidebar 768 px.
 - [ ] Menu dan harga sesuai data demo; tenant demo berada pada status yang diperlukan.
 - [ ] Token order demo telah disiapkan dan tidak berasal dari pembeli nyata.
 - [ ] Tiket Tamu dibuat pada browser demo dan masih berada dalam jendela 24 jam.
@@ -209,6 +224,7 @@ Belum dapat disimpulkan hanya dari repository. Migration mendokumentasikan konfi
 - [ ] Jika mendemokan Realtime, buka dashboard tenant di dua tab dan siapkan order uji untuk memperlihatkan sinkronisasi.
 - [ ] Migration `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, dan `20261203000003_order_messages_chat.sql` telah diverifikasi pada project demo bila fitur terkait akan diperagakan.
 - [ ] Chat diuji dengan token sintetis yang sama pada pembeli dan tenant; jangan tampilkan token atau isi pesan pribadi.
+- [ ] Unread Badge diuji pada pembeli dan tenant: pesan dari lawan saat panel tertutup menaikkan badge per order, dan membuka panel meresetnya.
 - [ ] Siapkan order selesai untuk mendemokan rating/feedback serta riwayat tenant, dan siapkan data periode berbeda bila filter statistik akan ditunjukkan.
 - [ ] Pastikan migration feedback (`20261102000000_order_feedback.sql`) dan Realtime review (`20261103000000_tenant_reviews_realtime.sql`) telah diterapkan pada proyek demo; verifikasi publication `supabase_realtime` dan policy review.
 - [ ] Gateway WA siap atau screenshot/video fallback sudah tersedia.

@@ -126,18 +126,21 @@ flowchart TD
     E -- Tunai --> I[Terima & Proses dari status Menunggu]
     H --> J[Siapkan menu]
     I --> J
-    J --> K[Ubah status menjadi Siap diambil]
-    K --> L[Pembeli mengambil pesanan]
-    L --> M[Ubah status menjadi Selesai]
-    G --> N[Status Dibatalkan dan alasan tersimpan]
-    M --> O[Riwayat tenant menampilkan order selesai dan feedback]
-    O --> P[Perubahan tenant_reviews menyegarkan riwayat via Realtime]
-    C --> Q[Chat Pembeli melalui private Broadcast]
-    R[Tenant membatalkan status Menunggu Verifikasi/Menunggu/Diproses] --> N
-    N --> S[Coba kirim WhatsApp melalui notify-order-rejected]
-    T[Tab dashboard tenant lain menerima event orders dengan filter tenant_id] --> U[Muat ulang order dan hitung statistik]
-    M --> T
-    N --> T
+    J --> K[Ubah status database menjadi Siap diambil]
+    K --> L{Tipe pesanan}
+    L -- Ambil --> M[Pembeli melihat Siap diambil]
+    L -- Antar --> M1[Pembeli melihat Sedang Diantar; stepper Diantar]
+    M --> N[Ubah status menjadi Selesai]
+    M1 --> N
+    G --> O[Status Dibatalkan dan alasan tersimpan]
+    N --> P[Riwayat tenant menampilkan order selesai dan feedback]
+    P --> Q[Perubahan tenant_reviews menyegarkan riwayat via Realtime]
+    C --> R[Chat Pembeli melalui private Broadcast]
+    S[Tenant membatalkan status Menunggu Verifikasi/Menunggu/Diproses] --> O
+    O --> T[Coba kirim WhatsApp melalui notify-order-rejected]
+    U[Tab dashboard tenant lain menerima event orders dengan filter tenant_id] --> V[Muat ulang order dan hitung statistik]
+    N --> U
+    O --> U
 ```
 
 Ringkasan pendapatan dan jumlah order pada dashboard tenant dapat difilter berdasarkan Hari Ini, 7 Hari Terakhir, atau Bulan Ini menggunakan tanggal `created_at` WIB. Pendapatan mengecualikan pesanan dibatalkan.
@@ -278,3 +281,21 @@ sequenceDiagram
 ```
 
 Chat tidak membaca tabel `order_messages` secara langsung dan tidak memakai publication `postgres_changes`; RPC memakai token sebagai bearer credential. Siapa pun yang mengetahui token dapat mengakses riwayat dan berlangganan channel, sedangkan pengiriman sebagai tenant memerlukan akun pemilik tenant.
+Migration hardening membatasi kiriman menjadi maksimal 5 pesan per menit per order/peran pengirim dan order menjadi maksimal 3 per menit per nomor telepon ternormalisasi. Penerapan migration dan logika rate limit perlu diverifikasi di Supabase target; badge unread sendiri tidak memakai tabel atau RPC tambahan.
+
+### Badge Pesan Belum Dibaca (Frontend)
+
+```mermaid
+flowchart LR
+    A[Pesan baru dari lawan bicara melalui private Broadcast] --> B{Panel order terbuka?}
+    B -- Ya --> C[Render pesan pada panel]
+    B -- Tidak --> D[Tambah hitungan badge pada tombol chat order]
+    D --> E[Pembeli/Tenant membuka panel chat]
+    E --> F[Reset badge ke 0 dan muat riwayat melalui RPC]
+```
+
+Hitungan unread berada di memori browser, per order, tidak disimpan di database, dan tidak dipulihkan setelah reload/offline. Tenant memiliki badge pada tombol tiap order aktif; pembeli memiliki badge pada tombol chat order yang sedang dilacak.
+
+## 8. Responsivitas UI
+
+Layout publik, checkout, halaman lacak, dashboard mahasiswa/tenant, dan panel chat mendukung tampilan mobile dan desktop. Sidebar mahasiswa berpindah dari drawer ke sidebar pada breakpoint 768 px; panel chat memakai tinggi dinamis viewport dan safe-area bawah; tabel tenant dapat digeser horizontal tanpa menggeser seluruh halaman. Tombol aksi utama diberi target sentuh yang lebih besar.

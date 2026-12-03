@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration order terbaru menambahkan pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, RPC pembatalan guest, dan fondasi chat pada `order_messages`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`.
+Migration order terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, dan hardening melalui `20261204000000_enterprise_security.sql`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -210,6 +210,21 @@ Dibuat oleh migration `20261027000008_whatsapp_messages.sql` untuk pesan yang di
 
 Index: `message_timestamp DESC`. Table privilege hanya diberikan kepada `service_role` untuk select/insert/update; bukan akses dashboard pengguna.
 
+### 3.6 `security_audit_logs`
+
+Dibuat oleh migration `20261204000000_enterprise_security.sql` untuk merekam sebagian aktivitas keamanan yang dapat dicatat di dalam transaksi yang berhasil.
+
+| Kolom | Tipe | Constraint / fungsi |
+|---|---|---|
+| `id` | `uuid` | PK, default `gen_random_uuid()`. |
+| `user_id` | `uuid NULL` | Identitas Auth pemicu bila tersedia; migration tidak menambahkan FK. |
+| `action` | `text NOT NULL` | Jenis kejadian, misalnya percobaan perubahan ID/role profil yang dicegah atau rate limit chat. |
+| `table_name` | `text NOT NULL` | Nama tabel terkait. |
+| `ip_address` | `inet NULL` | Alamat koneksi database; dapat berupa alamat proxy Supabase atau `NULL`, bukan selalu IP pengguna. |
+| `created_at` | `timestamptz NOT NULL` | Default `now()`. |
+
+RLS aktif; SELECT hanya diizinkan bagi admin melalui policy. Insert dilakukan trigger/RPC dengan hak yang sesuai, bukan oleh client. Tabel ini bukan audit log lengkap: penolakan RLS tidak memicu trigger row, dan exception order-rate-limit membatalkan transaksi. Migration mengarahkan pemantauan penolakan RLS dan exception tersebut ke log PostgreSQL/Supabase atau `pgaudit`.
+
 ## 4. ERD
 
 ```mermaid
@@ -220,6 +235,7 @@ erDiagram
     TENANTS ||--o{ ORDERS : menerima
     PROFILES o|--o{ ORDERS : "mahasiswa_id; NULL untuk guest"
     ORDERS ||--|{ ORDER_ITEMS : berisi
+    ORDERS ||--o{ ORDER_MESSAGES : percakapan
     MENU_ITEMS o|--o{ ORDER_ITEMS : "referensi; snapshot disimpan"
     AUTH_USERS ||--o{ FAVORITES : memiliki
     TENANTS ||--o{ FAVORITES : difavoritkan
@@ -236,19 +252,30 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 
 | Tabel | Akses yang dinyatakan migration | Catatan implementasi |
 |---|---|---|
-| `profiles` | Authenticated hanya dapat membaca kolom profil yang diperlukan; user dapat update kolom profil yang diizinkan sendiri; admin dapat insert/update/delete melalui policy admin. | Trigger `prevent_profile_role_escalation` tetap mencegah perubahan role dan ID profil. |
-| `tenants` | Guest (`anon`) dan authenticated dapat membaca; pemilik dapat update tenant sendiri; admin dapat insert/update/delete. | Policy dan grant `anon` dibuat pada migration guest checkout. Katalog publik dan endpoint sitemap menggunakan akses ini; RPC manual status memverifikasi `pemilik_id = auth.uid()`. |
-| `menu_items` | Authenticated dapat membaca; guest hanya menu `tersedia` yang terhubung tenant. Pemilik dapat CRUD menu tenant miliknya; admin dapat CRUD. | Hak menu owner didasarkan pada relasi tenant ke pemilik. |
-| `orders` | Authenticated dapat membaca order sendiri, order tenant miliknya, atau semua order sebagai admin. Insert langsung dibatasi untuk mahasiswa login dan `mahasiswa_id = auth.uid()`. Update owner hanya untuk order tenant miliknya; privilege update dibatasi pada `status` dan `alasan_pembatalan`. | Guest checkout ditulis Edge Function memakai service role, bukan insert langsung dari `anon`. |
-| `order_items` | Read jika parent order dapat dibaca; insert langsung untuk order mahasiswa pemilik. | Penulisan guest dilakukan Edge Function/service role. |
+| `profiles` | Hanya authenticated: user membaca/memperbarui profil sendiri; admin dapat mengelola profil melalui policy. Insert profil sendiri dibatasi ke role `mahasiswa`. | `prevent_profile_role_escalation` mencegah perubahan ID dan menahan perubahan role non-admin, sambil merekam kejadian yang diblokir. |
+| `tenants` | `anon` dan authenticated dapat membaca; hanya admin dapat insert/delete; pemilik tenant terkait atau admin dapat update. | Policy manual status tetap memverifikasi pemilik tenant. |
+| `menu_items` | `anon` hanya membaca menu tersedia. Authenticated dapat membaca menu tersedia, serta menu tidak tersedia jika admin/pemilik tenant; hanya admin/pemilik tenant terkait yang dapat insert/update/delete. | Hak pemilik didasarkan pada relasi tenant ke `pemilik_id`. |
+| `orders` | `anon` tidak memiliki akses tabel langsung. Authenticated membaca order sendiri, tenant miliknya, atau seluruh order sebagai admin. Update hanya tenant pemilik/admin dan hanya kolom `status`, `alasan_pembatalan` yang mendapat grant. | Checkout guest ditulis Edge Function memakai service role; pembatalan guest melalui RPC. |
+| `order_items` | Authenticated hanya dapat SELECT detail yang order induknya boleh dibaca; tidak ada tulis langsung untuk browser role. | Penulisan checkout dilakukan Edge Function/service role. |
 | `order_messages` | RLS aktif dan akses tabel langsung dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Klien memakai RPC `get_order_messages`/`send_order_message`; Broadcast mempunyai policy SELECT private sendiri pada `realtime.messages`. |
 | `favorites` | Select/insert/delete untuk `user_id = auth.uid()` dan role mahasiswa. | Admin tidak mendapat akses aplikasi khusus ke favorites dari migration ini. |
 | `tenant_reviews` | RLS aktif; akses `PUBLIC` dan `anon` dicabut. Role authenticated mendapat `SELECT` dengan policy pemilik tenant. | Submit guest lewat RPC `SECURITY DEFINER` yang memeriksa token dan status order selesai; klien tidak mendapat akses tulis langsung. |
 | `menu_reviews` | RLS aktif; table privileges dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Data hanya diakses oleh fungsi dengan hak yang sesuai; fungsi agregasi menu lama dapat dihapus pada migration berikutnya. |
 | `tenant_daily_order_counters` | RLS aktif; akses table dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Alokasi nomor via RPC yang diberikan kepada service role. |
 | `messages` | RLS aktif; tidak ada akses `PUBLIC`/`anon`/`authenticated`; service role mendapat select/insert/update. | Digunakan integrasi server/gateway. |
+| `security_audit_logs` | RLS aktif; table privilege dicabut dari `PUBLIC`, `anon`, dan `authenticated`, lalu SELECT diberikan kepada authenticated dengan policy khusus admin. | Penulisan dilakukan melalui trigger/RPC berhak istimewa. Audit tidak meliputi seluruh kegagalan RLS. |
 
-### 5.1 Storage
+### 5.1 Hardening, Audit, dan Rate Limit
+
+Migration `20261204000000_enterprise_security.sql` menghapus policy lama pada `profiles`, `tenants`, `menu_items`, `orders`, `order_items`, `order_messages`, dan `security_audit_logs`, lalu membuat policy dan grants yang lebih terbatas. Migration juga memasang kembali trigger pencegah eskalasi profil dan membuat tabel audit.
+
+- Rate limit order: trigger `orders_enforce_phone_rate_limit` menolak order keempat atau berikutnya dalam rolling 1 menit untuk nomor telepon yang sama setelah normalisasi digit.
+- Rate limit chat: `send_order_message` menolak pesan keenam atau berikutnya dalam rolling 1 menit untuk kombinasi order dan peran pengirim; penolakan dicatat pada `security_audit_logs`.
+- Log perubahan ID/role profil yang dicegah dapat disimpan karena trigger mengembalikan nilai lama dan tidak membatalkan transaksi.
+- Percobaan update/delete yang ditolak RLS tidak dapat dicatat trigger tabel. Exception order rate limit juga membatalkan transaksi; rujuk komentar migration untuk pemantauan log server/`pgaudit`.
+- Semua keterangan di atas menerangkan isi migration repository. Sebelum menganggap perlindungan aktif, verifikasi migration, policy, grants, trigger, dan fungsi pada project Supabase target.
+
+### 5.2 Storage
 
 | Bucket | Akses yang tampak pada migration | Catatan |
 |---|---|---|
@@ -265,15 +292,17 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 |---|---|
 | `is_admin()` | `SECURITY DEFINER`; mengecek `profiles.peran = 'admin'` untuk `auth.uid()`. |
 | `prevent_profile_role_escalation()` | Trigger untuk mencegah perubahan ID dan membatasi perubahan role admin-only. |
+| `is_tenant_owner(uuid)` | Helper `SECURITY DEFINER` untuk memvalidasi role pemilik dan relasi `tenants.pemilik_id`. |
 | `set_tenant_slug()` | Membuat slug tenant dan menjaga keunikannya pada insert/perubahan nama. |
 | `broadcast_guest_order_status()` | Trigger mengirim broadcast saat status order dengan token berubah. |
 | `next_tenant_queue_number(uuid)` | Mengalokasikan nomor antrean dengan counter per tenant/tanggal WIB; execute dibatasi ke service role. |
 | `lookup_guest_order_with_queue(text)` | Mengembalikan order/item untuk token yang valid. Token harus diperlakukan rahasia. |
 | `cancel_guest_order(text, text)` | Migration `20261203000001_cancel_guest_order.sql`; `SECURITY DEFINER`, token valid dan alasan 1–500 karakter. Mengunci baris lalu mengubah status menjadi `Dibatalkan` hanya jika status `Menunggu Verifikasi` atau `Menunggu`; mengembalikan JSON sukses/gagal. Siapa pun yang memegang token dapat mencoba membatalkan selama status memenuhi syarat. |
 | `get_order_messages(text)` | Migration `20261203000003_order_messages_chat.sql`; `SECURITY DEFINER`, mengembalikan riwayat order dengan token valid. Token adalah otorisasi bearer, bukan pemeriksaan identitas pembeli. |
-| `send_order_message(text, text, text)` | Migration `20261203000003_order_messages_chat.sql`; `SECURITY DEFINER`, token valid, teks 1–1000 karakter, role harus `pembeli`/`tenant`. Pengirim tenant harus authenticated sebagai pemilik; pemilik tenant tidak boleh menyamar sebagai pembeli untuk order miliknya. |
+| `send_order_message(text, text, text)` | `SECURITY DEFINER`; token valid, teks 1–1000 karakter, role harus `pembeli`/`tenant`; tenant harus authenticated sebagai pemilik dan pemilik tidak dapat menyamar sebagai pembeli untuk order miliknya. Migration hardening menambahkan batas 5 pesan per menit per order/peran pengirim. |
 | `can_subscribe_to_order_chat(text)` | Memeriksa pola topic private dan keberadaan order/token untuk policy SELECT `realtime.messages`; tidak mengikat subscriber ke user pemilik order. |
 | `broadcast_order_message()` | Trigger setelah insert menyiar payload pesan minimal melalui `realtime.send(..., true)` ke private Broadcast `chat:order-<token>`. |
+| `enforce_order_phone_rate_limit()` | Trigger sebelum insert order; menolak lebih dari 3 order per nomor telepon ternormalisasi dalam rolling 1 menit. |
 | `submit_guest_order_rating(text, integer, text)` | Menyimpan rating 1–5 dan feedback opsional (maksimal 1000 karakter) hanya untuk order selesai yang cocok dengan token. |
 | `get_public_tenant_ratings(uuid)` | Menghasilkan agregat rating tenant. |
 | `set_order_completed_at()` | Trigger mengisi `orders.completed_at` saat status berubah menjadi `Selesai`. |
@@ -298,10 +327,11 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 - Dashboard tenant subscribe ke `public.tenant_reviews` untuk perubahan review tenant dan memuat ulang riwayat. Migration `20261103000000_tenant_reviews_realtime.sql` menambahkan tabel ke publikasi `supabase_realtime`.
 - Halaman Cek Pesanan memanggil RPC `cancel_guest_order`; setelah sukses, pemanggilan `notify-buyer-cancelled` tidak memblokir pembaruan UI. Dashboard tenant membatalkan order miliknya melalui update order yang mencocokkan tenant dan status saat ini, lalu memanggil `notify-order-rejected`.
 - Chat UI bersama berada di `OrderChatPanel.astro` dan `order-chat.js`. Klien memuat riwayat/mengirim lewat RPC dan subscribe private Broadcast. `order_messages` tidak ditambahkan ke publication; jangan mengasumsikan event chat tersedia melalui `postgres_changes`.
+- Listener Broadcast mengisi badge unread per order ketika pesan dari peran lawan masuk saat panel tertutup; membuka panel mereset counter. Ini state sementara di browser, tidak disimpan di database dan tidak menjadi read receipt lintas perangkat.
 - Ringkasan tenant menyediakan filter Hari Ini, 7 Hari Terakhir, dan Bulan Ini. Browser memfilter data order tenant yang dimuat berdasarkan `created_at` dalam `Asia/Jakarta`; pesanan dibatalkan tidak dihitung sebagai pendapatan.
 - `Layout.astro` menerapkan title, description, keywords, canonical tanpa query string, Open Graph, dan Twitter Card untuk halaman yang memakai layout. Halaman autentikasi/dashboard menggunakan `noIndex`.
 - Endpoint Astro `/sitemap.xml` mengambil `slug` dan `updated_at` tenant dengan Supabase public/anon client; `updated_at` dipakai sebagai `lastmod` jika tersedia dan valid. Policy `SELECT` serta grant role `anon` pada `tenants` harus tersedia. Bila kolom `updated_at` tidak ada, endpoint mencoba query `slug` saja; error konfigurasi, query, atau akses dicatat dan dikembalikan secara eksplisit.
-- Sitemap hanya memuat beranda dan katalog tenant ber-slug; halaman cek pesanan, checkout, login, dan dashboard tidak dimasukkan.
+- Sitemap saat ini memuat beranda, halaman publik `/bantuan`, dan katalog tenant ber-slug; halaman cek pesanan, checkout, login, dan dashboard tidak dimasukkan.
 - `public/robots.txt` menunjuk ke sitemap production dan melarang crawl halaman login, dashboard, profil, checkout, dan cek pesanan. Aturan robots bukan kontrol akses; autentikasi dan RLS tetap menjadi perlindungan data.
 
 ## 7. Jadwal dan Override

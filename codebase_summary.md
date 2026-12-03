@@ -7,6 +7,7 @@
 - **WhatsApp**: gateway Express di `sikantin-astro/server/` memakai Baileys untuk koneksi WhatsApp. Edge Functions mengirim pesan ke gateway melalui endpoint HTTP; WhatsApp adalah kanal tambahan, bukan bagian transaksi database.
 - **Server-side truth**: harga, add-on, subtotal, total, dan validasi tenant/menu dihitung atau diverifikasi ulang oleh `create-guest-order`; browser tidak menjadi sumber kebenaran harga. Nomor antrean dialokasikan melalui RPC database.
 - **RLS**: akses tabel dibatasi oleh Row Level Security dan role Supabase. Operasi admin/server menggunakan kredensial server hanya di lingkungan server/Edge Function; jangan pernah memasukkan service-role key ke kode browser.
+- **Hardening dan rate limit**: migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant yang diperketat, `security_audit_logs`, batas chat lima pesan/menit per order dan peran, serta batas order tiga/menit per nomor telepon. Efektivitas live harus diverifikasi setelah migration diterapkan.
 - **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan dapat menggunakan tiket 24 jam di `localStorage`; tiket tersebut adalah kemudahan UI, bukan identitas yang diverifikasi server. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
 
 ## 2. Peta Folder (Folder Structure)
@@ -17,7 +18,7 @@
 │   ├── src/
 │   │   ├── pages/       # Route Astro: publik, mahasiswa, tenant, admin, checkout
 │   │   ├── layouts/     # Layout HTML/SEO umum
-│   │   ├── components/  # Shell, katalog bersama, dan panel chat pesanan
+│   │   ├── components/  # Shell responsif, katalog bersama, dan panel chat pesanan
 │   │   ├── styles/      # Tailwind import serta CSS global/per halaman
 │   │   ├── scripts/     # Supabase browser client, UI bersama, dan order-chat.js
 │   │   └── lib/         # Supabase client untuk query Astro server
@@ -31,9 +32,12 @@
 - Layout metadata umum: `sikantin-astro/src/layouts/Layout.astro`.
 - Komponen bersama: `sikantin-astro/src/components/StudentShell.astro`, `TenantCatalogShell.astro`, `TenantCatalogPage.astro`, dan `OrderChatPanel.astro`.
 - Logika chat bersama: `sikantin-astro/src/scripts/order-chat.js`; mengelola RPC, private Realtime Broadcast, render pesan, dan lifecycle panel di sisi browser.
+- Unread Badge: `order-chat.js` melacak hitungan pesan realtime dari lawan bicara per token/order ketika panel tertutup; badge pada tombol chat di-reset saat panel dibuka. Hitungan hanya di memori frontend, tidak disimpan di database atau lintas reload.
+- Responsivitas: `StudentShell.astro` menyelaraskan drawer/sidebar pada breakpoint 768 px (HTML, CSS, dan `matchMedia`); panel chat memakai `dvh` dan safe-area; aksi order memiliki target sentuh minimum; tabel tenant membatasi scroll horizontal di wrapper.
 - Gateway WA yang aktif berada di `sikantin-astro/server/`; folder `server/` tidak berada langsung di root repo.
 - Root repo juga memiliki folder `css/`, `js/`, dan beberapa file lama. Untuk UI Astro, mulai penelusuran dari `sikantin-astro/src/`.
 - Migration yang tersedia tidak mencakup baseline lengkap pembuatan tabel inti. `DATABASE.md` merangkum kontrak aplikasi, tetapi kondisi database live tetap perlu diverifikasi sebelum perubahan skema.
+- Sitemap saat ini memuat beranda, `/bantuan`, dan katalog tenant ber-slug; route privat tidak dimasukkan. Verifikasi akses anon tenant dan konfigurasi environment pada deployment.
 
 ## 3. Panduan UI & Design System (PENTING)
 
@@ -73,13 +77,14 @@
 - `orders`: pemesan, tenant, token pelacakan, status, total, nomor antrean, pembayaran QRIS/tunai, bukti transfer, tipe ambil/antar, alamat antar, alasan pembatalan, dan waktu diinginkan.
 - `order_items`: snapshot item, jumlah, harga/subtotal, catatan, serta add-on ketika order dibuat.
 - `order_messages`: pesan chat order; akses langsung ditutup dan riwayat/pengiriman memakai RPC berbasis token, dengan private Realtime Broadcast per order.
+- `security_audit_logs`: catatan sebagian kejadian keamanan yang dapat direkam trigger/RPC; tidak mencatat otomatis seluruh kegagalan RLS.
 - Tabel pendukung yang ditambahkan migration antara lain `favorites`, `tenant_reviews`, `menu_reviews`, `tenant_daily_order_counters`, dan `messages`.
 
 ### RPC, Trigger, dan Migration
 
-- Migration berada di `supabase/migrations/`. Kelompok order terbaru: `20261203000000_order_delivery_details.sql` (tipe/alamat), `20261203000001_cancel_guest_order.sql` (RPC pembatalan buyer), `20261203000002_order_desired_time.sql` (estimasi), dan `20261203000003_order_messages_chat.sql` (tabel, RPC, policy private Broadcast, trigger).
+- Migration berada di `supabase/migrations/`. Kelompok order terbaru: `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, `20261203000003_order_messages_chat.sql`, dan `20261204000000_enterprise_security.sql` (policy/grant, audit terbatas, rate limit).
 - RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token; `cancel_guest_order` untuk membatalkan status awal order dengan token; `get_order_messages`/`send_order_message` untuk riwayat/pengiriman chat; `can_subscribe_to_order_chat` untuk policy Broadcast; `get_public_tenant_ratings`/`submit_guest_order_rating` untuk rating; `set_tenant_manual_status`/`refresh_tenant_open_status` untuk status tenant.
-- Trigger penting: proteksi perubahan role profil, pembentukan slug tenant, broadcast perubahan status order, pengisian waktu selesai order, dan private Broadcast pesan baru. `order_messages` tidak memakai akses tabel langsung atau publication `postgres_changes`.
+- Trigger penting: proteksi perubahan role profil, pembentukan slug tenant, broadcast perubahan status order, pengisian waktu selesai, private Broadcast pesan baru, dan rate limit insert order. `order_messages` tidak memakai akses tabel langsung atau publication `postgres_changes`.
 - Skema awal tabel inti tidak seluruhnya tersedia sebagai migration di repo. Gunakan migration baru untuk perubahan database dan cocokkan kondisi live; jangan menganggap dokumentasi repo sebagai dump database produksi.
 
 ### Supabase Edge Functions
@@ -122,6 +127,8 @@ File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/f
   - Tombol/integrasi sisi pembeli: `sikantin-astro/src/pages/cek-pesanan.astro`; sisi tenant: `sikantin-astro/src/pages/tenant-dashboard.astro`.
   - Skema, validasi RPC, policy topic, dan trigger: `supabase/migrations/20261203000003_order_messages_chat.sql`.
   - Token order adalah bearer credential untuk tracking, pembatalan guest, riwayat chat, dan subscribe channel. Pemegang token dapat bertindak sebagai pembeli; tenant harus authenticated sebagai pemilik untuk mengirim sebagai tenant. Jangan menganggap private channel menghilangkan risiko token bocor.
+  - Unread Badge diperbarui pada listener Broadcast di `order-chat.js`; periksa juga `setUnreadTargets` di halaman pembeli/tenant agar badge per order menerima target yang sesuai. Hitungan di-reset saat `open()` dan tidak persisten.
+- **Mengubah layout responsif**: cek `StudentShell.astro` bersama style pada halaman mahasiswa; breakpoint sidebar 768 px harus tetap sama antara class responsif, CSS media query, dan `matchMedia`. Untuk chat, periksa `OrderChatPanel.astro` (`dvh`, safe-area); untuk scroll tabel tenant, periksa wrapper `overflow-x-auto overscroll-x-contain`.
 - **Mengubah pembatalan order**:
   - Pembeli: UI dan pemanggilan `cancel_guest_order` di `sikantin-astro/src/pages/cek-pesanan.astro`; aturan status/reason di migration `20261203000001_cancel_guest_order.sql`; notifikasi di `supabase/functions/notify-buyer-cancelled/index.ts`.
   - Tenant: daftar status dan update di `sikantin-astro/src/pages/tenant-dashboard.astro`; notifikasi di `supabase/functions/notify-order-rejected/index.ts`.
