@@ -50,7 +50,7 @@ import '../styles/cek-pesanan.css';
 			<div class="queue-number-hero rounded-2xl px-5 py-7 text-center">
 				<p class="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-800">Nomor antrean</p>
 				<p id="queueNumber" class="mt-2 text-6xl font-black leading-none tracking-tight text-emerald-950 sm:text-8xl"></p>
-				<p class="mt-3 text-sm font-medium text-emerald-900">Tunjukkan nomor ini saat mengambil pesanan</p>
+				<p id="queueInstruction" class="mt-3 text-sm font-medium text-emerald-900">Tunjukkan nomor ini saat mengambil pesanan</p>
 			</div>
 			<div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-5">
 				<div>
@@ -83,6 +83,13 @@ import '../styles/cek-pesanan.css';
 						<path d="M36 37c0-9 5-15 12-15s12 6 12 15M38 52v14m20-14v14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
 						<path d="M72 18v12m-6-6h12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
 					</svg>
+					<svg data-status-illustration="ready-delivery" class="status-illustration hidden" viewBox="0 0 96 96" fill="none">
+						<circle cx="27" cy="68" r="8" stroke="currentColor" stroke-width="5"/>
+						<circle cx="70" cy="68" r="8" stroke="currentColor" stroke-width="5"/>
+						<path d="M27 68h18l10-25h13l9 25M46 59h16l8 9M55 43h12" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+						<rect x="64" y="21" width="20" height="19" rx="2" stroke="currentColor" stroke-width="4"/>
+						<path d="M69 27h10m-10 6h7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+					</svg>
 					<svg data-status-illustration="done" class="status-illustration hidden" viewBox="0 0 96 96" fill="none">
 						<circle cx="48" cy="48" r="34" stroke="currentColor" stroke-width="5"/>
 						<path d="m30 49 12 12 25-27" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -107,7 +114,7 @@ import '../styles/cek-pesanan.css';
 				</li>
 				<li data-order-step class="order-step">
 					<span data-step-indicator class="order-step-indicator">3</span>
-					<span class="mt-2 block text-center text-xs font-bold sm:text-sm">Siap Diambil</span>
+					<span id="readyStepLabel" class="mt-2 block text-center text-xs font-bold sm:text-sm">Siap Diambil</span>
 				</li>
 				<li data-order-step class="order-step">
 					<span data-step-indicator class="order-step-indicator">4</span>
@@ -373,9 +380,9 @@ import '../styles/cek-pesanan.css';
 				: normalizedStatus === 'siap diambil'
 					? {
 						step: 3,
-						illustration: 'ready',
+						illustration: orderType === 'antar' ? 'ready-delivery' : 'ready',
 						percent: 75,
-						message: orderType === 'antar' ? 'Pesanan segera diantar.' : 'Pesanan siap diambil di tenant.',
+						message: orderType === 'antar' ? 'Pesanan sedang diantar ke lokasi Anda.' : 'Pesanan siap diambil di tenant.',
 					}
 					: ['dimasak', 'diproses'].includes(normalizedStatus)
 						? { step: 2, illustration: 'cooking', percent: 50, message: 'Pesanan sedang dimasak.' }
@@ -417,6 +424,11 @@ import '../styles/cek-pesanan.css';
 			document.getElementById('queueNumber').textContent = order.nomor_antrean || '—';
 			document.getElementById('orderNumber').textContent = order.nomor_pesanan;
 			document.getElementById('tenantName').textContent = order.tenants?.nama_tenant || '-';
+			const isDelivery = order.tipe_pesanan === 'antar';
+			document.getElementById('queueInstruction').textContent = isDelivery
+				? 'Pesanan akan diantar ke alamat tujuan'
+				: 'Tunjukkan nomor ini saat mengambil pesanan';
+			document.getElementById('readyStepLabel').textContent = isDelivery ? 'Diantar' : 'Siap Diambil';
 			const canCancelOrder = ['Menunggu Verifikasi', 'Menunggu'].includes(order.status);
 			cancelOrderButton.classList.toggle('hidden', !canCancelOrder);
 			cancelOrderButton.disabled = !canCancelOrder;
