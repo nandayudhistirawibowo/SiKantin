@@ -80,21 +80,21 @@ export function createOrderChat(db) {
 			const row = document.createElement('li');
 			row.className = `flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`;
 			const bubble = document.createElement('div');
-			bubble.className = `max-w-[85%] rounded-2xl px-3 py-2 ${
+			bubble.className = `max-w-[85%] p-3 ${
 				isOwnMessage
-					? 'rounded-br-md bg-blue-700 text-white'
-					: 'rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
+					? 'rounded-l-2xl rounded-tr-2xl bg-blue-600 text-white'
+					: 'rounded-r-2xl rounded-tl-2xl bg-slate-800 text-slate-200'
 			}`;
 			const sender = document.createElement('p');
 			sender.className = `mb-1 text-[10px] font-bold ${isOwnMessage ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`;
 			sender.textContent = isOwnMessage
-				? (senderRole === 'tenant' ? 'Anda · Tenant' : 'Anda')
+				? 'Anda'
 				: (chatMessage.sender_role === 'tenant' ? 'Tenant' : 'Pembeli');
 			const text = document.createElement('p');
 			text.className = 'whitespace-pre-wrap break-words text-sm';
 			text.textContent = chatMessage.message_text;
 			const time = document.createElement('p');
-			time.className = `mt-1 text-right text-[10px] ${isOwnMessage ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`;
+			time.className = 'mt-1 text-right text-[10px] text-white';
 			time.textContent = formatMessageTime(chatMessage.created_at);
 			bubble.append(sender, text, time);
 			row.append(bubble);
