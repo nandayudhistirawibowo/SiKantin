@@ -1,6 +1,6 @@
 ## 🎥 Video Demo
 
-<video src="https://github.com/user-attachments/assets/5a6f98a6-6ef9-4c4f-ab77-ebc5431b3871" controls width="100%" style="max-width: 800px; border-radius: 12px;"></video>
+https://github.com/user-attachments/assets/5a6f98a6-6ef9-4c4f-ab77-ebc5431b3871
 
 *Video di atas menunjukkan alur pemesanan sebagai Guest / Tamu (Create Ticket).*
 
