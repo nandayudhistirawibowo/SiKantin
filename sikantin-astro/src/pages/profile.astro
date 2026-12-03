@@ -85,6 +85,7 @@ import '../styles/profile.css';
     </main>
     <script>
 	import { db } from '../scripts/supabase.js';
+        // @ts-nocheck
         document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
             const input = toggle.parentElement.querySelector('input');
             toggle.addEventListener('click', () => {

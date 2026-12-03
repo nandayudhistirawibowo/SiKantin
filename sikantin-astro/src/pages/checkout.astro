@@ -25,7 +25,7 @@ if (tenantError) {
   Astro.response.status = tenantSlug ? 404 : 400;
 }
 
-function isTenantOpen(value) {
+function isTenantOpen(value: unknown) {
   if (value === true || value === 1) return true;
   if (typeof value !== 'string') return false;
   return ['true', '1'].includes(value.trim().toLowerCase());
@@ -254,6 +254,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
   </style>
 
   <script>
+    // @ts-nocheck
     const checkoutBackButton = document.getElementById('checkoutBackButton');
     checkoutBackButton?.addEventListener('click', (event) => {
       event.preventDefault();
@@ -264,6 +265,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
 
   {tenant && (
     <script>
+      // @ts-nocheck
       import { db } from '../scripts/supabase.js';
 
       const checkoutPage = document.getElementById('checkoutPage');

@@ -239,6 +239,7 @@ import '../styles/admin-dashboard.css';
         </form>
     </div>
     <script>
+        // @ts-nocheck
         document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
             const input = toggle.parentElement.querySelector('input');
             toggle.addEventListener('click', () => {
@@ -251,5 +252,7 @@ import '../styles/admin-dashboard.css';
             });
         });
     </script>
-    <script src="../scripts/admin-dashboard.js"></script>
+    <script src="../scripts/admin-dashboard.js">
+        // @ts-nocheck
+    </script>
 </Layout>

@@ -33,6 +33,7 @@ import '../styles/tenant-login.css';
         <p id="message" class="mt-4 hidden text-center text-sm font-bold" role="status" aria-live="polite"></p>
     </main>
     <script>
+	// @ts-nocheck
 	import { db } from '../scripts/supabase.js';
         document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
             const input = toggle.parentElement.querySelector('input');

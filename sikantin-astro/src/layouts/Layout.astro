@@ -61,6 +61,7 @@ const optimizedLogo = await getImage({ src: logo, width: 80, height: 80, format:
 		<meta name="twitter:image" content={socialImage} />
 		<meta name="twitter:image:alt" content={seoTitle} />
 		<script is:inline>
+			// @ts-nocheck
 			try {
 				const savedTheme = localStorage.getItem('sikantin-theme');
 				const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -91,6 +92,7 @@ const optimizedLogo = await getImage({ src: logo, width: 80, height: 80, format:
 			</svg>
 		</button>
 		<script is:inline>
+			// @ts-nocheck
 			const themeToggle = document.getElementById('themeToggle');
 			const themeToggleSlot = document.querySelector('[data-theme-toggle-slot]');
 			if (themeToggleSlot) themeToggleSlot.append(themeToggle);

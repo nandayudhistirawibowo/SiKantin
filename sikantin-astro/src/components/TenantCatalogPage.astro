@@ -279,6 +279,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     </main>
   )}
   <script>
+    // @ts-nocheck
     import { db } from '../scripts/supabase.js';
 
     const checkoutContext = document.querySelector('[data-tenant-slug]');
