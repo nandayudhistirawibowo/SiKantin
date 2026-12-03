@@ -865,7 +865,7 @@ import '../styles/tenant-dashboard.css';
             const historyBody = document.getElementById('tenantHistoryBody');
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, nomor_pesanan, nomor_antrean, status, created_at, completed_at, nama_mahasiswa, total, order_items(id, nama_menu, jumlah, add_ons), tenant_reviews!tenant_reviews_order_id_fkey(rating, feedback_text)')
+                .select('id, nomor_pesanan, nomor_antrean, status, alasan_pembatalan, created_at, completed_at, nama_mahasiswa, total, order_items(id, nama_menu, jumlah, add_ons), tenant_reviews!tenant_reviews_order_id_fkey(rating, feedback_text)')
                 .eq('tenant_id', activeTenantId)
                 .in('status', HISTORY_ORDER_STATUSES)
                 .order('completed_at', { ascending: false, nullsFirst: false });
@@ -891,6 +891,23 @@ import '../styles/tenant-dashboard.css';
                 queueCell.className = 'px-5 py-4';
                 addText(queueCell, 'p', 'font-extrabold text-amber-900', `ANTREAN ${order.nomor_antrean || '-'}`);
                 addText(queueCell, 'p', 'mt-1 text-xs font-semibold text-slate-500', order.nomor_pesanan || '-');
+                const isCancelled = order.status === 'Dibatalkan';
+                addText(
+                    queueCell,
+                    'span',
+                    isCancelled
+                        ? 'mt-2 inline-flex max-w-full items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700'
+                        : 'mt-2 inline-flex max-w-full items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700',
+                    order.status
+                );
+                if (isCancelled && typeof order.alasan_pembatalan === 'string' && order.alasan_pembatalan.trim()) {
+                    addText(
+                        queueCell,
+                        'p',
+                        'mt-2 max-w-xs break-words whitespace-pre-wrap text-xs text-rose-700',
+                        `Alasan: ${order.alasan_pembatalan.trim()}`
+                    );
+                }
                 row.append(queueCell);
                 addText(row, 'td', 'whitespace-nowrap px-5 py-4 text-slate-600', formatOrderDate(order.completed_at || order.created_at));
                 addText(row, 'td', 'px-5 py-4 text-slate-700', order.nama_mahasiswa || 'Mahasiswa');
