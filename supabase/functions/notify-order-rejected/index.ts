@@ -156,7 +156,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Alasan penolakan pesanan tidak tersedia." }, 422);
   }
 
-  const message = `Mohon maaf, pesanan Anda ${order.nomor_pesanan} di ${tenant.nama_tenant} ditolak. Alasan: ${reason}. Silakan pesan menu lain.`;
+  const message = [
+    "Pesanan Dibatalkan oleh Kantin",
+    `Pesanan ${order.nomor_pesanan} Anda di ${tenant.nama_tenant} telah dibatalkan.`,
+    `Alasan: ${reason}`,
+  ].join("\n");
   try {
     const result = await notifyByWhatsApp(phone, message);
     if (!result.sent) {

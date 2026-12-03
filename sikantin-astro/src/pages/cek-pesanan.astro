@@ -603,6 +603,22 @@ import '../styles/cek-pesanan.css';
 				}
 				if (activeToken !== token) return;
 
+				void db.functions.invoke('notify-buyer-cancelled', {
+					body: {
+						token_pesanan: token,
+						alasan_pembatalan: reason,
+					},
+				}).then(({ data: notification, error: notificationError }) => {
+					if (notificationError || notification?.whatsapp !== 'sent') {
+						console.error(
+							'Notifikasi WhatsApp pembatalan pembeli gagal dikirim.',
+							notificationError || notification?.whatsapp
+						);
+					}
+				}).catch((notificationError) => {
+					console.error('Permintaan notifikasi WhatsApp pembatalan pembeli gagal.', notificationError);
+				});
+
 				try {
 					const refreshedOrder = await lookupOrder(token);
 					if (activeToken !== token) return;
