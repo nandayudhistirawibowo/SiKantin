@@ -167,6 +167,8 @@ import '../styles/tenant-dashboard.css';
         let reviewChannel;
         let notificationSoundUnlocking = false;
         let notificationSoundUnlockRequested = false;
+        const ACTIVE_ORDER_STATUSES = ['Menunggu Verifikasi', 'Menunggu', 'Diproses', 'Siap diambil'];
+        const HISTORY_ORDER_STATUSES = ['Selesai', 'Dibatalkan'];
 
         window.playNotificationSound = function () {
             if (!notificationSoundEnabled) return;
@@ -282,12 +284,10 @@ import '../styles/tenant-dashboard.css';
             document.getElementById('tenantStatsPeriodDescription').textContent =
                 `Angka berdasarkan pesanan ${label} (waktu WIB).`;
 
-            const allPendingOrders = tenantOrders.filter((order) =>
-                order.status === 'Menunggu' || order.status === 'Menunggu Verifikasi'
-            );
+            const allActiveOrders = tenantOrders.filter((order) => ACTIVE_ORDER_STATUSES.includes(order.status));
             const badge = document.getElementById('tenantOrdersBadge');
-            badge.textContent = String(allPendingOrders.length);
-            badge.classList.toggle('hidden', allPendingOrders.length === 0);
+            badge.textContent = String(allActiveOrders.length);
+            badge.classList.toggle('hidden', allActiveOrders.length === 0);
         }
 
         function addText(parent, tag, className, text) {
@@ -652,13 +652,14 @@ import '../styles/tenant-dashboard.css';
             tenantOrders = orders;
             renderTenantStats();
 
+            const activeOrders = orders.filter((order) => ACTIVE_ORDER_STATUSES.includes(order.status));
             ordersList.replaceChildren();
-            if (!orders.length) {
-                addText(ordersList, 'p', 'p-6 text-sm text-slate-500', 'Belum ada pesanan masuk.');
+            if (!activeOrders.length) {
+                addText(ordersList, 'p', 'p-6 text-sm text-slate-500', 'Belum ada pesanan aktif.');
                 return;
             }
 
-            orders.forEach((order) => {
+            activeOrders.forEach((order) => {
                 if (typeof order.id !== 'string' || !order.id.trim()) {
                     console.error('Pesanan diabaikan saat dirender karena ID tidak valid:', order);
                     return;
@@ -850,9 +851,9 @@ import '../styles/tenant-dashboard.css';
             const historyBody = document.getElementById('tenantHistoryBody');
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, nomor_pesanan, nomor_antrean, created_at, completed_at, nama_mahasiswa, total, order_items(id, nama_menu, jumlah, add_ons), tenant_reviews!tenant_reviews_order_id_fkey(rating, feedback_text)')
+                .select('id, nomor_pesanan, nomor_antrean, status, created_at, completed_at, nama_mahasiswa, total, order_items(id, nama_menu, jumlah, add_ons), tenant_reviews!tenant_reviews_order_id_fkey(rating, feedback_text)')
                 .eq('tenant_id', activeTenantId)
-                .eq('status', 'Selesai')
+                .in('status', HISTORY_ORDER_STATUSES)
                 .order('completed_at', { ascending: false, nullsFirst: false });
             historyBody.replaceChildren();
             if (error) {
@@ -862,14 +863,15 @@ import '../styles/tenant-dashboard.css';
                 historyBody.append(row);
                 return;
             }
-            if (!orders?.length) {
+            const historyOrders = (orders || []).filter((order) => HISTORY_ORDER_STATUSES.includes(order.status));
+            if (!historyOrders.length) {
                 const row = document.createElement('tr');
                 const cell = addText(row, 'td', 'px-5 py-4 text-sm text-slate-500', 'Belum ada riwayat pesanan.');
                 cell.colSpan = 6;
                 historyBody.append(row);
                 return;
             }
-            orders.forEach((order) => {
+            historyOrders.forEach((order) => {
                 const row = document.createElement('tr');
                 const queueCell = document.createElement('td');
                 queueCell.className = 'px-5 py-4';
