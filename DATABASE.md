@@ -247,6 +247,7 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `broadcast_guest_order_status()` | Trigger mengirim broadcast saat status order dengan token berubah. |
 | `next_tenant_queue_number(uuid)` | Mengalokasikan nomor antrean dengan counter per tenant/tanggal WIB; execute dibatasi ke service role. |
 | `lookup_guest_order_with_queue(text)` | Mengembalikan order/item untuk token yang valid. Token harus diperlakukan rahasia. |
+| `cancel_guest_order(text, text)` | Membatalkan order dengan token valid hanya saat status `Menunggu Verifikasi` atau `Menunggu`; menyimpan alasan dan mengembalikan hasil JSON. |
 | `submit_guest_order_rating(text, integer, text)` | Menyimpan rating 1–5 dan feedback opsional (maksimal 1000 karakter) hanya untuk order selesai yang cocok dengan token. |
 | `get_public_tenant_ratings(uuid)` | Menghasilkan agregat rating tenant. |
 | `set_order_completed_at()` | Trigger mengisi `orders.completed_at` saat status berubah menjadi `Selesai`. |

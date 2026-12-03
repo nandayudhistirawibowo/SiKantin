@@ -168,6 +168,7 @@ import '../styles/tenant-dashboard.css';
         let notificationSoundUnlocking = false;
         let notificationSoundUnlockRequested = false;
         const ACTIVE_ORDER_STATUSES = ['Menunggu Verifikasi', 'Menunggu', 'Diproses', 'Siap diambil'];
+        const CANCELLABLE_ORDER_STATUSES = ['Menunggu Verifikasi', 'Menunggu', 'Diproses'];
         const HISTORY_ORDER_STATUSES = ['Selesai', 'Dibatalkan'];
 
         window.playNotificationSound = function () {
@@ -502,19 +503,30 @@ import '../styles/tenant-dashboard.css';
                 showMessage('ID pesanan atau tenant tidak valid. Muat ulang daftar pesanan dan coba lagi.', true);
                 return;
             }
+            if (status === 'Dibatalkan' && !CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
+                await loadOrders();
+                return;
+            }
+            if (status === 'Dibatalkan' && (!rejectionReason || rejectionReason.length > 500)) {
+                showMessage('Alasan pembatalan wajib diisi dan maksimal 500 karakter.', true);
+                return;
+            }
             const changes = { status };
             if (status === 'Dibatalkan') changes.alasan_pembatalan = rejectionReason;
             if (actionButton) actionButton.disabled = true;
             let updatedOrder;
             let error;
             try {
-                ({ data: updatedOrder, error } = await db
+                let updateRequest = db
                     .from('orders')
                     .update(changes)
                     .eq('id', order.id)
-                    .eq('tenant_id', activeTenantId)
-                    .select('id')
-                    .maybeSingle());
+                    .eq('tenant_id', activeTenantId);
+                if (status === 'Dibatalkan') {
+                    updateRequest = updateRequest.in('status', CANCELLABLE_ORDER_STATUSES);
+                }
+                ({ data: updatedOrder, error } = await updateRequest.select('id').maybeSingle());
             } catch (requestError) {
                 console.error(`Permintaan update status pesanan ${order.id} gagal:`, requestError);
                 if (actionButton) actionButton.disabled = false;
@@ -563,19 +575,24 @@ import '../styles/tenant-dashboard.css';
                 renderOrders(tenantOrders);
             }
             if (status === 'Dibatalkan') {
-                const { data: notification, error: notificationError } = await db.functions.invoke('notify-order-rejected', {
-                    body: { order_id: order.id }
-                });
-                if (notificationError) {
-                    console.error('WhatsApp penolakan pesanan gagal dikirim:', notificationError);
-                    showMessage(
-                        `Pesanan ${order.nomor_pesanan} ditolak, tetapi WhatsApp gagal dikirim: ${notificationError.message}`,
-                        true
-                    );
-                } else if (notification?.success !== true) {
-                    showMessage(`Pesanan ${order.nomor_pesanan} ditolak, tetapi WhatsApp gagal dikirim.`, true);
-                } else {
-                    showMessage(`Pesanan ${order.nomor_pesanan} ditolak dan WhatsApp berhasil dikirim.`, false);
+                try {
+                    const { data: notification, error: notificationError } = await db.functions.invoke('notify-order-rejected', {
+                        body: { order_id: order.id }
+                    });
+                    if (notificationError) {
+                        console.error('WhatsApp pembatalan pesanan gagal dikirim:', notificationError);
+                        showMessage(
+                            `Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim: ${notificationError.message}`,
+                            true
+                        );
+                    } else if (notification?.success !== true) {
+                        showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim.`, true);
+                    } else {
+                        showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan dan WhatsApp berhasil dikirim.`, false);
+                    }
+                } catch (notificationError) {
+                    console.error('Permintaan WhatsApp pembatalan pesanan gagal:', notificationError);
+                    showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim.`, true);
                 }
             } else {
                 showMessage(`Status pesanan ${order.nomor_pesanan} diperbarui menjadi ${status}.`, false);
@@ -583,7 +600,7 @@ import '../styles/tenant-dashboard.css';
             await Promise.all([loadOrders(), loadTenantMenu()]);
         }
 
-        ordersList.addEventListener('click', (event) => {
+        ordersList.addEventListener('click', async (event) => {
             if (!(event.target instanceof Element)) return;
             const button = event.target.closest('button[data-order-action]');
             if (!button || !ordersList.contains(button)) return;
@@ -602,16 +619,20 @@ import '../styles/tenant-dashboard.css';
                 return;
             }
 
-            if (button.dataset.orderAction === 'toggle-rejection') {
-                const form = button.parentElement?.querySelector('[data-order-rejection-form]');
-                const reason = form?.querySelector('textarea');
-                if (!form || !reason) {
-                    console.error(`Form penolakan untuk pesanan ${orderId} tidak ditemukan.`);
-                    showMessage('Form penolakan tidak tersedia. Muat ulang daftar pesanan.', true);
+            if (button.dataset.orderAction === 'cancel-order') {
+                if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                    showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
+                    await loadOrders();
                     return;
                 }
-                form.classList.toggle('hidden');
-                if (!form.classList.contains('hidden')) reason.focus();
+                const enteredReason = window.prompt('Alasan Pembatalan');
+                if (enteredReason === null) return;
+                const rejectionReason = enteredReason.trim();
+                if (!rejectionReason || rejectionReason.length > 500) {
+                    showMessage('Alasan pembatalan wajib diisi dan maksimal 500 karakter.', true);
+                    return;
+                }
+                await updateOrder(order, 'Dibatalkan', rejectionReason, button);
                 return;
             }
 
@@ -622,30 +643,6 @@ import '../styles/tenant-dashboard.css';
                 return;
             }
             updateOrder(order, nextStatus, undefined, button);
-        });
-
-        ordersList.addEventListener('submit', async (event) => {
-            if (!(event.target instanceof HTMLFormElement) || !event.target.matches('[data-order-rejection-form]')) return;
-            event.preventDefault();
-            const form = event.target;
-            const orderId = form.dataset.orderId;
-            const order = tenantOrders.find((item) => item.id === orderId);
-            const reason = form.querySelector('textarea');
-            const confirmButton = form.querySelector('button[type="submit"]');
-            if (!orderId || !order || !reason || !confirmButton) {
-                console.error('Data pesanan atau elemen form penolakan tidak lengkap.', { orderId });
-                showMessage('Data pesanan tidak ditemukan untuk diproses. Muat ulang daftar pesanan.', true);
-                return;
-            }
-            const rejectionReason = reason.value.trim();
-            if (!rejectionReason) {
-                reason.setCustomValidity('Alasan penolakan wajib diisi.');
-                reason.reportValidity();
-                return;
-            }
-            confirmButton.disabled = true;
-            await updateOrder(order, 'Dibatalkan', rejectionReason, confirmButton);
-            confirmButton.disabled = false;
         });
 
         function renderOrders(orders) {
@@ -790,31 +787,6 @@ import '../styles/tenant-dashboard.css';
                     verifyButton.dataset.nextStatus = 'Diproses';
                     actions.append(verifyButton);
 
-                    const rejectButton = document.createElement('button');
-                    rejectButton.type = 'button';
-                    rejectButton.className = 'tenant-order-action bg-rose-600 hover:bg-rose-700';
-                    rejectButton.textContent = 'Tolak Pesanan';
-                    rejectButton.dataset.orderAction = 'toggle-rejection';
-                    rejectButton.dataset.orderId = order.id;
-                    actions.append(rejectButton);
-
-                    const rejectionForm = document.createElement('form');
-                    rejectionForm.className = 'hidden basis-full space-y-2';
-                    rejectionForm.dataset.orderRejectionForm = '';
-                    rejectionForm.dataset.orderId = order.id;
-                    const reason = document.createElement('textarea');
-                    reason.required = true;
-                    reason.maxLength = 500;
-                    reason.rows = 2;
-                    reason.placeholder = 'Tuliskan alasan penolakan, misalnya bukti tidak valid atau nominal tidak sesuai';
-                    reason.className = 'w-full rounded-lg border border-slate-200 p-2 text-sm outline-none focus:border-rose-400';
-                    reason.addEventListener('input', () => reason.setCustomValidity(''));
-                    const confirmReject = document.createElement('button');
-                    confirmReject.type = 'submit';
-                    confirmReject.className = 'tenant-order-action bg-rose-600 hover:bg-rose-700';
-                    confirmReject.textContent = 'Kirim Penolakan';
-                    rejectionForm.append(reason, confirmReject);
-                    actions.append(rejectionForm);
                 } else if (order.status === 'Menunggu') {
                     const action = document.createElement('button');
                     action.type = 'button';
@@ -842,6 +814,15 @@ import '../styles/tenant-dashboard.css';
                     action.dataset.orderId = order.id;
                     action.dataset.nextStatus = 'Selesai';
                     actions.append(action);
+                }
+                if (CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                    const cancelButton = document.createElement('button');
+                    cancelButton.type = 'button';
+                    cancelButton.className = 'tenant-order-action bg-rose-600 hover:bg-rose-700';
+                    cancelButton.textContent = 'Batalkan';
+                    cancelButton.dataset.orderAction = 'cancel-order';
+                    cancelButton.dataset.orderId = order.id;
+                    actions.append(cancelButton);
                 }
                 row.append(actions);
                 ordersList.append(row);

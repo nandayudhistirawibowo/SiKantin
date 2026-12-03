@@ -137,6 +137,9 @@ import '../styles/cek-pesanan.css';
 			<div class="mt-5 flex justify-between border-t border-slate-100 pt-4 font-extrabold text-slate-900">
 				<span>Total</span><span id="orderTotal"></span>
 			</div>
+			<button id="cancelOrderButton" type="button" class="mt-4 hidden w-full rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60">
+				Batalkan Pesanan
+			</button>
 			<p id="realtimeMessage" class="mt-4 text-xs text-slate-500" aria-live="polite"></p>
 		</section>
 	</main>
@@ -145,8 +148,13 @@ import '../styles/cek-pesanan.css';
 
 		const tokenInput = document.getElementById('orderToken');
 		const copyOrderTokenButton = document.getElementById('copyOrderTokenButton');
-		if (!(tokenInput instanceof HTMLInputElement) || !(copyOrderTokenButton instanceof HTMLButtonElement)) {
-			throw new Error('Input atau tombol salin token tidak ditemukan.');
+		const cancelOrderButton = document.getElementById('cancelOrderButton');
+		if (
+			!(tokenInput instanceof HTMLInputElement)
+			|| !(copyOrderTokenButton instanceof HTMLButtonElement)
+			|| !(cancelOrderButton instanceof HTMLButtonElement)
+		) {
+			throw new Error('Input token atau tombol pesanan tidak ditemukan.');
 		}
 
 		const referrerStorageKey = 'referrer';
@@ -386,6 +394,9 @@ import '../styles/cek-pesanan.css';
 			document.getElementById('queueNumber').textContent = order.nomor_antrean || '—';
 			document.getElementById('orderNumber').textContent = order.nomor_pesanan;
 			document.getElementById('tenantName').textContent = order.tenants?.nama_tenant || '-';
+			const canCancelOrder = ['Menunggu Verifikasi', 'Menunggu'].includes(order.status);
+			cancelOrderButton.classList.toggle('hidden', !canCancelOrder);
+			cancelOrderButton.disabled = !canCancelOrder;
 			const status = document.getElementById('orderStatus');
 			status.textContent = order.status;
 			status.className = `rounded-full px-3 py-1.5 text-sm font-extrabold ${
@@ -557,6 +568,61 @@ import '../styles/cek-pesanan.css';
 			} finally {
 				lookupLoading.classList.add('hidden');
 				button.disabled = false;
+			}
+		});
+
+		cancelOrderButton.addEventListener('click', async () => {
+			if (!currentOrder || !activeToken) {
+				showMessage('Cari pesanan terlebih dahulu sebelum membatalkannya.', true);
+				return;
+			}
+			if (!['Menunggu Verifikasi', 'Menunggu'].includes(currentOrder.status)) {
+				showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
+				return;
+			}
+
+			const token = activeToken;
+			const enteredReason = window.prompt('Alasan Pembatalan');
+			if (enteredReason === null) return;
+			const reason = enteredReason.trim();
+			if (!reason || reason.length > 500) {
+				showMessage('Alasan pembatalan wajib diisi dan maksimal 500 karakter.', true);
+				return;
+			}
+
+			cancelOrderButton.disabled = true;
+			cancelOrderButton.textContent = 'Membatalkan...';
+			showMessage('Memproses pembatalan pesanan...', false);
+			try {
+				const { data, error } = await db.rpc('cancel_guest_order', {
+					p_token: token,
+					p_reason: reason,
+				});
+				if (error || data?.success !== true) {
+					throw new Error(error?.message || data?.message || 'Pesanan tidak dapat dibatalkan.');
+				}
+				if (activeToken !== token) return;
+
+				try {
+					const refreshedOrder = await lookupOrder(token);
+					if (activeToken !== token) return;
+					currentOrder = refreshedOrder;
+					renderOrder(refreshedOrder);
+					showMessage('Pesanan berhasil dibatalkan.', false);
+				} catch (refreshError) {
+					if (activeToken !== token) return;
+					console.error('Pesanan berhasil dibatalkan, tetapi status gagal dimuat ulang:', refreshError);
+					currentOrder = { ...currentOrder, status: 'Dibatalkan' };
+					renderOrder(currentOrder);
+					showMessage('Pesanan berhasil dibatalkan. Status lokal diperbarui; detail gagal dimuat ulang.', false);
+				}
+			} catch (error) {
+				if (activeToken !== token) return;
+				showMessage(`Pesanan gagal dibatalkan: ${error.message || error}`, true);
+			} finally {
+				cancelOrderButton.textContent = 'Batalkan Pesanan';
+				cancelOrderButton.disabled = !currentOrder
+					|| !['Menunggu Verifikasi', 'Menunggu'].includes(currentOrder.status);
 			}
 		});
 
