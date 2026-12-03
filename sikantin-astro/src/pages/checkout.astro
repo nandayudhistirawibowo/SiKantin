@@ -189,7 +189,9 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
             </fieldset>
             <label for="desiredOrderTime" class="mt-4 block text-sm font-bold text-slate-800 dark:text-slate-200">
               Perkiraan Jam Diambil/Diantar (WIB)
-              <input id="desiredOrderTime" name="waktu_diinginkan" type="time" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+              <select id="desiredOrderTime" name="waktu_diinginkan" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900">
+                <option value="" selected disabled>Memuat pilihan waktu...</option>
+              </select>
               <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Jika memilih jam yang sudah lewat, waktu akan dianggap untuk besok.</span>
             </label>
             <label id="deliveryAddressField" for="deliveryAddress" class="mt-4 hidden text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -303,6 +305,13 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       let tenantStatusRevision = 0;
       let desiredOrderTimeTouched = false;
 
+      function formatTimeOption(totalMinutes) {
+        const hour = Math.floor(totalMinutes / 60);
+        const minute = totalMinutes % 60;
+        const value = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        return { value, label: `${value} WIB` };
+      }
+
       function getDefaultDesiredOrderTime() {
         const parts = new Intl.DateTimeFormat('en-GB', {
           timeZone: 'Asia/Jakarta',
@@ -312,12 +321,35 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         }).formatToParts(new Date());
         const hour = Number(parts.find((part) => part.type === 'hour')?.value);
         const minute = Number(parts.find((part) => part.type === 'minute')?.value);
-        const totalMinutes = (hour * 60 + minute + 15) % (24 * 60);
-        return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+        const nextSlot = Math.floor((hour * 60 + minute) / 15) * 15 + 15;
+        const firstSlot = 7 * 60;
+        const lastSlot = 23 * 60;
+        return nextSlot < firstSlot || nextSlot > lastSlot
+          ? formatTimeOption(firstSlot).value
+          : formatTimeOption(nextSlot).value;
       }
 
-      desiredOrderTimeInput.value = getDefaultDesiredOrderTime();
-      desiredOrderTimeInput.addEventListener('input', () => {
+      function populateDesiredOrderTimes() {
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Pilih jam...';
+        placeholder.disabled = true;
+        placeholder.selected = true;
+        desiredOrderTimeInput.replaceChildren(placeholder);
+
+        for (let totalMinutes = 7 * 60; totalMinutes <= 23 * 60; totalMinutes += 15) {
+          const time = formatTimeOption(totalMinutes);
+          const option = document.createElement('option');
+          option.value = time.value;
+          option.textContent = time.label;
+          desiredOrderTimeInput.append(option);
+        }
+
+        desiredOrderTimeInput.value = getDefaultDesiredOrderTime();
+      }
+
+      populateDesiredOrderTimes();
+      desiredOrderTimeInput.addEventListener('change', () => {
         desiredOrderTimeTouched = true;
       });
 
