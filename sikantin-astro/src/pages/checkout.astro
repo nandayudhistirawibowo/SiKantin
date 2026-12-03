@@ -124,20 +124,11 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           <section class="checkout-form-section rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/70 dark:border-slate-700 dark:bg-slate-800 dark:shadow-black/20 sm:p-6" aria-labelledby="checkoutIdentityHeading">
             <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-800 dark:text-blue-300">Identitas</p>
             <h2 id="checkoutIdentityHeading" class="mt-1 text-xl font-extrabold text-slate-800 dark:text-white">Data pemesan</h2>
-            <fieldset class="mt-4 flex flex-wrap gap-3" aria-label="Jenis pemesan">
-              <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-800 dark:border-slate-600 dark:text-slate-200">
-                <input id="checkoutStudentMode" type="radio" name="checkout_identity" value="student" checked class="accent-blue-700" />
-                Saya Mahasiswa
-              </label>
-              <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-800 dark:border-slate-600 dark:text-slate-200">
-                <input id="checkoutGuestMode" type="radio" name="checkout_identity" value="guest" class="accent-blue-700" />
-                Saya Tamu / Umum
-              </label>
-            </fieldset>
             <div class="mt-4 space-y-4">
+              <p id="guestTicketInfo" role="status" aria-live="polite" class="hidden rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"></p>
               <label id="guestNameField" class="hidden text-sm font-bold text-slate-800 dark:text-slate-200" for="guestName">
                 Nama Lengkap
-                <input id="guestName" name="nama_mahasiswa" type="text" autocomplete="name" maxlength="120" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                <input id="guestName" name="nama_mahasiswa" type="text" autocomplete="name" maxlength="120" disabled readonly class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
               </label>
               <label id="guestNimField" class="hidden text-sm font-bold text-slate-800 dark:text-slate-200" for="guestNim">
                 NIM mahasiswa
@@ -162,9 +153,9 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
             )}
             <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">Silakan scan QRIS tenant dan upload bukti transfer.</p>
             <label for="guestTransferProof" class="mt-4 block text-sm font-bold text-slate-800 dark:text-slate-200">
-              Bukti transfer (JPG/PNG)
-              <input id="guestTransferProof" name="bukti_transfer" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-800 dark:file:bg-blue-950 dark:file:text-blue-200" />
-              <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Format JPG atau PNG, maksimal 5 MB.</span>
+              Bukti transfer (JPG/PNG/WEBP)
+              <input id="guestTransferProof" name="bukti_transfer" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp" required class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-800 dark:file:bg-blue-950 dark:file:text-blue-200" />
+              <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Format JPG, PNG, atau WEBP, maksimal 5 MB.</span>
             </label>
           </section>
 
@@ -241,8 +232,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       const proofInput = document.getElementById('guestTransferProof');
       const studentCheckoutInfo = document.getElementById('studentCheckoutInfo');
       const studentCheckoutProfileCard = document.getElementById('studentCheckoutProfileCard');
-      const studentIdentityOption = document.getElementById('checkoutStudentMode');
-      const guestIdentityOption = document.getElementById('checkoutGuestMode');
+      const guestTicketInfo = document.getElementById('guestTicketInfo');
       const guestNameField = document.getElementById('guestNameField');
       const guestNameInput = document.getElementById('guestName');
       const nimField = document.getElementById('guestNimField');
@@ -315,6 +305,11 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           && typeof ticket === 'object'
           && typeof ticket.ticket_id === 'string'
           && /^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticket.ticket_id)
+          && typeof ticket.nama === 'string'
+          && ticket.nama.trim().length > 0
+          && ticket.nama.trim().length <= 120
+          && typeof ticket.phone === 'string'
+          && /^628\d{8,13}$/.test(ticket.phone)
           && Number.isSafeInteger(ticket.expires_at)
           && ticket.expires_at > now
           && ticket.expires_at <= now + guestTicketLifetimeMs;
@@ -322,20 +317,16 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           clearStoredGuestTicket();
           return null;
         }
-        return { ticket_id: ticket.ticket_id, expires_at: ticket.expires_at };
-      }
-
-      function createGuestTicket() {
-        const ticket = {
-          ticket_id: `tamu-${crypto.randomUUID()}`,
-          expires_at: Date.now() + guestTicketLifetimeMs,
+        return {
+          ticket_id: ticket.ticket_id,
+          nama: ticket.nama.trim(),
+          phone: ticket.phone,
+          expires_at: ticket.expires_at,
         };
-        localStorage.setItem(guestTicketStorageKey, JSON.stringify(ticket));
-        return ticket;
       }
 
-      function isGuestMode() {
-        return guestIdentityOption.checked;
+      function hasActiveGuestTicket() {
+        return Boolean(guestTicket && guestTicket.expires_at > Date.now());
       }
 
       function formatRupiah(value) {
@@ -434,7 +425,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         checkoutButton.disabled = !cartIsValid
           || !tenantIsOpen
           || !studentCheckoutReady
-          || (!isGuestMode() && studentProfileRequiresCompletion);
+          || (!hasActiveGuestTicket() && studentProfileRequiresCompletion);
       }
 
       function showGuestCheckoutPrompt() {
@@ -444,17 +435,26 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       }
 
       function renderCheckoutIdentity() {
-        const guestMode = isGuestMode();
+        const guestMode = hasActiveGuestTicket();
         const hasStudentProfile = Boolean(studentCheckoutProfile);
+        guestTicketInfo.classList.toggle('hidden', !guestMode);
+        if (guestMode) {
+          guestTicketInfo.textContent = `Memesan sebagai Tamu (${guestTicket.nama} - ${guestTicket.phone})`;
+          guestNameInput.value = guestTicket.nama;
+          phoneInput.value = guestTicket.phone;
+        }
         guestNameField.classList.toggle('hidden', !guestMode);
         nimField.classList.toggle('hidden', guestMode || hasStudentProfile);
         phoneField.classList.toggle('hidden', hasStudentProfile && !guestMode);
         studentCheckoutProfileCard.classList.toggle('hidden', guestMode || !hasStudentProfile);
         nimInput.disabled = guestMode || hasStudentProfile;
-        phoneInput.disabled = hasStudentProfile && !guestMode;
-        guestNameInput.required = guestMode;
+        phoneInput.disabled = guestMode || hasStudentProfile;
+        guestNameInput.disabled = guestMode;
+        guestNameInput.readOnly = guestMode;
+        phoneInput.readOnly = guestMode;
+        guestNameInput.required = false;
         nimInput.required = !guestMode && !hasStudentProfile;
-        phoneInput.required = guestMode || !hasStudentProfile;
+        phoneInput.required = !guestMode && !hasStudentProfile;
         if (guestMode || (hasStudentProfile && !studentProfileRequiresCompletion)) {
           studentCheckoutInfo.classList.add('hidden');
         }
@@ -463,6 +463,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
 
       async function initializeStudentCheckout() {
         try {
+          if (hasActiveGuestTicket()) return;
           const { data: { session }, error: sessionError } = await db.auth.getSession();
           if (sessionError) throw new Error(`Sesi login gagal diperiksa: ${sessionError.message}`);
           if (!session) return;
@@ -599,24 +600,6 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
 
       const nimStatus = document.getElementById('nimValidationMessage');
       guestTicket = readStoredGuestTicket();
-      if (guestTicket) guestIdentityOption.checked = true;
-
-      studentIdentityOption.addEventListener('change', () => {
-        if (!studentSessionDetected) showGuestCheckoutPrompt();
-        else renderCheckoutIdentity();
-      });
-      guestIdentityOption.addEventListener('change', () => {
-        try {
-          if (!guestTicket || guestTicket.expires_at <= Date.now()) guestTicket = createGuestTicket();
-          renderCheckoutIdentity();
-        } catch (error) {
-          console.error('Tiket tamu gagal disimpan:', error);
-          studentIdentityOption.checked = true;
-          if (!studentSessionDetected) showGuestCheckoutPrompt();
-          else renderCheckoutIdentity();
-          showCheckoutMessage('Tiket tamu tidak dapat disimpan di browser ini. Periksa pengaturan penyimpanan browser lalu coba lagi.');
-        }
-      });
       renderCheckoutIdentity();
 
       nimInput.addEventListener('blur', async () => {
@@ -655,27 +638,27 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           showCheckoutMessage('Sedang memeriksa profil checkout. Silakan coba kembali sebentar lagi.');
           return;
         }
-        const guestMode = isGuestMode();
+        const hadGuestTicket = Boolean(guestTicket);
+        guestTicket = readStoredGuestTicket();
+        const guestMode = Boolean(guestTicket);
+        if (hadGuestTicket && !guestMode) {
+          renderCheckoutIdentity();
+          showCheckoutMessage('Tiket tamu sudah kedaluwarsa. Buat tiket baru untuk melanjutkan sebagai tamu.');
+          return;
+        }
         if (!guestMode && studentProfileRequiresCompletion) {
           showCheckoutMessage('Silakan isi NIM dan No HP di Profil dulu sebelum membuat pesanan.');
           return;
         }
 
-        if (guestMode) {
-          guestTicket = readStoredGuestTicket();
-          if (!guestTicket) {
-            studentIdentityOption.checked = true;
-            renderCheckoutIdentity();
-            showCheckoutMessage('Tiket tamu sudah kedaluwarsa atau tidak tersedia. Pilih kembali Saya Tamu / Umum untuk membuat tiket baru.');
-            return;
-          }
-        }
-
         const nim = guestMode ? '' : studentCheckoutProfile ? studentCheckoutProfile.nim.trim() : nimInput.value.trim();
-        const guestName = guestMode ? guestNameInput.value.trim() : '';
-        const phone = (studentCheckoutProfile && !guestMode
-          ? studentCheckoutProfile.no_telepon
-          : phoneInput.value).replace(/[\s()+-]/g, '');
+        const guestName = guestMode ? guestTicket.nama : '';
+        const phoneValue = guestMode
+          ? guestTicket.phone
+          : studentCheckoutProfile
+            ? studentCheckoutProfile.no_telepon
+            : phoneInput.value;
+        const phone = phoneValue.replace(/[\s()+-]/g, '');
         const proofFile = proofInput.files?.[0];
         if (guestMode && (!guestName || guestName.length > 120)) {
           showCheckoutMessage('Nama lengkap wajib diisi, maksimal 120 karakter.');
@@ -692,11 +675,12 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           if (guestMode || !studentCheckoutProfile) phoneInput.focus();
           return;
         }
-        const validProof = proofFile
-          && /\.(jpe?g|png)$/i.test(proofFile.name)
-          && ['image/jpeg', 'image/png'].includes(proofFile.type);
+        const validProof = proofFile && (
+          ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(proofFile.type.toLowerCase())
+          || (!proofFile.type && /\.(jpe?g|png|webp)$/i.test(proofFile.name))
+        );
         if (!validProof) {
-          showCheckoutMessage('Silakan pilih bukti transfer berupa file JPG atau PNG.');
+          showCheckoutMessage('Silakan pilih bukti transfer berupa file JPG, PNG, atau WEBP.');
           proofInput.focus();
           return;
         }
@@ -729,7 +713,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           const orderForm = new FormData();
           orderForm.set('tenant_slug', tenantSlug);
           orderForm.set('tenant_id', checkoutPage.dataset.tenantId);
-          orderForm.set('nim', nim);
+          orderForm.set('nim', guestMode ? '' : nim);
           orderForm.set('phone', phone);
           orderForm.set('is_tamu', String(guestMode));
           if (guestMode) {

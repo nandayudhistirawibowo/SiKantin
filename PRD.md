@@ -57,8 +57,9 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Melihat katalog tenant, lokasi, status buka/tutup, rating, dan kisaran harga yang tersedia.
 - Membuka katalog menu per tenant; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
 - Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; data cart ditampilkan sebagai ringkasan agar pembeli tidak memilih menu ulang.
-- Memilih mode **Saya Mahasiswa** untuk mengisi NIM dan nomor HP/WhatsApp secara manual, atau mode **Saya Tamu / Umum** untuk mengisi nama lengkap dan nomor HP/WhatsApp.
-- Mode tamu membuat tiket browser `sikantin_guest_ticket` yang berlaku 24 jam; tiket ini hanya tersimpan di browser dan bukan kredensial identitas yang diverifikasi server.
+- Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
+- Tiket browser `sikantin_guest_ticket` berlaku 24 jam; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
+- Tanpa tiket tamu yang berlaku, Guest mengisi NIM dan nomor HP/WhatsApp secara manual seperti alur sebelumnya.
 - Mengunggah bukti pembayaran QRIS sesuai batas format/ukuran aplikasi.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
 - Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime.
@@ -151,7 +152,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 1. Pembeli membuka beranda, memilih tenant, lalu masuk ke katalog tenant.
 2. Pembeli memilih menu, jumlah, dan add-on. Katalog menyimpan keranjang sementara di `sessionStorage`.
 3. Pembeli menekan **Lanjut ke Checkout**. `/checkout` memulihkan ringkasan cart berdasarkan tenant.
-4. Pembeli memilih mode mahasiswa (NIM tervalidasi atau data profil login) atau mode tamu (tiket 24 jam, nama, dan nomor HP). Pembeli mengunggah bukti pembayaran QRIS.
+4. Guest membuat Tiket Tamu terlebih dahulu atau mengisi NIM pada Checkout; mahasiswa login memakai data profil yang diisi otomatis. Pembeli mengunggah bukti pembayaran QRIS.
 5. Halaman Checkout mengirim informasi order dan bukti ke Edge Function. Edge Function melakukan validasi ulang ke Supabase.
 6. Server menghitung harga dan total, membuat token, mendapatkan nomor antrean, lalu menyimpan `orders` dan `order_items`.
 7. Sistem mencoba mengirim WhatsApp melalui gateway terpisah dan mengarahkan pembeli ke `/cek-pesanan?token=...`.

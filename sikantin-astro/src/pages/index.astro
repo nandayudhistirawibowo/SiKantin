@@ -95,6 +95,7 @@ tenantRatings?.forEach((rating) => {
 					<a href="/mahasiswa/login" class="rounded-full bg-emerald-400 px-4 py-2 text-emerald-950 transition hover:bg-emerald-300">Login Mahasiswa</a>
 					<a href="/cek-pesanan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Cek Pesanan</a>
 					<a href="/bantuan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Pusat Bantuan</a>
+					<a href="/ambil-tiket-tamu" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Buat Tiket Tamu</a>
 					<a href="/tenant/login" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Login Tenant</a>
 				</div>
 			</nav>
@@ -109,6 +110,7 @@ tenantRatings?.forEach((rating) => {
 					<button id="showTenantDiscovery" type="button" aria-controls="tenant-discovery" aria-expanded="false" class="arrow-action arrow-down min-h-12 rounded-xl bg-blue-500 px-6 py-3 text-center text-base font-extrabold !text-white shadow-lg shadow-blue-950/30 transition hover:bg-blue-400">Mau Jajan? <span class="arrow-icon !text-white" aria-hidden="true">↓</span></button>
 					<a href="/cek-pesanan" class="rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-white/10">Cek pesanan</a>
 				</div>
+				<p id="guestTicketCreatedNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border border-emerald-200/30 bg-emerald-300/10 px-4 py-3 text-sm font-semibold text-emerald-100"></p>
 			</div>
 			<div class="hero-decoration" aria-hidden="true"><span>🍜</span><span>🥤</span><span>🍱</span></div>
 		</section>
@@ -235,6 +237,7 @@ tenantRatings?.forEach((rating) => {
 	<script>
 		const showTenantDiscoveryButton = document.getElementById('showTenantDiscovery');
 		const tenantDiscovery = document.getElementById('tenant-discovery');
+		const guestTicketCreatedNotice = document.getElementById('guestTicketCreatedNotice');
 		const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const tenantCards = document.querySelectorAll('[data-tenant-card]');
 		const tenantRealtimeStatus = document.getElementById('tenantRealtimeStatus');
@@ -243,6 +246,32 @@ tenantRatings?.forEach((rating) => {
 		let tenantStatusStartPromise;
 		let tenantStatusPageActive = true;
 		const tenantStatusRevisions = new Map();
+
+		try {
+			const rawTicket = localStorage.getItem('sikantin_guest_ticket');
+			if (rawTicket) {
+				const ticket = JSON.parse(rawTicket);
+				if (
+					ticket
+					&& typeof ticket.ticket_id === 'string'
+					&& typeof ticket.nama === 'string'
+					&& typeof ticket.phone === 'string'
+					&& Number.isSafeInteger(ticket.expires_at)
+					&& ticket.expires_at > Date.now()
+				) {
+					const wasJustCreated = new URLSearchParams(window.location.search).get('guest_ticket') === 'created';
+					guestTicketCreatedNotice.textContent = wasJustCreated
+						? 'Tiket Tamu berhasil dibuat. Pilih kantin untuk mulai memesan.'
+						: 'Tiket Tamu aktif. Checkout akan menggunakan data tiket ini.';
+					guestTicketCreatedNotice.classList.remove('hidden');
+					if (wasJustCreated) history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+				} else {
+					localStorage.removeItem('sikantin_guest_ticket');
+				}
+			}
+		} catch (error) {
+			console.warn('Status tiket tamu tidak dapat dibaca:', error);
+		}
 
 		async function loadTenantStatusDb() {
 			if (!tenantStatusDbPromise) {

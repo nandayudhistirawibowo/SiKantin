@@ -204,16 +204,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const slug = typeof payload.tenant_slug === "string" ? payload.tenant_slug.trim() : "";
   const nim = typeof payload.nim === "string" ? payload.nim.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()+-]/g, "") : "";
-  const isGuest = payload.is_tamu === true;
   const guestTicketId = typeof payload.guest_ticket_id === "string" ? payload.guest_ticket_id.trim() : "";
   const guestName = typeof payload.nama_mahasiswa === "string" ? payload.nama_mahasiswa.trim() : "";
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!isGuest && !/^\d{6,20}$/.test(nim))) {
-    return jsonResponse({ error: "Tenant atau NIM tidak valid." }, 400);
+  const validGuestTicketId = /^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestTicketId);
+  const isGuest = payload.is_tamu === true || validGuestTicketId;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return jsonResponse({ error: "Tenant tidak valid." }, 400);
+  }
+  if (!isGuest && !/^\d{6,20}$/.test(nim)) {
+    return jsonResponse({ error: "NIM tidak valid." }, 400);
   }
   if (
     isGuest
     && (
-      !/^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestTicketId)
+      !validGuestTicketId
       || !guestName
       || guestName.length > 120
     )
@@ -226,18 +230,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (proofFile.size < 1 || proofFile.size > MAX_TRANSFER_PROOF_BYTES) {
     return jsonResponse({ error: "Ukuran bukti transfer harus antara 1 byte dan 5 MB." }, 400);
   }
-  const proofExtension = proofFile.name.split(".").pop()?.toLowerCase();
-  const proofType = proofExtension === "png"
-    ? "image/png"
-    : ["jpg", "jpeg"].includes(proofExtension || "")
-      ? "image/jpeg"
-      : "";
-  if (!proofType || proofFile.type !== proofType) {
-    return jsonResponse({ error: "Bukti transfer hanya boleh berupa file JPG atau PNG." }, 400);
+  const proofMime = proofFile.type.toLowerCase();
+  if (proofMime && !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(proofMime)) {
+    return jsonResponse({ error: "Bukti transfer hanya boleh berupa file JPG, PNG, atau WEBP." }, 400);
   }
   const proofBytes = new Uint8Array(await proofFile.arrayBuffer());
-  const isPng = proofType === "image/png"
-    && proofBytes.length >= 8
+  const isPng = proofBytes.length >= 8
     && proofBytes[0] === 0x89
     && proofBytes[1] === 0x50
     && proofBytes[2] === 0x4e
@@ -246,14 +244,24 @@ Deno.serve(async (request: Request): Promise<Response> => {
     && proofBytes[5] === 0x0a
     && proofBytes[6] === 0x1a
     && proofBytes[7] === 0x0a;
-  const isJpeg = proofType === "image/jpeg"
-    && proofBytes.length >= 3
+  const isJpeg = proofBytes.length >= 3
     && proofBytes[0] === 0xff
     && proofBytes[1] === 0xd8
     && proofBytes[2] === 0xff;
-  if (!isPng && !isJpeg) {
-    return jsonResponse({ error: "Isi file tidak sesuai dengan format JPG atau PNG." }, 400);
+  const isWebp = proofBytes.length >= 12
+    && proofBytes[0] === 0x52
+    && proofBytes[1] === 0x49
+    && proofBytes[2] === 0x46
+    && proofBytes[3] === 0x46
+    && proofBytes[8] === 0x57
+    && proofBytes[9] === 0x45
+    && proofBytes[10] === 0x42
+    && proofBytes[11] === 0x50;
+  const proofType = isPng ? "image/png" : isJpeg ? "image/jpeg" : isWebp ? "image/webp" : "";
+  if (!proofType) {
+    return jsonResponse({ error: "Isi file tidak sesuai dengan format JPG, PNG, atau WEBP." }, 400);
   }
+  const proofExtension = proofType === "image/png" ? "png" : proofType === "image/webp" ? "webp" : "jpg";
   if (!Array.isArray(payload.items) || payload.items.length < 1 || payload.items.length > 20) {
     return jsonResponse({ error: "Pilih 1 sampai 20 item menu." }, 400);
   }
