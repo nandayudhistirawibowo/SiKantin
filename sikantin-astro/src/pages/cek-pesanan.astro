@@ -363,12 +363,17 @@ import '../styles/cek-pesanan.css';
 				: new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 		}
 
-		function updateStepperUI(status) {
+		function updateStepperUI(status, orderType) {
 			const normalizedStatus = typeof status === 'string' ? status.trim().toLocaleLowerCase('id-ID') : '';
 			const statusState = normalizedStatus === 'selesai'
 				? { step: 4, illustration: 'done', percent: 100, message: 'Pesanan selesai. Selamat menikmati!' }
 				: normalizedStatus === 'siap diambil'
-					? { step: 3, illustration: 'ready', percent: 75, message: 'Pesanan siap diambil di tenant.' }
+					? {
+						step: 3,
+						illustration: 'ready',
+						percent: 75,
+						message: orderType === 'antar' ? 'Pesanan segera diantar.' : 'Pesanan siap diambil di tenant.',
+					}
 					: ['dimasak', 'diproses'].includes(normalizedStatus)
 						? { step: 2, illustration: 'cooking', percent: 50, message: 'Pesanan sedang dimasak.' }
 						: { step: 1, illustration: 'waiting', percent: 25, message: 'Pesanan diterima dan menunggu konfirmasi tenant.' };
@@ -414,7 +419,9 @@ import '../styles/cek-pesanan.css';
 			cancelOrderButton.disabled = !canCancelOrder;
 			contactTenantButton.classList.toggle('hidden', !activeToken);
 			const status = document.getElementById('orderStatus');
-			status.textContent = order.status;
+			status.textContent = order.status === 'Siap diambil' && order.tipe_pesanan === 'antar'
+				? 'Segera Diantar'
+				: order.status;
 			status.className = `rounded-full px-3 py-1.5 text-sm font-extrabold ${
 				order.status === 'Selesai'
 					? 'bg-emerald-50 text-emerald-800'
@@ -422,7 +429,7 @@ import '../styles/cek-pesanan.css';
 						? 'bg-rose-50 text-rose-800'
 						: 'bg-amber-50 text-amber-800'
 			}`;
-			updateStepperUI(order.status);
+			updateStepperUI(order.status, order.tipe_pesanan);
 			const items = document.getElementById('orderItems');
 			items.replaceChildren();
 			(order.order_items || []).forEach((item) => {
