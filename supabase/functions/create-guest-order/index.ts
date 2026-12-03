@@ -19,6 +19,7 @@ type WhatsAppNotification =
     buyerName: string;
     orderType: "ambil" | "antar";
     deliveryAddress: string | null;
+    desiredTime: string;
     paymentMethod: "qris" | "tunai";
     total: number;
     items: OrderItem[];
@@ -84,6 +85,43 @@ function normalizeWhatsAppPhone(value: string): string | null {
   return /^628\d{8,13}$/.test(normalized) ? normalized : null;
 }
 
+function resolveDesiredTime(value: unknown): string | null {
+  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    return null;
+  }
+
+  const [hour, minute] = value.split(":").map(Number);
+  const nowParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (type: string) => Number(nowParts.find((item) => item.type === type)?.value);
+  const year = part("year");
+  const month = part("month");
+  const day = part("day");
+  const currentMinute = part("hour") * 60 + part("minute");
+  if (![year, month, day, currentMinute].every(Number.isFinite)) {
+    return null;
+  }
+
+  const desiredDate = new Date(Date.UTC(year, month - 1, day));
+  if (hour * 60 + minute <= currentMinute) {
+    desiredDate.setUTCDate(desiredDate.getUTCDate() + 1);
+  }
+  return new Date(Date.UTC(
+    desiredDate.getUTCFullYear(),
+    desiredDate.getUTCMonth(),
+    desiredDate.getUTCDate(),
+    hour - 7,
+    minute,
+  )).toISOString();
+}
+
 async function notifyByWhatsApp(
   notification: WhatsAppNotification,
 ): Promise<"sent" | "not_configured" | "failed"> {
@@ -127,6 +165,7 @@ async function notifyByWhatsApp(
         `No. Antrean: ${notification.queueNumber}`,
         `Nama Pemesan: ${notification.buyerName}`,
         `Tipe Pesanan: ${notification.orderType === "antar" ? "Di Antar" : "Ambil di Tempat"}`,
+        `Waktu Diinginkan: ${notification.desiredTime}`,
         ...deliveryLines,
         `Metode Bayar: ${notification.paymentMethod === "qris" ? "QRIS" : "Tunai"}`,
         "",
@@ -222,6 +261,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const rawPaymentMethod = formData.get("metode_pembayaran");
     const rawOrderType = formData.get("tipe_pesanan");
     const rawDeliveryAddress = formData.get("alamat_antar");
+    const rawDesiredTime = formData.get("waktu_diinginkan");
     const rawProof = formData.get("proof");
     if (typeof rawItems !== "string") {
       return jsonResponse({ error: "Data item pesanan wajib dikirim." }, 400);
@@ -240,6 +280,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       metode_pembayaran: rawPaymentMethod,
       tipe_pesanan: rawOrderType,
       alamat_antar: rawDeliveryAddress,
+      waktu_diinginkan: rawDesiredTime,
       is_tamu: formData.get("is_tamu") === "true",
       guest_ticket_id: formData.get("guest_ticket_id"),
       nama_mahasiswa: formData.get("nama_mahasiswa"),
@@ -254,6 +295,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const paymentMethod = payload.metode_pembayaran;
   const orderType = payload.tipe_pesanan;
   const deliveryAddress = typeof payload.alamat_antar === "string" ? payload.alamat_antar.trim() : "";
+  const desiredTime = resolveDesiredTime(payload.waktu_diinginkan);
   const nim = typeof payload.nim === "string" ? payload.nim.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()+-]/g, "") : "";
   const guestTicketId = typeof payload.guest_ticket_id === "string" ? payload.guest_ticket_id.trim() : "";
@@ -265,6 +307,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
   if (orderType !== "ambil" && orderType !== "antar") {
     return jsonResponse({ error: "Tipe pesanan tidak valid." }, 400);
+  }
+  if (!desiredTime) {
+    return jsonResponse({ error: "Perkiraan waktu pengambilan atau pengantaran tidak valid." }, 400);
   }
   if (orderType === "antar" && (!deliveryAddress || deliveryAddress.length > 1000)) {
     return jsonResponse({ error: "Alamat pengantaran wajib diisi dan maksimal 1000 karakter." }, 400);
@@ -554,6 +599,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       nim_guest: authenticatedStudentId || isGuest ? null : nim,
       tipe_pesanan: orderType,
       alamat_antar: orderType === "antar" ? deliveryAddress : null,
+      waktu_diinginkan: desiredTime,
       phone,
       nama_mahasiswa: orderName,
       nomor_pesanan: nomorPesanan,
@@ -634,6 +680,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
         buyerName: orderName.trim(),
         orderType,
         deliveryAddress: orderType === "antar" ? deliveryAddress : null,
+        desiredTime: new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(new Date(desiredTime)) + " WIB",
         paymentMethod,
         total: Number(order.total),
         items: savedOrderItems,

@@ -89,6 +89,7 @@ Objek add-on pada JSON array memiliki `id`, `name`, dan `price`. Edge Function m
 | `status` | `text` | Status order; tidak ada constraint enum baseline yang disertakan. |
 | `total` | `numeric` | Total hasil kalkulasi server. |
 | `metode_pembayaran` | `text NOT NULL DEFAULT 'qris'` | Check eksplisit membatasi nilai ke `qris` atau `tunai`; checkout guest aktif mengirim `qris`. |
+| `waktu_diinginkan` | `timestamptz NULL` | Perkiraan waktu pengambilan/pengantaran yang dipilih pembeli; jam ditafsirkan dalam WIB. |
 | `bukti_transfer` | `text NULL` | URL bukti transfer; ditulis oleh Edge Function. |
 | `alasan_pembatalan` | `text NULL` | Alasan penolakan/pembatalan order. |
 | `completed_at` | `timestamptz NULL` | Ditambahkan oleh migration `20261102000000_order_feedback.sql`; diisi saat status berubah menjadi `Selesai`. Data selesai yang lama di-backfill menggunakan `updated_at` atau `created_at`. |

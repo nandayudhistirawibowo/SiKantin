@@ -187,6 +187,11 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
                 Di Antar (Delivery)
               </label>
             </fieldset>
+            <label for="desiredOrderTime" class="mt-4 block text-sm font-bold text-slate-800 dark:text-slate-200">
+              Perkiraan Jam Diambil/Diantar (WIB)
+              <input id="desiredOrderTime" name="waktu_diinginkan" type="time" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+              <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Jika memilih jam yang sudah lewat, waktu akan dianggap untuk besok.</span>
+            </label>
             <label id="deliveryAddressField" for="deliveryAddress" class="mt-4 hidden text-sm font-bold text-slate-800 dark:text-slate-200">
               Alamat Pengantaran
               <textarea id="deliveryAddress" rows="3" maxlength="1000" placeholder="Masukkan alamat lengkap untuk pengantaran" class="mt-1.5 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"></textarea>
@@ -270,6 +275,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       const orderTypeInputs = checkoutForm.querySelectorAll('input[name="tipe_pesanan"]');
       const deliveryAddressField = document.getElementById('deliveryAddressField');
       const deliveryAddressInput = document.getElementById('deliveryAddress');
+      const desiredOrderTimeInput = document.getElementById('desiredOrderTime');
       const studentCheckoutInfo = document.getElementById('studentCheckoutInfo');
       const studentCheckoutProfileCard = document.getElementById('studentCheckoutProfileCard');
       const guestTicketInfo = document.getElementById('guestTicketInfo');
@@ -295,6 +301,25 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       let guestTicket = null;
       let tenantStatusChannel;
       let tenantStatusRevision = 0;
+      let desiredOrderTimeTouched = false;
+
+      function getDefaultDesiredOrderTime() {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Jakarta',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(new Date());
+        const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+        const minute = Number(parts.find((part) => part.type === 'minute')?.value);
+        const totalMinutes = (hour * 60 + minute + 15) % (24 * 60);
+        return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+      }
+
+      desiredOrderTimeInput.value = getDefaultDesiredOrderTime();
+      desiredOrderTimeInput.addEventListener('input', () => {
+        desiredOrderTimeTouched = true;
+      });
 
       function updatePaymentMethodUI() {
         const paymentMethod = checkoutForm.querySelector('input[name="metode_pembayaran"]:checked')?.value;
@@ -703,6 +728,10 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         const paymentMethod = checkoutForm.querySelector('input[name="metode_pembayaran"]:checked')?.value;
         const orderType = checkoutForm.querySelector('input[name="tipe_pesanan"]:checked')?.value;
         const deliveryAddress = deliveryAddressInput.value.trim();
+        if (!desiredOrderTimeTouched) {
+          desiredOrderTimeInput.value = getDefaultDesiredOrderTime();
+        }
+        const desiredOrderTime = desiredOrderTimeInput.value;
         if (hadGuestTicket && !guestMode) {
           renderCheckoutIdentity();
           showCheckoutMessage('Tiket tamu sudah kedaluwarsa. Buat tiket baru untuk melanjutkan sebagai tamu.');
@@ -714,6 +743,11 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         }
         if (orderType !== 'ambil' && orderType !== 'antar') {
           showCheckoutMessage('Pilih tipe pesanan yang valid.');
+          return;
+        }
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(desiredOrderTime)) {
+          showCheckoutMessage('Pilih perkiraan jam pengambilan atau pengantaran yang valid.');
+          desiredOrderTimeInput.focus();
           return;
         }
         if (orderType === 'antar' && !deliveryAddress) {
@@ -797,6 +831,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           orderForm.set('is_tamu', String(guestMode));
           orderForm.set('metode_pembayaran', paymentMethod);
           orderForm.set('tipe_pesanan', orderType);
+          orderForm.set('waktu_diinginkan', desiredOrderTime);
           if (orderType === 'antar') orderForm.set('alamat_antar', deliveryAddress);
           if (guestMode) {
             orderForm.set('nama_mahasiswa', guestName);

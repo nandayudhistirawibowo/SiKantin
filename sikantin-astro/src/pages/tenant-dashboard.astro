@@ -332,6 +332,18 @@ import '../styles/tenant-dashboard.css';
             return value ? value.slice(0, 5) : null;
         }
 
+        function formatDesiredOrderTime(value) {
+            if (typeof value !== 'string') return null;
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return null;
+            return new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Jakarta',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23'
+            }).format(date);
+        }
+
         function updateTenantScheduleInfo(tenant) {
             const scheduleInfo = document.getElementById('tenantScheduleInfo');
             const openTime = formatScheduleTime(tenant.jam_buka);
@@ -726,6 +738,10 @@ import '../styles/tenant-dashboard.css';
                     ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800', 'Antar')
                     : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-slate-700', 'Ambil');
                 orderTypeBadge.setAttribute('aria-label', `Tipe pesanan: ${isDelivery ? 'Antar' : 'Ambil'}`);
+                const desiredTime = formatDesiredOrderTime(order.waktu_diinginkan);
+                if (desiredTime) {
+                    addText(identity, 'span', 'ml-2 mt-2 inline-flex rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-800', `Estimasi: ${desiredTime} WIB`);
+                }
                 if (isDelivery) {
                     const deliveryAddressCard = document.createElement('div');
                     deliveryAddressCard.className = 'mt-2 min-w-0 rounded-lg border border-slate-600 bg-slate-800/80 p-2';
@@ -833,7 +849,7 @@ import '../styles/tenant-dashboard.css';
             if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, tenant_id, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
+                .select('id, tenant_id, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
                 .eq('tenant_id', activeTenantId)
                 .order('id', { ascending: false });
             if (error) {
