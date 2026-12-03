@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru dalam repository `20261103000000_tenant_reviews_realtime.sql` mendaftarkan `tenant_reviews` pada publikasi Supabase Realtime dan menetapkan `REPLICA IDENTITY FULL`. Migration `20261102000000_order_feedback.sql` sebelumnya menambahkan `tenant_reviews.feedback_text` dan `orders.completed_at`, memperbarui RPC review, serta menambahkan akses baca review terbatas bagi pemilik tenant. Migration `20261101000000_remove_student_activation_codes.sql` menghapus kolom dan unique index `profiles.activation_code`; kolom itu bukan bagian skema akhir repository. Password awal mahasiswa ditetapkan sama dengan NIM; autentikasi memakai Supabase Auth.
+Migration terbaru menambahkan `orders.waktu_diinginkan` dan fondasi chat pada `order_messages`. Pesan chat tidak dibuka melalui SELECT publik: riwayat/pengiriman menggunakan RPC dengan token order, sedangkan private Realtime Broadcast memakai channel per token. Sebelumnya `20261103000000_tenant_reviews_realtime.sql` mendaftarkan `tenant_reviews` pada publikasi Supabase Realtime; fitur chat tidak memakai publikasi `postgres_changes`.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -114,6 +114,20 @@ Index/constraint eksplisit tambahan: unique index token pesanan; unique index pa
 | `created_at` | `timestamptz` | Timestamp baseline bila tersedia. |
 
 Snapshot nama/harga/add-on mempertahankan rincian historis meskipun data menu berubah. FK dan aksi delete baseline harus diverifikasi sebelum membuat ulang tabel.
+
+### 2.6 `order_messages`
+
+Dibuat oleh migration `20261203000003_order_messages_chat.sql` untuk pesan antara pembeli dan tenant.
+
+| Kolom | Tipe | Constraint / fungsi |
+|---|---|---|
+| `id` | `uuid` | PK, default `gen_random_uuid()`. |
+| `order_id` | `uuid NOT NULL` | FK ke `orders(id) ON DELETE CASCADE`. |
+| `sender_role` | `text NOT NULL` | Hanya `pembeli` atau `tenant`. |
+| `message_text` | `text NOT NULL` | Tidak kosong, maksimal 1000 karakter. |
+| `created_at` | `timestamptz NOT NULL` | Default `now()`. |
+
+RLS aktif dan akses tabel langsung dicabut dari `anon`/`authenticated`. Gunakan RPC `get_order_messages` dan `send_order_message`; pesan baru dikirim sebagai private Broadcast pada topic berbasis token order.
 
 ## 3. Tabel Pendukung
 
@@ -249,6 +263,10 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `next_tenant_queue_number(uuid)` | Mengalokasikan nomor antrean dengan counter per tenant/tanggal WIB; execute dibatasi ke service role. |
 | `lookup_guest_order_with_queue(text)` | Mengembalikan order/item untuk token yang valid. Token harus diperlakukan rahasia. |
 | `cancel_guest_order(text, text)` | Membatalkan order dengan token valid hanya saat status `Menunggu Verifikasi` atau `Menunggu`; menyimpan alasan dan mengembalikan hasil JSON. |
+| `get_order_messages(text)` | Mengambil riwayat chat untuk token order yang valid. |
+| `send_order_message(text, text, text)` | Menyimpan pesan untuk token valid; memvalidasi kepemilikan tenant bila pengirim adalah tenant. |
+| `can_subscribe_to_order_chat(text)` | Memvalidasi topic private Broadcast berdasarkan token order untuk RLS `realtime.messages`. |
+| `broadcast_order_message()` | Trigger mengirim pesan baru ke private Broadcast `chat:order-<token>`. |
 | `submit_guest_order_rating(text, integer, text)` | Menyimpan rating 1–5 dan feedback opsional (maksimal 1000 karakter) hanya untuk order selesai yang cocok dengan token. |
 | `get_public_tenant_ratings(uuid)` | Menghasilkan agregat rating tenant. |
 | `set_order_completed_at()` | Trigger mengisi `orders.completed_at` saat status berubah menjadi `Selesai`. |

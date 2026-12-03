@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import OrderChatPanel from '../components/OrderChatPanel.astro';
 import { Image } from 'astro:assets';
 import logo from '../assets/logo-uym.png';
 import '../styles/tenant-dashboard.css';
@@ -149,11 +150,14 @@ import '../styles/tenant-dashboard.css';
         </section>
     </main>
     </div>
+    <OrderChatPanel />
     <script>
 	import { db } from '../scripts/supabase.js';
+	import { createOrderChat } from '../scripts/order-chat.js';
         const ordersList = document.getElementById('ordersList');
         const message = document.getElementById('message');
         const connectionStatus = document.getElementById('connectionStatus');
+        const orderChat = createOrderChat(db);
         const notificationSound = new Audio('https://zafuozcduvijohjnbycw.supabase.co/storage/v1/object/public/sounds/notif.mp3');
         notificationSound.preload = 'auto';
         let notificationSoundEnabled = false;
@@ -631,6 +635,15 @@ import '../styles/tenant-dashboard.css';
                 return;
             }
 
+            if (button.dataset.orderAction === 'chat-buyer') {
+                if (typeof order.token_pesanan !== 'string' || !order.token_pesanan.trim()) {
+                    showMessage('Token pesanan tidak tersedia. Muat ulang daftar pesanan.', true);
+                    return;
+                }
+                orderChat.open(order.token_pesanan, 'tenant');
+                return;
+            }
+
             if (button.dataset.orderAction === 'cancel-order') {
                 if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
                     showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
@@ -670,7 +683,7 @@ import '../styles/tenant-dashboard.css';
 
             activeOrders.forEach((order) => {
                 if (typeof order.id !== 'string' || !order.id.trim()) {
-                    console.error('Pesanan diabaikan saat dirender karena ID tidak valid:', order);
+                    console.error('Pesanan diabaikan saat dirender karena ID tidak valid.');
                     return;
                 }
                 const row = document.createElement('article');
@@ -840,6 +853,13 @@ import '../styles/tenant-dashboard.css';
                     cancelButton.dataset.orderId = order.id;
                     actions.append(cancelButton);
                 }
+                const chatButton = document.createElement('button');
+                chatButton.type = 'button';
+                chatButton.className = 'tenant-order-action bg-slate-700 hover:bg-slate-800';
+                chatButton.textContent = 'Chat Pembeli';
+                chatButton.dataset.orderAction = 'chat-buyer';
+                chatButton.dataset.orderId = order.id;
+                actions.append(chatButton);
                 row.append(actions);
                 ordersList.append(row);
             });
@@ -849,7 +869,7 @@ import '../styles/tenant-dashboard.css';
             if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, tenant_id, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
+                .select('id, tenant_id, token_pesanan, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
                 .eq('tenant_id', activeTenantId)
                 .order('id', { ascending: false });
             if (error) {

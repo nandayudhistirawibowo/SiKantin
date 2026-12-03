@@ -68,14 +68,15 @@
 - `profiles`: profil pengguna, NIM, nama, nomor kontak, avatar, dan role (`mahasiswa`, `pemilik_tenant`, `admin`).
 - `tenants`: identitas tenant, pemilik, slug, lokasi, status/jadwal buka, kontak, dan konfigurasi QRIS.
 - `menu_items`: menu tenant, harga, ketersediaan, kategori, foto, waktu persiapan, dan add-on.
-- `orders`: pemesan, tenant, token pelacakan, status, total, nomor antrean, metode pembayaran, bukti transfer, dan data pengantaran.
+- `orders`: pemesan, tenant, token pelacakan, status, total, nomor antrean, metode pembayaran, bukti transfer, data pengantaran, dan estimasi waktu pesanan.
 - `order_items`: snapshot item, jumlah, harga/subtotal, catatan, serta add-on ketika order dibuat.
+- `order_messages`: pesan chat order; akses langsung ditutup dan riwayat/pengiriman memakai RPC berbasis token, dengan private Realtime Broadcast per order.
 - Tabel pendukung yang ditambahkan migration antara lain `favorites`, `tenant_reviews`, `menu_reviews`, `tenant_daily_order_counters`, dan `messages`.
 
 ### RPC, Trigger, dan Migration
 
 - Migration berada di `supabase/migrations/`. Kelompok utamanya: RLS dan admin CRUD; guest checkout/slug/bukti transfer; metode pembayaran dan add-on; nomor antrean harian; favorit/review; jam operasional; status WhatsApp; feedback dan `completed_at`; serta kolom pengantaran.
-- RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token; `cancel_guest_order` untuk membatalkan order dengan token saat masih menunggu; `get_public_tenant_ratings` dan `submit_guest_order_rating` untuk rating; `set_tenant_manual_status` dan `refresh_tenant_open_status` untuk status/jadwal tenant.
+- RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token; `cancel_guest_order` untuk membatalkan order dengan token saat masih menunggu; `get_order_messages` dan `send_order_message` untuk chat berbasis token/otorisasi tenant; `get_public_tenant_ratings` dan `submit_guest_order_rating` untuk rating; `set_tenant_manual_status` dan `refresh_tenant_open_status` untuk status/jadwal tenant.
 - Trigger penting: proteksi perubahan role profil, pembentukan slug tenant, broadcast perubahan status order, serta pengisian waktu selesai order.
 - Skema awal tabel inti tidak seluruhnya tersedia sebagai migration di repo. Gunakan migration baru untuk perubahan database dan cocokkan kondisi live; jangan menganggap dokumentasi repo sebagai dump database produksi.
 
