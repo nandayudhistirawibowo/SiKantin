@@ -13,6 +13,18 @@ type WhatsAppNotification =
   | { phone: string; message: string }
   | {
     phone: string;
+    notificationType: "tenant_order";
+    tenantName: string;
+    queueNumber: string;
+    buyerName: string;
+    orderType: "ambil" | "antar";
+    deliveryAddress: string | null;
+    paymentMethod: "qris" | "tunai";
+    total: number;
+    items: OrderItem[];
+  }
+  | {
+    phone: string;
     tenantName: string;
     queueNumber: string;
     orderToken: string;
@@ -88,7 +100,7 @@ async function notifyByWhatsApp(
   } else {
     const configuredAppUrl = Deno.env.get("APP_URL");
     if (!configuredAppUrl) {
-      console.error("APP_URL belum dikonfigurasi; tautan cek pesanan tidak dapat dibuat.");
+      console.error("APP_URL belum dikonfigurasi; tautan notifikasi WhatsApp tidak dapat dibuat.");
       return "failed";
     }
 
@@ -104,19 +116,43 @@ async function notifyByWhatsApp(
       return "failed";
     }
 
-    message = [
-      `Halo! Pesanan Anda di Pemilik Kantin${notification.tenantName} berhasil.`,
-      `Nomor Antrean: ${notification.queueNumber}`,
-      "---------------------",
-      "Rincian Pesanan:",
-      ...notification.items.map((item) =>
-        `- ${item.jumlah}x ${item.nama_menu} = Rp ${Math.round(item.subtotal).toLocaleString("id-ID")}`
-      ),
-      "---------------------",
-      `Total: Rp ${Math.round(notification.total).toLocaleString("id-ID")}`,
-      `Silakan cek status pesanan Anda di: ${appUrl.origin}/cek-pesanan?token=${encodeURIComponent(notification.orderToken)}`,
-      `Nomor pesanan: ${notification.orderNumber}`,
-    ].join("\n");
+    if ("notificationType" in notification) {
+      const deliveryLines = notification.orderType === "antar"
+        ? [`Alamat Pengantaran: ${notification.deliveryAddress}`]
+        : [];
+      message = [
+        `Halo Pemilik ${notification.tenantName},`,
+        "Ada pesanan baru masuk dengan detail berikut:",
+        "",
+        `No. Antrean: ${notification.queueNumber}`,
+        `Nama Pemesan: ${notification.buyerName}`,
+        `Tipe Pesanan: ${notification.orderType === "antar" ? "Di Antar" : "Ambil di Tempat"}`,
+        ...deliveryLines,
+        `Metode Bayar: ${notification.paymentMethod === "qris" ? "QRIS" : "Tunai"}`,
+        "",
+        "Rincian Menu:",
+        ...notification.items.map((item) =>
+          `- ${item.nama_menu} x ${item.jumlah} = Rp ${Math.round(item.subtotal).toLocaleString("id-ID")}`
+        ),
+        "",
+        `Total: Rp ${Math.round(notification.total).toLocaleString("id-ID")}`,
+        `Link Dashboard: ${appUrl.origin}/tenant-dashboard`,
+      ].join("\n");
+    } else {
+      message = [
+        `Halo! Pesanan Anda di ${notification.tenantName} berhasil.`,
+        `Nomor Antrean: ${notification.queueNumber}`,
+        "---------------------",
+        "Rincian Pesanan:",
+        ...notification.items.map((item) =>
+          `- ${item.jumlah}x ${item.nama_menu} = Rp ${Math.round(item.subtotal).toLocaleString("id-ID")}`
+        ),
+        "---------------------",
+        `Total: Rp ${Math.round(notification.total).toLocaleString("id-ID")}`,
+        `Silakan cek status pesanan Anda di: ${appUrl.origin}/cek-pesanan?token=${encodeURIComponent(notification.orderToken)}`,
+        `Nomor pesanan: ${notification.orderNumber}`,
+      ].join("\n");
+    }
   }
 
   let endpoint: URL;
@@ -592,7 +628,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     try {
       tenantWhatsapp = await notifyByWhatsApp({
         phone: tenantPhone,
-        message: `Pesanan baru masuk! Antrean ${order.nomor_antrean}. Total Rp ${Math.round(Number(order.total)).toLocaleString("id-ID")}. Silakan cek Dashboard Tenant.`,
+        notificationType: "tenant_order",
+        tenantName: tenant.nama_tenant,
+        queueNumber: order.nomor_antrean,
+        buyerName: orderName.trim(),
+        orderType,
+        deliveryAddress: orderType === "antar" ? deliveryAddress : null,
+        paymentMethod,
+        total: Number(order.total),
+        items: savedOrderItems,
       });
     } catch (error) {
       console.error("Notifikasi WhatsApp pemilik tenant gagal dikirim:", error);
