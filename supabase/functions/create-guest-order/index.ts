@@ -191,6 +191,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       tenant_slug: formData.get("tenant_slug"),
       nim: formData.get("nim"),
       phone: formData.get("phone"),
+      is_tamu: formData.get("is_tamu") === "true",
+      guest_ticket_id: formData.get("guest_ticket_id"),
+      nama_mahasiswa: formData.get("nama_mahasiswa"),
       items: parsedItems,
     };
     proofFile = rawProof;
@@ -201,8 +204,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const slug = typeof payload.tenant_slug === "string" ? payload.tenant_slug.trim() : "";
   const nim = typeof payload.nim === "string" ? payload.nim.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()+-]/g, "") : "";
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !/^\d{6,20}$/.test(nim)) {
+  const isGuest = payload.is_tamu === true;
+  const guestTicketId = typeof payload.guest_ticket_id === "string" ? payload.guest_ticket_id.trim() : "";
+  const guestName = typeof payload.nama_mahasiswa === "string" ? payload.nama_mahasiswa.trim() : "";
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!isGuest && !/^\d{6,20}$/.test(nim))) {
     return jsonResponse({ error: "Tenant atau NIM tidak valid." }, 400);
+  }
+  if (
+    isGuest
+    && (
+      !/^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestTicketId)
+      || !guestName
+      || guestName.length > 120
+    )
+  ) {
+    return jsonResponse({ error: "Tiket tamu atau nama lengkap tidak valid." }, 400);
   }
   if (!/^628\d{8,13}$/.test(phone)) {
     return jsonResponse({ error: "Nomor HP harus memakai format 628 yang valid." }, 400);
@@ -286,47 +302,56 @@ Deno.serve(async (request: Request): Promise<Response> => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   let authenticatedStudentId: string | null = null;
-  const bearerToken = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "")?.[1];
-  if (bearerToken && bearerToken !== anonKey) {
-    const { data: { user }, error: userError } = await serviceClient.auth.getUser(bearerToken);
-    if (userError || !user) {
-      return jsonResponse({ error: "Sesi login tidak valid. Silakan login kembali." }, 401);
-    }
+  if (!isGuest) {
+    const bearerToken = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "")?.[1];
+    if (bearerToken && bearerToken !== anonKey) {
+      const { data: { user }, error: userError } = await serviceClient.auth.getUser(bearerToken);
+      if (userError || !user) {
+        return jsonResponse({ error: "Sesi login tidak valid. Silakan login kembali." }, 401);
+      }
 
-    const { data: authenticatedProfile, error: authenticatedProfileError } = await serviceClient
-      .from("profiles")
-      .select("id, nim, no_telepon, peran")
-      .eq("id", user.id)
-      .maybeSingle();
-    if (authenticatedProfileError) {
-      return jsonResponse({ error: `Gagal memvalidasi profil mahasiswa: ${authenticatedProfileError.message}` }, 500);
-    }
-    if (authenticatedProfile?.peran === "mahasiswa") {
-      if (authenticatedProfile.nim !== nim) {
-        return jsonResponse({ error: "NIM tidak sesuai dengan profil akun yang login." }, 400);
+      const { data: authenticatedProfile, error: authenticatedProfileError } = await serviceClient
+        .from("profiles")
+        .select("id, nim, no_telepon, peran")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (authenticatedProfileError) {
+        return jsonResponse({ error: `Gagal memvalidasi profil mahasiswa: ${authenticatedProfileError.message}` }, 500);
       }
-      const profilePhone = typeof authenticatedProfile.no_telepon === "string"
-        ? authenticatedProfile.no_telepon.replace(/[\s()+-]/g, "")
-        : "";
-      if (!/^628\d{8,13}$/.test(profilePhone)) {
-        return jsonResponse({ error: "Silakan isi No HP di Profil dulu sebelum membuat pesanan." }, 400);
+      if (authenticatedProfile?.peran === "mahasiswa") {
+        if (authenticatedProfile.nim !== nim) {
+          return jsonResponse({ error: "NIM tidak sesuai dengan profil akun yang login." }, 400);
+        }
+        const profilePhone = typeof authenticatedProfile.no_telepon === "string"
+          ? authenticatedProfile.no_telepon.replace(/[\s()+-]/g, "")
+          : "";
+        if (!/^628\d{8,13}$/.test(profilePhone)) {
+          return jsonResponse({ error: "Silakan isi No HP di Profil dulu sebelum membuat pesanan." }, 400);
+        }
+        if (profilePhone !== phone) {
+          return jsonResponse({ error: "Nomor HP harus sesuai dengan Profil akun yang login." }, 400);
+        }
+        authenticatedStudentId = user.id;
       }
-      if (profilePhone !== phone) {
-        return jsonResponse({ error: "Nomor HP harus sesuai dengan Profil akun yang login." }, 400);
-      }
-      authenticatedStudentId = user.id;
     }
   }
 
+  const profileLookup = isGuest
+    ? Promise.resolve({ data: null, error: null })
+    : serviceClient.from("profiles").select("id, nama").eq("nim", nim).eq("peran", "mahasiswa").maybeSingle();
   const [{ data: profile, error: profileError }, { data: tenant, error: tenantError }] = await Promise.all([
-    serviceClient.from("profiles").select("id, nama").eq("nim", nim).eq("peran", "mahasiswa").maybeSingle(),
+    profileLookup,
     serviceClient.from("tenants").select("id, nama_tenant, no_telepon, status_buka").eq("slug", slug).maybeSingle(),
   ]);
-  if (profileError) return jsonResponse({ error: `Gagal memvalidasi NIM: ${profileError.message}` }, 500);
-  if (!profile) return jsonResponse({ error: "NIM tidak terdaftar sebagai mahasiswa." }, 400);
+  if (!isGuest && profileError) return jsonResponse({ error: `Gagal memvalidasi NIM: ${profileError.message}` }, 500);
+  if (!isGuest && !profile) return jsonResponse({ error: "NIM tidak terdaftar sebagai mahasiswa." }, 400);
   if (tenantError) return jsonResponse({ error: `Gagal memuat tenant: ${tenantError.message}` }, 500);
   if (!tenant) return jsonResponse({ error: "Tenant tidak ditemukan." }, 404);
   if (!tenant.status_buka) return jsonResponse({ error: "Tenant sedang tutup dan belum dapat menerima pesanan." }, 409);
+  const orderName = isGuest ? guestName : profile?.nama;
+  if (typeof orderName !== "string" || !orderName.trim()) {
+    return jsonResponse({ error: "Nama pemesan tidak valid." }, 400);
+  }
 
   const { data: menuItems, error: menuError } = await serviceClient
     .from("menu_items")
@@ -437,9 +462,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     .insert({
       tenant_id: tenant.id,
       mahasiswa_id: authenticatedStudentId,
-      nim_guest: authenticatedStudentId ? null : nim,
+      nim_guest: authenticatedStudentId || isGuest ? null : nim,
       phone,
-      nama_mahasiswa: profile.nama,
+      nama_mahasiswa: orderName,
       nomor_pesanan: nomorPesanan,
       nomor_antrean: nomorAntrean,
       tanggal_antrean: tanggalAntrean,
