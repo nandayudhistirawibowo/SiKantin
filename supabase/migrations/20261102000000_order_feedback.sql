@@ -33,6 +33,7 @@ CREATE TRIGGER orders_set_completed_at
     FOR EACH ROW
     EXECUTE FUNCTION public.set_order_completed_at();
 
+DROP POLICY IF EXISTS tenant_reviews_select_tenant_owner ON public.tenant_reviews;
 CREATE POLICY tenant_reviews_select_tenant_owner
     ON public.tenant_reviews
     FOR SELECT
@@ -50,6 +51,7 @@ CREATE POLICY tenant_reviews_select_tenant_owner
 GRANT SELECT ON TABLE public.tenant_reviews TO authenticated;
 
 DROP FUNCTION IF EXISTS public.submit_guest_order_rating(text, integer);
+DROP FUNCTION IF EXISTS public.submit_guest_order_rating(text, integer, text);
 CREATE FUNCTION public.submit_guest_order_rating(
     p_token text,
     p_rating integer,

@@ -71,12 +71,14 @@ ALTER TABLE public.menu_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS profiles_select_authenticated ON public.profiles;
 CREATE POLICY profiles_select_authenticated
     ON public.profiles
     FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS profiles_insert_self_or_admin ON public.profiles;
 CREATE POLICY profiles_insert_self_or_admin
     ON public.profiles
     FOR INSERT
@@ -86,6 +88,7 @@ CREATE POLICY profiles_insert_self_or_admin
         OR (id = auth.uid() AND peran = 'mahasiswa')
     );
 
+DROP POLICY IF EXISTS profiles_update_self ON public.profiles;
 CREATE POLICY profiles_update_self
     ON public.profiles
     FOR UPDATE
@@ -93,12 +96,14 @@ CREATE POLICY profiles_update_self
     USING (id = auth.uid())
     WITH CHECK (id = auth.uid());
 
+DROP POLICY IF EXISTS tenants_select_authenticated ON public.tenants;
 CREATE POLICY tenants_select_authenticated
     ON public.tenants
     FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS tenants_update_owner ON public.tenants;
 CREATE POLICY tenants_update_owner
     ON public.tenants
     FOR UPDATE
@@ -106,12 +111,14 @@ CREATE POLICY tenants_update_owner
     USING (pemilik_id = auth.uid())
     WITH CHECK (pemilik_id = auth.uid());
 
+DROP POLICY IF EXISTS menu_items_select_authenticated ON public.menu_items;
 CREATE POLICY menu_items_select_authenticated
     ON public.menu_items
     FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS menu_items_insert_owner ON public.menu_items;
 CREATE POLICY menu_items_insert_owner
     ON public.menu_items
     FOR INSERT
@@ -125,6 +132,7 @@ CREATE POLICY menu_items_insert_owner
         )
     );
 
+DROP POLICY IF EXISTS menu_items_update_owner ON public.menu_items;
 CREATE POLICY menu_items_update_owner
     ON public.menu_items
     FOR UPDATE
@@ -146,6 +154,7 @@ CREATE POLICY menu_items_update_owner
         )
     );
 
+DROP POLICY IF EXISTS menu_items_delete_owner ON public.menu_items;
 CREATE POLICY menu_items_delete_owner
     ON public.menu_items
     FOR DELETE
@@ -159,6 +168,7 @@ CREATE POLICY menu_items_delete_owner
         )
     );
 
+DROP POLICY IF EXISTS orders_select_student_tenant_or_admin ON public.orders;
 CREATE POLICY orders_select_student_tenant_or_admin
     ON public.orders
     FOR SELECT
@@ -174,6 +184,7 @@ CREATE POLICY orders_select_student_tenant_or_admin
         )
     );
 
+DROP POLICY IF EXISTS orders_insert_student ON public.orders;
 CREATE POLICY orders_insert_student
     ON public.orders
     FOR INSERT
@@ -188,6 +199,7 @@ CREATE POLICY orders_insert_student
         )
     );
 
+DROP POLICY IF EXISTS orders_update_tenant_owner ON public.orders;
 CREATE POLICY orders_update_tenant_owner
     ON public.orders
     FOR UPDATE
@@ -209,6 +221,7 @@ CREATE POLICY orders_update_tenant_owner
         )
     );
 
+DROP POLICY IF EXISTS order_items_select_accessible_order ON public.order_items;
 CREATE POLICY order_items_select_accessible_order
     ON public.order_items
     FOR SELECT
@@ -221,6 +234,7 @@ CREATE POLICY order_items_select_accessible_order
         )
     );
 
+DROP POLICY IF EXISTS order_items_insert_student_own_order ON public.order_items;
 CREATE POLICY order_items_insert_student_own_order
     ON public.order_items
     FOR INSERT
@@ -253,16 +267,13 @@ VALUES ('avatars', 'avatars', true)
 ON CONFLICT (id) DO UPDATE SET public = EXCLUDED.public;
 
 DROP POLICY IF EXISTS avatars_public_read ON storage.objects;
-DROP POLICY IF EXISTS avatars_insert_own_folder ON storage.objects;
-DROP POLICY IF EXISTS avatars_update_own_folder ON storage.objects;
-DROP POLICY IF EXISTS avatars_delete_own_folder ON storage.objects;
-
 CREATE POLICY avatars_public_read
     ON storage.objects
     FOR SELECT
     TO public
     USING (bucket_id = 'avatars');
 
+DROP POLICY IF EXISTS avatars_insert_own_folder ON storage.objects;
 CREATE POLICY avatars_insert_own_folder
     ON storage.objects
     FOR INSERT
@@ -272,6 +283,7 @@ CREATE POLICY avatars_insert_own_folder
         AND (storage.foldername(name))[1] = auth.uid()::text
     );
 
+DROP POLICY IF EXISTS avatars_update_own_folder ON storage.objects;
 CREATE POLICY avatars_update_own_folder
     ON storage.objects
     FOR UPDATE
@@ -285,6 +297,7 @@ CREATE POLICY avatars_update_own_folder
         AND (storage.foldername(name))[1] = auth.uid()::text
     );
 
+DROP POLICY IF EXISTS avatars_delete_own_folder ON storage.objects;
 CREATE POLICY avatars_delete_own_folder
     ON storage.objects
     FOR DELETE

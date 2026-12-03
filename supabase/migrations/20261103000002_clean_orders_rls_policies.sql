@@ -18,6 +18,7 @@ BEGIN
 END
 $$;
 
+DROP POLICY IF EXISTS orders_select_student_tenant_or_admin ON public.orders;
 CREATE POLICY orders_select_student_tenant_or_admin
     ON public.orders
     FOR SELECT
@@ -35,6 +36,7 @@ CREATE POLICY orders_select_student_tenant_or_admin
         )
     );
 
+DROP POLICY IF EXISTS orders_insert_student ON public.orders;
 CREATE POLICY orders_insert_student
     ON public.orders
     FOR INSERT
@@ -49,6 +51,7 @@ CREATE POLICY orders_insert_student
         )
     );
 
+DROP POLICY IF EXISTS orders_update_tenant_owner_or_admin ON public.orders;
 CREATE POLICY orders_update_tenant_owner_or_admin
     ON public.orders
     FOR UPDATE
