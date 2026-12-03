@@ -730,12 +730,16 @@ import '../styles/tenant-dashboard.css';
                     : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-slate-700', 'Ambil');
                 orderTypeBadge.setAttribute('aria-label', `Tipe pesanan: ${isDelivery ? 'Antar' : 'Ambil'}`);
                 if (isDelivery) {
+                    const deliveryAddressCard = document.createElement('div');
+                    deliveryAddressCard.className = 'mt-2 min-w-0 rounded-lg border border-slate-600 bg-slate-800/80 p-2';
+                    addText(deliveryAddressCard, 'span', 'block text-xs font-medium text-slate-400', 'Alamat pengantaran:');
                     addText(
-                        identity,
-                        'p',
-                        'mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-900',
-                        `Alamat pengantaran: ${order.alamat_antar || 'Alamat belum tersedia.'}`
+                        deliveryAddressCard,
+                        'span',
+                        'block min-w-0 break-words text-sm font-semibold text-slate-100',
+                        order.alamat_antar || 'Alamat belum tersedia.'
                     );
+                    identity.append(deliveryAddressCard);
                 }
                 const paymentBadge = order.metode_pembayaran === 'tunai'
                     ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-800', 'Tunai')
