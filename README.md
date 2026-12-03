@@ -1,3 +1,9 @@
+## 🎥 Video Demo
+
+<video src="https://github.com/user-attachments/assets/5a6f98a6-6ef9-4c4f-ab77-ebc5431b3871" controls width="100%" style="max-width: 800px; border-radius: 12px;"></video>
+
+*Video di atas menunjukkan alur pemesanan sebagai Guest / Tamu (Create Ticket).*
+
 # SiKantin UYM
 
 SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli dapat melihat tenant dan menu, membuat pesanan sebagai guest atau mahasiswa login, lalu memantau status dan berkomunikasi dengan tenant. Tenant mengelola order, menu, jam operasional, dan riwayat; admin mengelola akun serta data tenant/menu.
