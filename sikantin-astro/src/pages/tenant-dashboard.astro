@@ -723,7 +723,10 @@ import '../styles/tenant-dashboard.css';
                     addText(itemDetails, 'p', '', 'Rincian menu tidak tersedia.');
                 }
                 identity.append(itemDetails);
-                addText(identity, 'p', 'mt-2 text-xs font-semibold text-slate-600', `Pembayaran: ${order.metode_pembayaran === 'tunai' ? 'Tunai (dibayar saat pengambilan)' : 'QRIS'}`);
+                const paymentBadge = order.metode_pembayaran === 'tunai'
+                    ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-800', 'Tunai')
+                    : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-extrabold text-blue-800', 'QRIS');
+                paymentBadge.setAttribute('aria-label', `Metode pembayaran: ${order.metode_pembayaran === 'tunai' ? 'Tunai' : 'QRIS'}`);
                 if (order.status === 'Dibatalkan' && order.alasan_pembatalan) {
                     addText(identity, 'p', 'mt-2 rounded-md bg-rose-50 p-2 text-xs text-rose-700', `Alasan penolakan: ${order.alasan_pembatalan}`);
                 }
@@ -798,7 +801,7 @@ import '../styles/tenant-dashboard.css';
                     const action = document.createElement('button');
                     action.type = 'button';
                     action.className = 'tenant-order-action';
-                    action.textContent = 'Terima Pesanan';
+                    action.textContent = order.metode_pembayaran === 'tunai' ? 'Terima & Proses' : 'Terima Pesanan';
                     action.dataset.orderAction = 'update-status';
                     action.dataset.orderId = order.id;
                     action.dataset.nextStatus = 'Diproses';

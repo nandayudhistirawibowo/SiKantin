@@ -178,36 +178,49 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   let payload: Record<string, unknown>;
-  let proofFile: File;
+  let proofFile: File | null = null;
+  let proofBytes: Uint8Array | null = null;
   try {
     const formData = await request.formData();
     const rawItems = formData.get("items");
+    const rawPaymentMethod = formData.get("metode_pembayaran");
     const rawProof = formData.get("proof");
-    if (typeof rawItems !== "string" || !(rawProof instanceof File)) {
-      return jsonResponse({ error: "Data pesanan dan file bukti transfer wajib dikirim." }, 400);
+    if (typeof rawItems !== "string") {
+      return jsonResponse({ error: "Data item pesanan wajib dikirim." }, 400);
+    }
+    if (rawPaymentMethod !== "qris" && rawPaymentMethod !== "tunai") {
+      return jsonResponse({ error: "Metode pembayaran tidak valid." }, 400);
+    }
+    if (rawPaymentMethod === "qris" && !(rawProof instanceof File)) {
+      return jsonResponse({ error: "File bukti transfer wajib dikirim untuk pembayaran QRIS." }, 400);
     }
     const parsedItems: unknown = JSON.parse(rawItems);
     payload = {
       tenant_slug: formData.get("tenant_slug"),
       nim: formData.get("nim"),
       phone: formData.get("phone"),
+      metode_pembayaran: rawPaymentMethod,
       is_tamu: formData.get("is_tamu") === "true",
       guest_ticket_id: formData.get("guest_ticket_id"),
       nama_mahasiswa: formData.get("nama_mahasiswa"),
       items: parsedItems,
     };
-    proofFile = rawProof;
+    proofFile = rawProof instanceof File ? rawProof : null;
   } catch {
     return jsonResponse({ error: "Form pesanan atau JSON item tidak valid." }, 400);
   }
 
   const slug = typeof payload.tenant_slug === "string" ? payload.tenant_slug.trim() : "";
+  const paymentMethod = payload.metode_pembayaran;
   const nim = typeof payload.nim === "string" ? payload.nim.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()+-]/g, "") : "";
   const guestTicketId = typeof payload.guest_ticket_id === "string" ? payload.guest_ticket_id.trim() : "";
   const guestName = typeof payload.nama_mahasiswa === "string" ? payload.nama_mahasiswa.trim() : "";
   const validGuestTicketId = /^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestTicketId);
   const isGuest = payload.is_tamu === true || validGuestTicketId;
+  if (paymentMethod !== "qris" && paymentMethod !== "tunai") {
+    return jsonResponse({ error: "Metode pembayaran tidak valid." }, 400);
+  }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     return jsonResponse({ error: "Tenant tidak valid." }, 400);
   }
@@ -227,41 +240,48 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!/^628\d{8,13}$/.test(phone)) {
     return jsonResponse({ error: "Nomor HP harus memakai format 628 yang valid." }, 400);
   }
-  if (proofFile.size < 1 || proofFile.size > MAX_TRANSFER_PROOF_BYTES) {
-    return jsonResponse({ error: "Ukuran bukti transfer harus antara 1 byte dan 5 MB." }, 400);
+  let proofType: string | null = null;
+  let proofExtension: string | null = null;
+  if (paymentMethod === "qris") {
+    if (!proofFile) {
+      return jsonResponse({ error: "File bukti transfer wajib dikirim untuk pembayaran QRIS." }, 400);
+    }
+    if (proofFile.size < 1 || proofFile.size > MAX_TRANSFER_PROOF_BYTES) {
+      return jsonResponse({ error: "Ukuran bukti transfer harus antara 1 byte dan 5 MB." }, 400);
+    }
+    const proofMime = proofFile.type.toLowerCase();
+    if (proofMime && !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(proofMime)) {
+      return jsonResponse({ error: "Bukti transfer hanya boleh berupa file JPG, PNG, atau WEBP." }, 400);
+    }
+    proofBytes = new Uint8Array(await proofFile.arrayBuffer());
+    const isPng = proofBytes.length >= 8
+      && proofBytes[0] === 0x89
+      && proofBytes[1] === 0x50
+      && proofBytes[2] === 0x4e
+      && proofBytes[3] === 0x47
+      && proofBytes[4] === 0x0d
+      && proofBytes[5] === 0x0a
+      && proofBytes[6] === 0x1a
+      && proofBytes[7] === 0x0a;
+    const isJpeg = proofBytes.length >= 3
+      && proofBytes[0] === 0xff
+      && proofBytes[1] === 0xd8
+      && proofBytes[2] === 0xff;
+    const isWebp = proofBytes.length >= 12
+      && proofBytes[0] === 0x52
+      && proofBytes[1] === 0x49
+      && proofBytes[2] === 0x46
+      && proofBytes[3] === 0x46
+      && proofBytes[8] === 0x57
+      && proofBytes[9] === 0x45
+      && proofBytes[10] === 0x42
+      && proofBytes[11] === 0x50;
+    proofType = isPng ? "image/png" : isJpeg ? "image/jpeg" : isWebp ? "image/webp" : null;
+    if (!proofType) {
+      return jsonResponse({ error: "Isi file tidak sesuai dengan format JPG, PNG, atau WEBP." }, 400);
+    }
+    proofExtension = proofType === "image/png" ? "png" : proofType === "image/webp" ? "webp" : "jpg";
   }
-  const proofMime = proofFile.type.toLowerCase();
-  if (proofMime && !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(proofMime)) {
-    return jsonResponse({ error: "Bukti transfer hanya boleh berupa file JPG, PNG, atau WEBP." }, 400);
-  }
-  const proofBytes = new Uint8Array(await proofFile.arrayBuffer());
-  const isPng = proofBytes.length >= 8
-    && proofBytes[0] === 0x89
-    && proofBytes[1] === 0x50
-    && proofBytes[2] === 0x4e
-    && proofBytes[3] === 0x47
-    && proofBytes[4] === 0x0d
-    && proofBytes[5] === 0x0a
-    && proofBytes[6] === 0x1a
-    && proofBytes[7] === 0x0a;
-  const isJpeg = proofBytes.length >= 3
-    && proofBytes[0] === 0xff
-    && proofBytes[1] === 0xd8
-    && proofBytes[2] === 0xff;
-  const isWebp = proofBytes.length >= 12
-    && proofBytes[0] === 0x52
-    && proofBytes[1] === 0x49
-    && proofBytes[2] === 0x46
-    && proofBytes[3] === 0x46
-    && proofBytes[8] === 0x57
-    && proofBytes[9] === 0x45
-    && proofBytes[10] === 0x42
-    && proofBytes[11] === 0x50;
-  const proofType = isPng ? "image/png" : isJpeg ? "image/jpeg" : isWebp ? "image/webp" : "";
-  if (!proofType) {
-    return jsonResponse({ error: "Isi file tidak sesuai dengan format JPG, PNG, atau WEBP." }, 400);
-  }
-  const proofExtension = proofType === "image/png" ? "png" : proofType === "image/webp" ? "webp" : "jpg";
   if (!Array.isArray(payload.items) || payload.items.length < 1 || payload.items.length > 20) {
     return jsonResponse({ error: "Pilih 1 sampai 20 item menu." }, 400);
   }
@@ -425,25 +445,37 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const tokenPesanan = `SK-${crypto.randomUUID().toUpperCase()}`;
   const nomorPesanan = `SK-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const proofPath = `${tenant.id}/${tokenPesanan}.${proofExtension}`;
-  const { error: uploadError } = await serviceClient.storage
-    .from("bukti-transfer")
-    .upload(proofPath, proofBytes, {
-      contentType: proofType,
-      cacheControl: "3600",
-      upsert: false,
-    });
-  if (uploadError) {
-    return jsonResponse({ error: `Gagal mengunggah bukti transfer: ${uploadError.message}` }, 500);
+  let proofUrl: string | null = null;
+  let proofPath: string | null = null;
+  if (paymentMethod === "qris") {
+    if (!proofFile || !proofBytes || !proofType || !proofExtension) {
+      return jsonResponse({ error: "Data bukti transfer tidak valid untuk pembayaran QRIS." }, 400);
+    }
+    proofPath = `${tenant.id}/${tokenPesanan}.${proofExtension}`;
+    const { error: uploadError } = await serviceClient.storage
+      .from("bukti-transfer")
+      .upload(proofPath, proofBytes, {
+        contentType: proofType,
+        cacheControl: "3600",
+        upsert: false,
+      });
+    if (uploadError) {
+      return jsonResponse({ error: `Gagal mengunggah bukti transfer: ${uploadError.message}` }, 500);
+    }
+    const { data: proofUrlData } = serviceClient.storage.from("bukti-transfer").getPublicUrl(proofPath);
+    proofUrl = proofUrlData.publicUrl;
   }
-  const { data: proofUrlData } = serviceClient.storage.from("bukti-transfer").getPublicUrl(proofPath);
-  const proofUrl = proofUrlData.publicUrl;
+  const cleanupUploadedProof = async () => {
+    if (!proofPath) return null;
+    const { error: cleanupError } = await serviceClient.storage.from("bukti-transfer").remove([proofPath]);
+    return cleanupError;
+  };
 
   const { data: queueData, error: queueError } = await serviceClient.rpc("next_tenant_queue_number", {
     p_tenant_id: tenant.id,
   });
   if (queueError) {
-    const { error: cleanupError } = await serviceClient.storage.from("bukti-transfer").remove([proofPath]);
+    const cleanupError = await cleanupUploadedProof();
     return jsonResponse({
       error: `Gagal membuat nomor antrean: ${queueError.message}`,
       ...(cleanupError ? { proof_cleanup_error: cleanupError.message } : {}),
@@ -456,7 +488,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     || typeof queueData.tanggal_antrean !== "string"
     || !/^\d{4}-\d{2}-\d{2}$/.test(queueData.tanggal_antrean)
   ) {
-    const { error: cleanupError } = await serviceClient.storage.from("bukti-transfer").remove([proofPath]);
+    const cleanupError = await cleanupUploadedProof();
     return jsonResponse({
       error: "Database tidak mengembalikan nomor antrean yang valid.",
       ...(cleanupError ? { proof_cleanup_error: cleanupError.message } : {}),
@@ -464,6 +496,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
   const nomorAntrean = queueData.nomor_antrean;
   const tanggalAntrean = queueData.tanggal_antrean;
+  const initialOrderStatus = paymentMethod === "tunai" ? "Menunggu" : "Menunggu Verifikasi";
 
   const { data: order, error: orderError } = await serviceClient
     .from("orders")
@@ -477,16 +510,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
       nomor_antrean: nomorAntrean,
       tanggal_antrean: tanggalAntrean,
       token_pesanan: tokenPesanan,
-      status: "Menunggu Verifikasi",
+      status: initialOrderStatus,
       total,
-      metode_pembayaran: "qris",
+      metode_pembayaran: paymentMethod,
       bukti_transfer: proofUrl,
       tenant_whatsapp: "pending",
     })
     .select("id, created_at, token_pesanan, nomor_pesanan, nomor_antrean, total")
     .single();
   if (orderError || !order) {
-    const { error: cleanupError } = await serviceClient.storage.from("bukti-transfer").remove([proofPath]);
+    const cleanupError = await cleanupUploadedProof();
     return jsonResponse({
       error: `Gagal membuat pesanan: ${orderError?.message || "Data pesanan tidak dikembalikan."}`,
       ...(cleanupError ? { proof_cleanup_error: cleanupError.message } : {}),
@@ -498,7 +531,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     .insert(orderItems.map((item) => ({ ...item, order_id: order.id })));
   if (itemsError) {
     const { error: rollbackError } = await serviceClient.from("orders").delete().eq("id", order.id);
-    const { error: cleanupError } = await serviceClient.storage.from("bukti-transfer").remove([proofPath]);
+    const cleanupError = await cleanupUploadedProof();
     return jsonResponse({
       error: `Rincian pesanan gagal disimpan: ${itemsError.message}`,
       ...(rollbackError ? { rollback_error: rollbackError.message } : {}),
@@ -574,7 +607,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       nomor_antrean: nomorAntrean,
       tanggal_antrean: tanggalAntrean,
       tenant_nama: tenant.nama_tenant,
-      status: "Menunggu Verifikasi",
+      status: initialOrderStatus,
       total,
       created_at: order.created_at,
       items: orderItems.map(({ nama_menu, jumlah, subtotal, add_ons }) => ({ nama_menu, jumlah, subtotal, add_ons })),
