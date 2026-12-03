@@ -1,0 +1,118 @@
+# Ringkasan Arsitektur SiKantin UYM
+
+## 1. Tech Stack & Arsitektur Utama
+
+- **Astro 7 + Tailwind CSS 4**: aplikasi aktif berada di `sikantin-astro/`. Astro menggunakan server output dan adapter Vercel (`sikantin-astro/astro.config.mjs`), sehingga halaman dinamis dan endpoint dapat membaca data Supabase di server.
+- **Supabase**: PostgreSQL menyimpan profil, tenant, menu, pesanan, dan data pendukung. Supabase Auth menangani sesi dan role; Realtime menyegarkan status pesanan, tenant, dan review; Edge Functions menjalankan operasi server yang membutuhkan validasi atau hak istimewa.
+- **WhatsApp**: gateway Express di `sikantin-astro/server/` memakai Baileys untuk koneksi WhatsApp. Edge Functions mengirim pesan ke gateway melalui endpoint HTTP; WhatsApp adalah kanal tambahan, bukan bagian transaksi database.
+- **Server-side truth**: harga, add-on, subtotal, total, dan validasi tenant/menu dihitung atau diverifikasi ulang oleh `create-guest-order`; browser tidak menjadi sumber kebenaran harga. Nomor antrean dialokasikan melalui RPC database.
+- **RLS**: akses tabel dibatasi oleh Row Level Security dan role Supabase. Operasi admin/server menggunakan kredensial server hanya di lingkungan server/Edge Function; jangan pernah memasukkan service-role key ke kode browser.
+- **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan dapat menggunakan tiket 24 jam di `localStorage`; tiket tersebut adalah kemudahan UI, bukan identitas yang diverifikasi server. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
+
+## 2. Peta Folder (Folder Structure)
+
+```text
+.
+├── sikantin-astro/
+│   ├── src/
+│   │   ├── pages/       # Route Astro: publik, mahasiswa, tenant, admin, checkout
+│   │   ├── layouts/     # Layout HTML/SEO umum
+│   │   ├── components/  # Shell mahasiswa dan komponen katalog bersama
+│   │   ├── styles/      # Tailwind import serta CSS global/per halaman
+│   │   ├── scripts/     # Supabase browser client dan skrip UI bersama
+│   │   └── lib/         # Supabase client untuk query Astro server
+│   └── server/          # HTTP gateway WhatsApp Express dan koneksi Baileys
+└── supabase/
+    ├── migrations/      # Perubahan skema, RLS, RPC, trigger, dan Realtime
+    └── functions/       # Supabase Edge Functions dan helper bersama
+```
+
+- Route utama: `sikantin-astro/src/pages/`.
+- Layout metadata umum: `sikantin-astro/src/layouts/Layout.astro`.
+- Komponen bersama: `sikantin-astro/src/components/StudentShell.astro`, `TenantCatalogShell.astro`, dan `TenantCatalogPage.astro`.
+- Gateway WA yang aktif berada di `sikantin-astro/server/`; folder `server/` tidak berada langsung di root repo.
+- Root repo juga memiliki folder `css/`, `js/`, dan beberapa file lama. Untuk UI Astro, mulai penelusuran dari `sikantin-astro/src/`.
+- Migration yang tersedia tidak mencakup baseline lengkap pembuatan tabel inti. `DATABASE.md` merangkum kontrak aplikasi, tetapi kondisi database live tetap perlu diverifikasi sebelum perubahan skema.
+
+## 3. Panduan UI & Design System (PENTING)
+
+### Warna & Tema
+
+- Tailwind dipasang sebagai plugin Vite di `sikantin-astro/astro.config.mjs`; CSS memulai Tailwind dari `sikantin-astro/src/styles/global.css` dengan `@import "tailwindcss"`.
+- Tidak ditemukan `tailwind.config.mjs` atau konfigurasi warna brand terpusat. `@theme` di `global.css` saat ini menetapkan font Plus Jakarta Sans; kebanyakan warna memakai palette bawaan Tailwind sebagai utility class.
+- **Primary (contoh yang umum)**: `bg-blue-700`/`hover:bg-blue-800` untuk aksi utama; beberapa CTA memakai `bg-emerald-600`/`bg-emerald-700`. Tidak ada satu class primary yang dipakai universal.
+- **Secondary**: umumnya permukaan `bg-white`, border `border-slate-200`, atau slate; emerald menandai sukses/aksi positif dan amber menandai perhatian/pembayaran tunai.
+- **Background**: mode terang banyak memakai `bg-slate-50` dengan card `bg-white`; mode gelap memakai `dark:bg-slate-900`/`dark:bg-slate-950`. Landing dan katalog publik juga memiliki gradient khusus di `src/styles/index.css` dan `src/styles/tenant-guest.css`.
+- **Teks**: mode terang umumnya `text-slate-800`/`text-slate-900`; mode gelap `dark:text-slate-100`/`dark:text-white`. `global.css` berisi custom variant `.dark` dan override tema per halaman.
+- Preferensi tema disimpan sebagai `sikantin-theme` oleh `Layout.astro`. Untuk mengubah warna satu komponen, ubah utility class pada file komponennya; untuk aturan lintas halaman, periksa juga `src/styles/global.css` dan CSS spesifik halaman. Tidak ada satu file token warna yang otomatis mengubah semua tombol.
+
+### Layout Utama dan Navigasi
+
+- **Publik/Guest**: `src/layouts/Layout.astro` menangani dokumen HTML, metadata SEO, canonical, Open Graph/Twitter, mode tema, dan slot halaman. Header publik biasanya didefinisikan oleh halaman atau `TenantCatalogShell.astro`.
+- **Mahasiswa**: `src/components/StudentShell.astro` menyediakan header, sidebar navigasi responsif, profil, logout, dan pemeriksaan sesi/role. Halaman mahasiswa merender kontennya di dalam shell ini.
+- **Tenant**: belum ada `TenantShell` bersama. Header dan tab dashboard (`Pesanan`, `Menu saya`, `Riwayat Pesanan`) berada di `src/pages/tenant-dashboard.astro`.
+- **Admin**: dashboard memakai `Layout.astro` dan UI navigasinya dikelola oleh halaman admin, bukan shell bersama mahasiswa.
+
+### Komponen Kunci
+
+- **Card Tenant Beranda**: data dan card publik server-rendered di `src/pages/index.astro`. Card tenant untuk mahasiswa dibuat oleh fungsi `makeTenantCard` di `src/pages/mahasiswa/dashboard.astro`.
+- **Katalog Menu**: `src/components/TenantCatalogPage.astro` dipakai oleh route publik `src/pages/tenant/[slug].astro` dan route mahasiswa `src/pages/mahasiswa/katalog/[slug].astro`. Komponen ini memuat menu, filter, keranjang, dan tombol lanjut checkout.
+- **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; halaman checkout yang dipakai bersama berada di `src/pages/checkout.astro`.
+- **Form Pembayaran**: `src/pages/checkout.astro`, termasuk pilihan QRIS/tunai, upload bukti QRIS, serta tipe ambil/antar dan alamat.
+- **Tiket Guest**: pembuatan tiket di `src/pages/ambil-tiket-tamu.astro`; indikator sesi guest juga ada di Beranda.
+
+## 4. Peta Database & Backend
+
+### Tabel Utama
+
+- `profiles`: profil pengguna, NIM, nama, nomor kontak, avatar, dan role (`mahasiswa`, `pemilik_tenant`, `admin`).
+- `tenants`: identitas tenant, pemilik, slug, lokasi, status/jadwal buka, kontak, dan konfigurasi QRIS.
+- `menu_items`: menu tenant, harga, ketersediaan, kategori, foto, waktu persiapan, dan add-on.
+- `orders`: pemesan, tenant, token pelacakan, status, total, nomor antrean, metode pembayaran, bukti transfer, dan data pengantaran.
+- `order_items`: snapshot item, jumlah, harga/subtotal, catatan, serta add-on ketika order dibuat.
+- Tabel pendukung yang ditambahkan migration antara lain `favorites`, `tenant_reviews`, `menu_reviews`, `tenant_daily_order_counters`, dan `messages`.
+
+### RPC, Trigger, dan Migration
+
+- Migration berada di `supabase/migrations/`. Kelompok utamanya: RLS dan admin CRUD; guest checkout/slug/bukti transfer; metode pembayaran dan add-on; nomor antrean harian; favorit/review; jam operasional; status WhatsApp; feedback dan `completed_at`; serta kolom pengantaran.
+- RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token; `get_public_tenant_ratings` dan `submit_guest_order_rating` untuk rating; `set_tenant_manual_status` dan `refresh_tenant_open_status` untuk status/jadwal tenant.
+- Trigger penting: proteksi perubahan role profil, pembentukan slug tenant, broadcast perubahan status order, serta pengisian waktu selesai order.
+- Skema awal tabel inti tidak seluruhnya tersedia sebagai migration di repo. Gunakan migration baru untuk perubahan database dan cocokkan kondisi live; jangan menganggap dokumentasi repo sebagai dump database produksi.
+
+### Supabase Edge Functions
+
+| Function | Tugas utama |
+|---|---|
+| `create-guest-order` | Checkout Guest/Mahasiswa; validasi tenant, profil/NIM, menu, harga/add-on, pembayaran, dan pengantaran; membuat order/antrean serta mengirim notifikasi WhatsApp best-effort. |
+| `lookup-guest-order` | Mengambil ringkasan pesanan untuk pelacakan menggunakan token. |
+| `validate-nim` | Memeriksa NIM mahasiswa terhadap profil yang terdaftar. |
+| `notify-order-rejected` | Memeriksa pemilik tenant dan mengirim alasan penolakan order kepada pembeli. |
+| `create-user` | Membuat akun mahasiswa atau pemilik tenant untuk admin. |
+| `manage-user` | Menghapus user melalui alur admin dengan pemeriksaan role dan kepemilikan tenant. |
+| `admin-reset-password` | Reset akun mahasiswa melalui alur admin. |
+
+File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/functions/_shared/notify-whatsapp.ts` tersedia, tetapi handler order saat ini memiliki helper WhatsApp sendiri; jangan menganggap perubahan helper bersama otomatis mengubah format kedua notifikasi order.
+
+### WhatsApp Gateway
+
+- HTTP gateway aktif: `sikantin-astro/server/index.cjs`, endpoint pengiriman `POST /send`.
+- Koneksi/sesi dan pengiriman Baileys: `sikantin-astro/server/wa-service.cjs`; konfigurasi Supabase server-side berada di `sikantin-astro/server/lib/supabase.cjs`.
+- Gateway dapat mencatat metadata pesan masuk ke tabel `messages`. Kredensial API gateway, Supabase service-role key, dan file sesi Baileys hanya untuk server; jangan dicantumkan di dokumentasi atau browser.
+
+## 5. Panduan Modifikasi Cepat (How-To)
+
+- **Mengubah warna tombol secara luas**: tidak ada token primary global. Ubah utility class pada komponen/halaman yang memakai tombol tersebut; periksa `src/styles/global.css` untuk override lintas halaman dan CSS khusus seperti `src/styles/index.css` atau `src/styles/tenant-dashboard.css`.
+- **Menambah status pesanan**: status saat ini berupa string, bukan enum pusat. Telusuri dan sesuaikan setidaknya:
+  - nilai status awal di `supabase/functions/create-guest-order/index.ts`;
+  - aksi, filter Pesanan/Riwayat, counter, dan badge di `sikantin-astro/src/pages/tenant-dashboard.astro`;
+  - progres dan tampilan status di `sikantin-astro/src/pages/cek-pesanan.astro`;
+  - riwayat Mahasiswa di `sikantin-astro/src/pages/mahasiswa/riwayat.astro`;
+  - aturan terkait penyelesaian/rating di migration `20261102000000_order_feedback.sql` dan notifikasi pembatalan di `supabase/functions/notify-order-rejected/index.ts`.
+- **Mengubah format pesan WhatsApp**:
+  - notifikasi order baru ke pembeli dan pemilik tenant: `supabase/functions/create-guest-order/index.ts`;
+  - pesan penolakan: `supabase/functions/notify-order-rejected/index.ts`.
+  - Pengiriman gateway di `sikantin-astro/server/index.cjs` hanya menangani transport; format isi pesan dibentuk di Edge Function.
+- **Menambah menu Sidebar Mahasiswa**: ubah navigasi di `sikantin-astro/src/components/StudentShell.astro`; sesuaikan route/halaman yang dituju.
+- **Menambah menu/tab Tenant**: ubah `<nav id="tenantDashboardTabs">` dan panel terkait di `sikantin-astro/src/pages/tenant-dashboard.astro`.
+- **Menambah/ubah skema database**: buat migration SQL baru di `supabase/migrations/`, lalu sesuaikan Edge Function, query, dan UI yang menggunakan kolom/aturan tersebut.
+
