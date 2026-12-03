@@ -30,9 +30,10 @@ export function createOrderChat(db) {
 
 	let activeToken = '';
 	let senderRole = '';
-	let channel;
 	let returnFocus;
 	const messagesById = new Map();
+	const unreadTargets = new Map();
+	let desiredUnreadTokens = new Set();
 
 	function setStatus(text, isError = false) {
 		status.textContent = text;
@@ -46,6 +47,93 @@ export function createOrderChat(db) {
 			&& (value.sender_role === 'pembeli' || value.sender_role === 'tenant')
 			&& typeof value.message_text === 'string'
 			&& typeof value.created_at === 'string';
+	}
+
+	function updateUnreadBadge(target) {
+		if (!(target.badge instanceof HTMLElement)) return;
+		target.badge.textContent = target.unreadCount ? String(target.unreadCount) : '';
+		target.badge.classList.toggle('hidden', target.unreadCount === 0);
+		target.badge.classList.toggle('inline-flex', target.unreadCount > 0);
+		target.badge.setAttribute('aria-label', `${target.unreadCount} pesan belum dibaca`);
+	}
+
+	function clearUnread(target) {
+		target.unreadCount = 0;
+		updateUnreadBadge(target);
+	}
+
+	function ensureUnreadTarget(token, role, badge) {
+		let target = unreadTargets.get(token);
+		if (target) {
+			target.role = role;
+			if (badge !== undefined) target.badge = badge;
+			updateUnreadBadge(target);
+			return target;
+		}
+
+		target = {
+			role,
+			badge,
+			unreadCount: 0,
+			channel: undefined,
+			subscriptionStatus: 'CLOSED',
+		};
+		unreadTargets.set(token, target);
+		target.channel = db
+			.channel(`chat:order-${token}`, { config: { private: true } })
+			.on('broadcast', { event: 'new_message' }, ({ payload }) => {
+				if (unreadTargets.get(token) !== target || !isChatMessage(payload)) return;
+				const panelIsOpenForOrder = activeToken === token && !backdrop.classList.contains('hidden');
+				if (panelIsOpenForOrder) {
+					addMessage(payload);
+				} else if (payload.sender_role !== target.role) {
+					target.unreadCount += 1;
+					updateUnreadBadge(target);
+				}
+			})
+			.subscribe((subscriptionStatus) => {
+				target.subscriptionStatus = subscriptionStatus;
+				if (unreadTargets.get(token) !== target || activeToken !== token) return;
+				if (subscriptionStatus === 'SUBSCRIBED') {
+					setStatus('Chat tersambung realtime.');
+					void loadMessages(token);
+				} else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(subscriptionStatus)) {
+					setStatus('Koneksi realtime chat terputus. Coba tutup lalu buka kembali chat.', true);
+				}
+			});
+		return target;
+	}
+
+	function setUnreadTargets(targets) {
+		const nextTokens = new Set();
+		targets.forEach(({ token, role, badge }) => {
+			const normalizedToken = typeof token === 'string' ? token.trim().toUpperCase() : '';
+			if (!ORDER_TOKEN_PATTERN.test(normalizedToken) || !['pembeli', 'tenant'].includes(role)) {
+				throw new Error('Data target badge chat tidak valid.');
+			}
+			if (badge !== null && badge !== undefined && !(badge instanceof HTMLElement)) {
+				throw new Error('Elemen badge chat tidak valid.');
+			}
+			nextTokens.add(normalizedToken);
+			ensureUnreadTarget(normalizedToken, role, badge ?? null);
+		});
+		desiredUnreadTokens = nextTokens;
+		for (const token of unreadTargets.keys()) {
+			if (!nextTokens.has(token) && token !== activeToken) stopUnreadTarget(token);
+		}
+	}
+
+	function stopUnreadTarget(token) {
+		const target = unreadTargets.get(token);
+		if (!target) return;
+		unreadTargets.delete(token);
+		clearUnread(target);
+		if (!target.channel) return;
+		db.removeChannel(target.channel)
+			.then((result) => {
+				if (result !== 'ok') console.error('Channel chat tidak berhasil ditutup.');
+			})
+			.catch(() => console.error('Channel chat gagal ditutup.'));
 	}
 
 	function formatMessageTime(value) {
@@ -109,17 +197,6 @@ export function createOrderChat(db) {
 		renderMessages();
 	}
 
-	function removeActiveChannel() {
-		if (!channel) return;
-		const channelToRemove = channel;
-		channel = undefined;
-		db.removeChannel(channelToRemove)
-			.then((result) => {
-				if (result !== 'ok') console.error('Channel chat tidak berhasil ditutup.');
-			})
-			.catch(() => console.error('Channel chat gagal ditutup.'));
-	}
-
 	async function loadMessages(token) {
 		try {
 			const { data, error } = await db.rpc('get_order_messages', { p_token: token });
@@ -145,7 +222,9 @@ export function createOrderChat(db) {
 			return;
 		}
 
-		removeActiveChannel();
+		const unreadTarget = ensureUnreadTarget(normalizedToken, role);
+		unreadTarget.role = role;
+		clearUnread(unreadTarget);
 		activeToken = normalizedToken;
 		senderRole = role;
 		messagesById.clear();
@@ -161,31 +240,20 @@ export function createOrderChat(db) {
 		backdrop.setAttribute('aria-hidden', 'false');
 		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
 		input.focus();
-
-		const topic = `chat:order-${normalizedToken}`;
-		channel = db
-			.channel(topic, { config: { private: true } })
-			.on('broadcast', { event: 'new_message' }, ({ payload }) => {
-				if (activeToken === normalizedToken) addMessage(payload);
-			})
-			.subscribe((subscriptionStatus) => {
-				if (activeToken !== normalizedToken) return;
-				if (subscriptionStatus === 'SUBSCRIBED') {
-					setStatus('Chat tersambung realtime.');
-					void loadMessages(normalizedToken);
-				} else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(subscriptionStatus)) {
-					setStatus('Koneksi realtime chat terputus. Coba tutup lalu buka kembali chat.', true);
-				}
-			});
+		if (unreadTarget.subscriptionStatus === 'SUBSCRIBED') {
+			setStatus('Chat tersambung realtime.');
+			void loadMessages(normalizedToken);
+		}
 	}
 
 	function close() {
+		const closedToken = activeToken;
 		activeToken = '';
 		senderRole = '';
 		messagesById.clear();
-		removeActiveChannel();
 		backdrop.classList.add('hidden');
 		backdrop.setAttribute('aria-hidden', 'true');
+		if (closedToken && !desiredUnreadTokens.has(closedToken)) stopUnreadTarget(closedToken);
 		const focusTarget = returnFocus;
 		returnFocus = undefined;
 		if (focusTarget instanceof HTMLElement) focusTarget.focus();
@@ -231,7 +299,9 @@ export function createOrderChat(db) {
 	document.addEventListener('keydown', (event) => {
 		if (event.key === 'Escape' && !backdrop.classList.contains('hidden')) close();
 	});
-	window.addEventListener('pagehide', removeActiveChannel);
+	window.addEventListener('pagehide', () => {
+		for (const token of unreadTargets.keys()) stopUnreadTarget(token);
+	});
 
-	return { open, close };
+	return { open, close, setUnreadTargets };
 }

@@ -677,10 +677,12 @@ import '../styles/tenant-dashboard.css';
             const activeOrders = orders.filter((order) => ACTIVE_ORDER_STATUSES.includes(order.status));
             ordersList.replaceChildren();
             if (!activeOrders.length) {
+                orderChat.setUnreadTargets([]);
                 addText(ordersList, 'p', 'p-6 text-sm text-slate-500', 'Belum ada pesanan aktif.');
                 return;
             }
 
+            const chatTargets = [];
             activeOrders.forEach((order) => {
                 if (typeof order.id !== 'string' || !order.id.trim()) {
                     console.error('Pesanan diabaikan saat dirender karena ID tidak valid.');
@@ -855,14 +857,27 @@ import '../styles/tenant-dashboard.css';
                 }
                 const chatButton = document.createElement('button');
                 chatButton.type = 'button';
-                chatButton.className = 'tenant-order-action bg-slate-700 hover:bg-slate-800';
+                chatButton.className = 'tenant-order-action relative bg-slate-700 hover:bg-slate-800';
                 chatButton.textContent = 'Chat Pembeli';
                 chatButton.dataset.orderAction = 'chat-buyer';
                 chatButton.dataset.orderId = order.id;
+                const unreadBadge = document.createElement('span');
+                unreadBadge.className = 'absolute -right-1 -top-1 hidden min-h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-bold leading-none text-white';
+                unreadBadge.setAttribute('aria-live', 'polite');
+                unreadBadge.setAttribute('aria-label', '0 pesan belum dibaca');
+                chatButton.append(unreadBadge);
+                if (typeof order.token_pesanan === 'string') {
+                    chatTargets.push({
+                        token: order.token_pesanan,
+                        role: 'tenant',
+                        badge: unreadBadge,
+                    });
+                }
                 actions.append(chatButton);
                 row.append(actions);
                 ordersList.append(row);
             });
+            orderChat.setUnreadTargets(chatTargets);
         }
 
         async function loadOrders() {
