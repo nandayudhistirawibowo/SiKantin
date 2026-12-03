@@ -724,6 +724,19 @@ import '../styles/tenant-dashboard.css';
                     addText(itemDetails, 'p', '', 'Rincian menu tidak tersedia.');
                 }
                 identity.append(itemDetails);
+                const isDelivery = order.tipe_pesanan === 'antar';
+                const orderTypeBadge = isDelivery
+                    ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800', 'Antar')
+                    : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-slate-700', 'Ambil');
+                orderTypeBadge.setAttribute('aria-label', `Tipe pesanan: ${isDelivery ? 'Antar' : 'Ambil'}`);
+                if (isDelivery) {
+                    addText(
+                        identity,
+                        'p',
+                        'mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-900',
+                        `Alamat pengantaran: ${order.alamat_antar || 'Alamat belum tersedia.'}`
+                    );
+                }
                 const paymentBadge = order.metode_pembayaran === 'tunai'
                     ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-800', 'Tunai')
                     : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-extrabold text-blue-800', 'QRIS');
@@ -835,7 +848,7 @@ import '../styles/tenant-dashboard.css';
             if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, tenant_id, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
+                .select('id, tenant_id, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
                 .eq('tenant_id', activeTenantId)
                 .order('id', { ascending: false });
             if (error) {

@@ -18,6 +18,8 @@ Apply the migrations in `../supabase/migrations` before deploying the app. Deplo
 
 Tenant slugs are generated from the tenant name and made unique if names collide. Existing tenant links are `/tenant/<slug>`. Students without a guest ticket enter a NIM, which is verified through `validate-nim` and again in the order-creation function. Guests first create a browser-local `sikantin_guest_ticket` at `/ambil-tiket-tamu`; checkout recognizes valid, unexpired tickets and fills the guest name and phone automatically. Tickets expire after 24 hours and are a client-side convenience, not a server-verifiable identity credential; guest orders skip NIM/profile lookup in the order-creation function.
 
+Checkout supports pickup (`ambil`) and delivery (`antar`). Delivery requires an address, stored in `orders.alamat_antar`; apply `../supabase/migrations/20261203000000_order_delivery_details.sql` before deploying the updated checkout and Edge Function.
+
 Guest QRIS checkout requires a JPG/PNG proof image up to 5 MB. The `create-guest-order` Edge Function validates the image, uploads it to the `bukti-transfer` bucket using the service role, and stores its public URL in `orders.bukti_transfer`. The bucket is public-read so tenant dashboards can display proof links; do not upload documents containing unrelated personal or financial details.
 
 Order tracking uses a cryptographically random token as a bearer credential. Guest order rows are not readable through the public database API; `lookup-guest-order` returns only the order summary for a valid token. Realtime status updates are broadcast on a token-specific public channel and contain only the token, status, and update time. Treat the token as private.

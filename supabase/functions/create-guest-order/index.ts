@@ -184,6 +184,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const formData = await request.formData();
     const rawItems = formData.get("items");
     const rawPaymentMethod = formData.get("metode_pembayaran");
+    const rawOrderType = formData.get("tipe_pesanan");
+    const rawDeliveryAddress = formData.get("alamat_antar");
     const rawProof = formData.get("proof");
     if (typeof rawItems !== "string") {
       return jsonResponse({ error: "Data item pesanan wajib dikirim." }, 400);
@@ -200,6 +202,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       nim: formData.get("nim"),
       phone: formData.get("phone"),
       metode_pembayaran: rawPaymentMethod,
+      tipe_pesanan: rawOrderType,
+      alamat_antar: rawDeliveryAddress,
       is_tamu: formData.get("is_tamu") === "true",
       guest_ticket_id: formData.get("guest_ticket_id"),
       nama_mahasiswa: formData.get("nama_mahasiswa"),
@@ -212,6 +216,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const slug = typeof payload.tenant_slug === "string" ? payload.tenant_slug.trim() : "";
   const paymentMethod = payload.metode_pembayaran;
+  const orderType = payload.tipe_pesanan;
+  const deliveryAddress = typeof payload.alamat_antar === "string" ? payload.alamat_antar.trim() : "";
   const nim = typeof payload.nim === "string" ? payload.nim.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.replace(/[\s()+-]/g, "") : "";
   const guestTicketId = typeof payload.guest_ticket_id === "string" ? payload.guest_ticket_id.trim() : "";
@@ -220,6 +226,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const isGuest = payload.is_tamu === true || validGuestTicketId;
   if (paymentMethod !== "qris" && paymentMethod !== "tunai") {
     return jsonResponse({ error: "Metode pembayaran tidak valid." }, 400);
+  }
+  if (orderType !== "ambil" && orderType !== "antar") {
+    return jsonResponse({ error: "Tipe pesanan tidak valid." }, 400);
+  }
+  if (orderType === "antar" && (!deliveryAddress || deliveryAddress.length > 1000)) {
+    return jsonResponse({ error: "Alamat pengantaran wajib diisi dan maksimal 1000 karakter." }, 400);
   }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     return jsonResponse({ error: "Tenant tidak valid." }, 400);
@@ -504,6 +516,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       tenant_id: tenant.id,
       mahasiswa_id: authenticatedStudentId,
       nim_guest: authenticatedStudentId || isGuest ? null : nim,
+      tipe_pesanan: orderType,
+      alamat_antar: orderType === "antar" ? deliveryAddress : null,
       phone,
       nama_mahasiswa: orderName,
       nomor_pesanan: nomorPesanan,
