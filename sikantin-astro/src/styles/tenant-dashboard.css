@@ -64,7 +64,7 @@ body { font-family: 'Plus Jakarta Sans', sans-serif; }
         }
         .tenant-order-row:hover { background: #f8fafc; }
         .tenant-order-action {
-            border-radius: .7rem; background: #1d4ed8; padding: .6rem .85rem;
+            min-height: 44px; border-radius: .7rem; background: #1d4ed8; padding: .6rem .85rem;
             color: white; font-size: .75rem; font-weight: 800;
         }
         .tenant-order-action:hover { background: #1e40af; }
