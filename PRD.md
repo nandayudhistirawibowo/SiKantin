@@ -58,12 +58,13 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Membuka katalog menu per tenant; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
 - Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; data cart ditampilkan sebagai ringkasan agar pembeli tidak memilih menu ulang.
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
-- Tiket browser `sikantin_guest_ticket` berlaku 24 jam; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
+- Tiket browser `sikantin_guest_ticket` berlaku 24 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
 - Tanpa tiket tamu yang berlaku, Guest mengisi NIM dan nomor HP/WhatsApp secara manual seperti alur sebelumnya.
 - Memilih tipe pesanan Ambil di Tempat atau Di Antar; pilihan Di Antar mewajibkan alamat pengantaran.
-- Mengunggah bukti pembayaran QRIS sesuai batas format/ukuran aplikasi.
+- Memilih waktu perkiraan pengambilan/pengantaran dalam format WIB; pilihan ditampilkan tiap 15 menit dari pukul 07.00 hingga 23.00.
+- Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
-- Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime.
+- Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime; membuka chat dengan tenant dan membatalkan pesanan yang masih berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
 
 ### 6.2 Mahasiswa Login
@@ -75,7 +76,9 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memperbarui profil, nomor HP, avatar, dan password.
 - Memilih tenant favorit dan melihatnya di dashboard.
 - Checkout dengan data NIM dan nomor HP dari profil terisi otomatis. Profil harus memenuhi validasi sebelum checkout.
+- Menggunakan pilihan pembayaran QRIS/tunai, tipe Ambil/Antar, alamat wajib untuk Antar, dan perkiraan waktu WIB yang sama dengan checkout guest.
 - Melihat maksimal tiga pesanan terbaru di dashboard serta daftar riwayat penuh.
+- Melacak pesanan dengan token, bercakap melalui chat realtime dengan tenant, dan membatalkan pesanan berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan selesai melalui token order.
 
 ### 6.3 Pemilik Tenant
@@ -84,8 +87,11 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Melihat ringkasan pendapatan dan jumlah pesanan dengan filter Hari Ini, 7 Hari Terakhir, atau Bulan Ini. Periode menggunakan `created_at` berdasarkan tanggal WIB; pendapatan tidak mencakup pesanan dibatalkan.
 - Melihat pesanan baru, detail order, pesanan yang perlu diproses, pesanan siap diambil, dan riwayat order selesai beserta menu/add-on, rating, dan saran pelanggan.
 - Memeriksa detail pesanan serta bukti pembayaran QRIS yang diunggah.
-- Untuk pesanan QRIS, melakukan tindakan verifikasi manual pada dashboard tenant: menerima ke proses atau menolak dengan alasan.
+- Melihat badge Ambil/Antar, alamat pengantaran bila ada, dan estimasi waktu pesanan.
+- Untuk pesanan QRIS, melakukan tindakan verifikasi manual pada dashboard tenant: menerima ke proses atau membatalkan dengan alasan. Pesanan tunai mulai berstatus `Menunggu` dan dapat diterima untuk diproses.
 - Mengubah status order melalui kontrol dashboard: status proses, siap diambil, dan selesai sesuai status awal.
+- Membatalkan pesanan berstatus `Menunggu Verifikasi`, `Menunggu`, atau `Diproses` dengan alasan; aplikasi mencoba mengirim notifikasi WhatsApp ke pembeli.
+- Membuka chat pembeli pada kartu pesanan aktif dan menerima/mengirim pesan realtime.
 - Mengelola ketersediaan dan informasi menu tenant pada cakupan akses yang diberikan aplikasi.
 - Membuka/menutup tenant secara manual. Jika jadwal tersedia, status manual berlaku sampai perubahan jadwal berikutnya.
 - Melihat pembaruan status pesanan dan status operasional melalui realtime.
@@ -117,12 +123,13 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 
 ### 7.2 Order dan Antrean
 
-- Order dibuat melalui Edge Function yang memvalidasi tenant buka, NIM yang terdaftar, profil login bila ada, menu tersedia, add-on yang sah, kuantitas, harga, bukti transfer, dan total.
-- Edge Function memvalidasi tipe pesanan dan alamat untuk delivery; `tipe_pesanan` serta `alamat_antar` tersimpan pada baris `orders`.
+- Order dibuat melalui Edge Function yang memvalidasi tenant buka, NIM/profil login bila relevan, menu tersedia, add-on yang sah, kuantitas, metode pembayaran, bukti QRIS bila dipilih, tipe pesanan, alamat Antar, dan waktu yang diminta.
+- Guest Ticket dibuat dan disimpan di `localStorage` browser dengan masa berlaku 24 jam yang diperiksa oleh frontend. Tiket bukan baris database atau identitas Auth; Edge Function memeriksa format `guest_ticket_id`, tetapi tidak memverifikasi waktu kedaluwarsa tiket di server.
+- Edge Function menyimpan `metode_pembayaran`, `tipe_pesanan`, `alamat_antar` (hanya untuk Antar), dan `waktu_diinginkan` pada `orders`. Waktu pilihan `HH:mm` ditafsirkan sebagai WIB; jika waktu yang dipilih sudah lewat atau sama dengan waktu saat ini, server menetapkannya pada hari berikutnya.
 - Nilai harga dan subtotal dihitung dari data yang dibaca server, bukan dipercaya dari browser.
 - Nomor antrean dibuat oleh fungsi database per tenant dan tanggal lokal WIB, misalnya `A-01`; counter dimulai kembali pada tanggal berikutnya.
 - Token order adalah kredensial pelacakan. Token tidak boleh dibagikan secara publik.
-- Checkout guest yang aktif saat ini menggunakan QRIS dan status awal `Menunggu Verifikasi`.
+- QRIS memerlukan file bukti JPG/PNG/WEBP berukuran maksimal 5 MB dan berstatus awal `Menunggu Verifikasi`. Tunai tidak memerlukan bukti transfer dan berstatus awal `Menunggu`.
 - Saat status order berubah menjadi `Selesai`, trigger mengisi `completed_at`; order lama yang telah selesai di-backfill oleh migration.
 - Rating dan saran disimpan melalui RPC yang memvalidasi token dan status selesai. Saran opsional dibatasi maksimal 1000 karakter.
 
@@ -131,7 +138,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 Status yang dijumpai pada implementasi saat ini:
 
 1. `Menunggu Verifikasi` — order QRIS menunggu pemeriksaan tenant; dashboard menyediakan aksi verifikasi ke `Diproses` atau pembatalan dengan alasan.
-2. `Menunggu` — dashboard menyediakan aksi menerima pesanan ke `Diproses`.
+2. `Menunggu` — order tunai menunggu tindakan tenant; dashboard menyediakan aksi menerima pesanan ke `Diproses`.
 3. `Diproses` — tenant menyiapkan pesanan.
 4. `Siap diambil` — dashboard menyediakan aksi menyelesaikan pesanan.
 5. `Selesai` — order selesai; waktu selesai dicatat dan rating/saran dapat diberikan.
@@ -142,30 +149,50 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 ### 7.4 Pembayaran dan WhatsApp
 
 - QRIS adalah pembayaran manual. Unggah bukti tidak otomatis mengonfirmasi dana diterima.
-- Tenant memeriksa bukti sebelum menandai pembayaran terverifikasi/memproses pesanan.
+- Tenant memeriksa bukti sebelum menandai pembayaran QRIS terverifikasi/memproses pesanan. Pembayaran tunai dibayar di kasir; aplikasi tidak mengintegrasikan payment gateway atau bukti transaksi tunai.
 - Baileys digunakan oleh gateway WhatsApp terpisah. Ketersediaan bergantung pada koneksi gateway, konfigurasi environment, dan sesi WhatsApp.
 - Kegagalan pengiriman WA tidak boleh diperlakukan sebagai bukti order tidak tersimpan. Pembeli tetap dapat memakai token dan dashboard.
-- `create-guest-order` mencoba mengirim ringkasan order ke nomor pembeli dan notifikasi order baru ke nomor tenant. Penolakan order mencoba mengirim alasan ke nomor pembeli melalui `notify-order-rejected`.
+- `create-guest-order` mencoba mengirim ringkasan order ke pembeli dan detail order baru (termasuk tipe, alamat jika Antar, waktu WIB, metode bayar, item, dan total) ke tenant. Pembatalan tenant mencoba mengirim pesan berjudul “Pesanan Dibatalkan oleh Kantin” melalui `notify-order-rejected`; pembatalan pembeli mencoba mengirim notifikasi melalui `notify-buyer-cancelled`.
+- `notify-buyer-cancelled` saat ini mengirim ke nomor pembeli pada order, bukan nomor WhatsApp tenant. Template juga menggunakan judul “Pesanan Dibatalkan oleh Kantin” meski pembeli dapat menjadi pemicu; penerima dan teks notifikasi perlu dikonfirmasi sebelum produksi.
 - Registrasi mahasiswa tidak mengirim WhatsApp. Semua notifikasi pesanan tetap bergantung pada gateway/Baileys dan konfigurasi secret yang benar.
 - Nomor antrean/status database menjadi sumber data; notifikasi hanya kanal penyampaian.
+
+### 7.5 Tipe Pesanan dan Waktu Diinginkan
+
+- Tipe pesanan adalah `ambil` atau `antar`; nilai default di checkout adalah `ambil`.
+- Untuk `antar`, alamat wajib diisi (maksimal 1000 karakter). Untuk `ambil`, alamat disimpan sebagai `NULL`.
+- Checkout menyediakan pilihan waktu setiap 15 menit dari 07:00 sampai 23:00 WIB. Default frontend adalah slot 15 menit berikutnya (dengan batas pilihan awal 07:00 dan akhir 23:00).
+- Server menyimpan waktu sebagai `timestamptz`; waktu pilihan yang sudah lewat atau sama dengan saat ini diarahkan ke tanggal berikutnya. Nilai ini merupakan estimasi pilihan pembeli, bukan janji waktu tiba atau fitur penjadwalan tenant.
+- Dashboard tenant menampilkan tipe, alamat Antar, dan estimasi; notifikasi WhatsApp tenant menyertakan informasi waktu dan tipe pesanan.
+
+### 7.6 Pembatalan dan Chat Realtime
+
+- Pembeli membatalkan lewat RPC `cancel_guest_order(token, alasan)` hanya saat status `Menunggu Verifikasi` atau `Menunggu`. Alasan wajib dan maksimal 500 karakter.
+- Tenant dapat membatalkan order miliknya saat status `Menunggu Verifikasi`, `Menunggu`, atau `Diproses`; perubahan status dan alasan ditulis melalui dashboard dengan pembatasan status/tenant, lalu aplikasi mencoba mengirim notifikasi WhatsApp.
+- Kegagalan notifikasi WhatsApp tidak membatalkan perubahan status database. Pembatalan pembeli juga memperbarui tampilan status setelah RPC berhasil.
+- Chat tersedia dari halaman Cek Pesanan untuk pemegang token dan dari dashboard tenant untuk order aktif. Riwayat dan pengiriman pesan menggunakan RPC; pesan baru menggunakan private Supabase Realtime Broadcast, bukan akses publik `SELECT` langsung ke tabel.
+- `order_messages` membatasi pesan hingga 1000 karakter. Tenant hanya boleh mengirim sebagai tenant jika akun Auth adalah pemilik tenant order tersebut.
+- Token order adalah bearer credential untuk tracking, pembatalan guest, akses riwayat chat, dan langganan channel. Siapa pun yang memperoleh token dapat bertindak sebagai pembeli; jangan membagikannya. Implementasi saat ini belum mengikat token ke identitas pembeli atau membuat tiket guest server-side.
 
 ## 8. Alur Bisnis Utama
 
 1. Pembeli membuka beranda, memilih tenant, lalu masuk ke katalog tenant.
 2. Pembeli memilih menu, jumlah, dan add-on. Katalog menyimpan keranjang sementara di `sessionStorage`.
 3. Pembeli menekan **Lanjut ke Checkout**. `/checkout` memulihkan ringkasan cart berdasarkan tenant.
-4. Guest membuat Tiket Tamu terlebih dahulu atau mengisi NIM pada Checkout; mahasiswa login memakai data profil yang diisi otomatis. Pembeli memilih Ambil atau Antar; pilihan Antar mewajibkan alamat. Untuk QRIS, pembeli mengunggah bukti pembayaran.
-5. Halaman Checkout mengirim informasi order, pilihan tipe pesanan, alamat (jika diantar), dan bukti QRIS (jika dipilih) ke Edge Function. Edge Function melakukan validasi ulang ke Supabase.
-6. Server menghitung harga dan total, membuat token, mendapatkan nomor antrean, lalu menyimpan `orders` dan `order_items`.
+4. Guest dapat membuat Tiket Tamu browser dari `/ambil-tiket-tamu`; tiket mengisi nama/nomor checkout selama pemeriksaan 24 jam di browser. Guest tanpa tiket mengisi NIM yang harus terdaftar; mahasiswa login memakai profil yang diisi otomatis.
+5. Pembeli memilih QRIS atau tunai, Ambil atau Antar, dan estimasi waktu WIB. Antar mewajibkan alamat; QRIS mewajibkan bukti transfer.
+6. Checkout mengirim data ke Edge Function. Server memvalidasi identitas yang berlaku, tenant, menu, pembayaran, tipe/alamat, dan waktu; menghitung harga/total, mendapatkan antrean, membuat token, lalu menyimpan `orders` dan `order_items`.
 7. Sistem mencoba mengirim WhatsApp melalui gateway terpisah dan mengarahkan pembeli ke `/cek-pesanan?token=...`.
-8. Tenant memeriksa bukti pembayaran secara manual, menerima/menolak order, lalu memperbarui status hingga siap diambil/selesai.
-9. Pembeli melacak order melalui token dan realtime. Setelah selesai, pembeli dapat mengirim rating bintang dan saran opsional; waktu selesai, menu, total, dan feedback tersedia pada riwayat tenant. Setelah menyelesaikan alur, guest kembali ke beranda dan mahasiswa yang berasal dari dashboard kembali ke dashboard.
+8. Tenant memverifikasi bukti QRIS secara manual atau menerima order tunai, lalu memproses hingga siap diambil/selesai. Tenant dan pembeli dapat membatalkan sesuai status yang diizinkan dengan alasan; notifikasi WA merupakan best-effort.
+9. Pembeli melacak status secara realtime dan dapat membuka chat dengan tenant. Chat memakai RPC untuk riwayat/pengiriman dan private Broadcast untuk pesan baru. Setelah selesai, pembeli dapat mengirim rating dan saran opsional; detail order tersedia pada riwayat tenant.
+10. Setelah alur selesai, guest kembali ke beranda dan mahasiswa yang berasal dari dashboard kembali ke dashboard.
 
 ## 9. Kebutuhan Nonfungsional
 
 - **Responsif:** halaman publik dan dashboard harus dapat digunakan pada viewport mobile dan desktop.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.
+- **Kredensial guest:** tiket 24 jam disimpan di browser dan masa berlakunya hanya diperiksa di frontend; token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat. Keduanya tidak boleh dianggap setara dengan autentikasi pengguna.
 - **Integritas transaksi:** server menghitung harga, subtotal, status tenant, dan kelayakan item sebelum menyimpan order.
 - **Ketersediaan:** halaman lacak order tetap bersumber dari database ketika WhatsApp tidak tersedia.
 - **SEO:** `Layout.astro` menghasilkan title, description, keywords, canonical path tanpa query string, Open Graph, dan Twitter Card dari props halaman. Sitemap dinamis hanya memuat beranda dan katalog tenant ber-slug yang dapat diakses publik; tenant yang sedang tutup tetap termasuk karena `status_buka` adalah status operasional, bukan status publikasi. `robots.txt` menunjuk ke sitemap dan melarang crawl route privat.
@@ -182,7 +209,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 | Auth | Supabase Auth; profil dan role aplikasi berada di `public.profiles`. |
 | File | Supabase Storage untuk avatar, gambar menu, QRIS, dan bukti transfer. |
 | Akses data | RLS dan privilege Postgres; beberapa operasi guest berjalan melalui Edge Function/RPC terkontrol. |
-| Realtime | Supabase Realtime untuk status tenant dan pesanan. |
+| Realtime | Supabase Realtime untuk status tenant/pesanan; chat memakai private Broadcast per token order. |
 | Serverless | Supabase Edge Functions (Deno/TypeScript) untuk checkout, validasi NIM, pengelolaan akun, dan notifikasi. |
 | Operasional otomatis | Ekstensi PostgreSQL `pg_cron` untuk sinkronisasi status tenant tiap menit. |
 | WhatsApp | Gateway Node.js terpisah dengan Baileys; Ngrok dapat digunakan sebagai tunnel saat pengembangan lokal. |
@@ -190,6 +217,10 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 ## 11. Batasan dan Risiko
 
 - QRIS manual; tidak ada payment gateway atau konfirmasi pembayaran otomatis.
+- Tunai hanya mencatat metode bayar dan status awal; aplikasi tidak memverifikasi penerimaan uang tunai.
+- Tiket Tamu hanya disimpan di `localStorage`. Frontend memeriksa masa berlaku 24 jam, tetapi Edge Function hanya memeriksa bentuk ID tiket dan tidak memverifikasi kedaluwarsa atau kepemilikan tiket di server.
+- Token order menjadi bearer credential untuk pelacakan, pembatalan oleh pembeli, dan chat. Jika token bocor, pihak lain dapat mengakses kemampuan guest terkait order; pembatasan akses yang lebih kuat perlu mengikat akses ke identitas pembeli atau kredensial khusus.
+- Chat tidak memiliki moderasi, lampiran, atau binding identitas pembeli terpisah. Subscriber yang mengetahui token dapat berlangganan channel order; tenant tetap harus terautentikasi sebagai pemilik untuk mengirim sebagai tenant.
 - Baileys adalah integrasi WhatsApp tidak resmi dan bergantung pada layanan/sesi eksternal. Perubahan protokol, pemblokiran akun, jaringan, atau gateway dapat memengaruhi notifikasi.
 - Email Auth mahasiswa memakai alamat internal sintetis berbasis NIM untuk autentikasi Supabase; aplikasi tidak mengirim email.
 - Reset password admin mengatur password menjadi NIM dan mengharuskan mahasiswa menggantinya setelah login. Karena NIM mudah diketahui, mekanisme ini berisiko dan sebaiknya diganti dengan kredensial sementara acak untuk produksi.
@@ -204,6 +235,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 ## 12. Di Luar Ruang Lingkup
 
 - Pembayaran otomatis, settlement, refund otomatis, dan rekonsiliasi QRIS.
+- Pembayaran tunai terverifikasi otomatis dan bukti penerimaan kasir.
 - Kalender libur atau jadwal operasional berbeda per hari.
 - Sistem reward/poin produksi (dashboard dapat menampilkan dummy).
 - Penggantian gateway WhatsApp, implementasi Baileys, atau pembuatan ulang sesi.
@@ -214,17 +246,23 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 
 ### Pembeli
 
-- Guest dapat menelusuri tenant/menu, mengisi identitas, mengunggah bukti, dan menerima token serta antrean bila checkout valid.
+- Guest dapat checkout menggunakan Tiket Tamu browser aktif atau NIM yang terdaftar, memilih QRIS/tunai, Ambil/Antar, estimasi WIB, dan menerima token serta antrean bila valid.
+- Pembayaran QRIS mewajibkan bukti transfer; tunai tidak meminta file bukti dan menghasilkan status awal `Menunggu`.
+- Tiket Tamu mengisi nama dan nomor checkout selama belum kedaluwarsa di browser; dokumentasi dan UI tidak boleh menyatakan tiket tersebut diverifikasi server.
 - Detail order menampilkan add-on terpilih dan harga tambahannya di bawah nama menu.
 - Pesanan dapat dicari melalui token dan menunjukkan status yang tersimpan.
-- Penolakan order mencoba mengirim alasan ke nomor pembeli (`orders.phone`) dengan template penolakan yang ditentukan; gagalnya WA tidak membatalkan order.
+- Pembeli dapat membatalkan order pada status awal yang diizinkan melalui RPC dan alasan wajib; notifikasi WA pembeli bersifat best-effort.
+- Pembeli dapat membuka chat, memuat riwayat melalui RPC, dan menerima pesan baru melalui private Realtime Broadcast.
 - Mahasiswa login dapat auto-fill profil, melihat favorit/riwayat, dan memberi rating serta saran opsional setelah selesai.
 
 ### Tenant
 
 - Tenant hanya dapat mengakses pesanan/operasional tenant miliknya.
 - Bukti QRIS tersedia untuk pemeriksaan manual.
+- Pesanan menampilkan badge Ambil/Antar, alamat Antar, estimasi waktu dan metode pembayaran.
 - Tenant dapat mengubah status order sesuai alur dashboard dan melakukan override manual buka/tutup.
+- Tenant dapat membatalkan order yang masih `Menunggu Verifikasi`, `Menunggu`, atau `Diproses` dengan alasan serta mencoba mengirim notifikasi WhatsApp kepada pembeli.
+- Tenant dapat membuka chat pada order aktif; pengiriman sebagai tenant harus lolos pemeriksaan pemilik tenant.
 - Ringkasan penjualan dapat difilter ke Hari Ini, 7 Hari Terakhir, atau Bulan Ini berdasarkan `created_at` dan tanggal WIB. Pendapatan mengecualikan order yang dibatalkan.
 - Riwayat order selesai menampilkan antrean, mahasiswa, menu/add-on, total, rating, saran, dan tanggal selesai bila tersedia.
 - Setelah perubahan status berhasil, data order/menu dan angka statistik dimuat ulang. Dashboard di tab lain memperbarui order dari event Realtime `INSERT`, `UPDATE`, dan `DELETE` tenant terkait; event review juga menyegarkan riwayat.
@@ -242,6 +280,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 
 - Build Astro lulus.
 - Migration database terpasang dan cron job berjalan pada Supabase target.
+- Migration chat, RPC, policy private Broadcast, dan alur chat diuji pada project Supabase target; keberadaan berkas migration di repository saja tidak membuktikan konfigurasi live.
 - Edge Function pendaftaran mahasiswa dan gateway WhatsApp diuji pada proyek Supabase yang memiliki secret dan konfigurasi runtime sesuai domain aplikasi.
 - `/sitemap.xml` dapat diakses publik dengan URL/key anon dan mencantumkan halaman publik tanpa login/dashboard; policy baca publik `tenants` tersedia.
 - Skenario QRIS/WA tidak berubah hanya karena perubahan dokumentasi atau UI.

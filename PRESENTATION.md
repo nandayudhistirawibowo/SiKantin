@@ -18,14 +18,18 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 - Mahasiswa memiliki NIM demo; password awalnya adalah NIM dan telah diganti pada akun yang dipakai untuk demo.
 - Satu tenant demo dengan jam operasional, menu tersedia, add-on opsional, harga, serta gambar QRIS demo.
 - Satu order demo yang statusnya dapat dilanjutkan dari `Menunggu Verifikasi` ke status berikutnya.
+- Satu Tiket Tamu aktif yang baru dibuat pada browser demo; masa berlaku 24 jam dihitung oleh frontend.
+- Order sintetis terpisah untuk demonstrasi pembatalan pembeli, pembatalan tenant, dan chat. Siapkan konteks tenant login dan token order demo yang cocok tanpa menampilkannya ke proyektor.
 - Satu order demo selesai agar rating, feedback opsional, ringkasan pembeli, dan riwayat tenant dapat diperagakan.
 - Token demo untuk halaman Cek Pesanan.
-- Bukti QRIS sintetis; jangan gunakan transaksi/bukti asli.
+- Bukti QRIS sintetis bila mendemokan QRIS; jangan gunakan transaksi/bukti asli. Siapkan juga order tunai untuk menunjukkan checkout tanpa unggah bukti.
 
 ### Infrastruktur
 
 - Pastikan aplikasi web dan Supabase target dapat diakses.
 - Pastikan Realtime tersedia bila ingin memperlihatkan perubahan langsung.
+- Untuk demo Chat Realtime, migration `20261203000003_order_messages_chat.sql` harus diterapkan dan policy private channel/RPC harus berfungsi pada Supabase demo. Siapkan pembeli dan pemilik tenant dalam dua sesi browser.
+- Migration pembatalan `20261203000001_cancel_guest_order.sql` serta Edge Functions `notify-buyer-cancelled` dan `notify-order-rejected` perlu tersedia bila akan mendemokan notifikasinya.
 - Untuk demo pengiriman WA, gateway dan sesi uji harus sudah aktif. Jangan melakukan login ulang atau mengubah sesi Baileys di tengah presentasi.
 - Akun mahasiswa demo memakai NIM sebagai password awal. Siapkan password baru untuk menggantinya melalui Profil; tidak ada email aktivasi atau reset password.
 - Fitur jadwal otomatis memerlukan migration sudah diterapkan dan job `pg_cron` berjalan.
@@ -46,18 +50,19 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 |---|---|---|---|
 | 0:00–0:45 | Masalah dan beranda | Tunjukkan katalog, nama tenant, lokasi, status buka/tutup, dan harga awal. | “Mahasiswa bisa melihat pilihan lebih dulu, sehingga pencarian dan keputusan makan lebih praktis.” |
 | 0:45–1:30 | Katalog tenant | Buka satu tenant; cari/filter menu, harga, jumlah, add-on. | “Katalog memberi informasi untuk memilih; ketersediaan serta harga akhir tetap diverifikasi server.” |
-| 1:30–2:30 | Checkout guest | Pilih menu/add-on di katalog, tekan **Lanjut ke Checkout**, verifikasi ringkasan, isi NIM/nomor kontak demo, lalu unggah gambar sintetis. Jelaskan QRIS manual. | “Guest bisa pesan tanpa membuat akun. Menu dibawa ke halaman checkout terpisah; bukti QRIS tidak otomatis dianggap lunas.” |
-| 2:30–3:00 | Konfirmasi pesanan | Tunjukkan nomor pesanan, nomor antrean, token cek. | “Token memungkinkan pembeli melacak status; simpan token sebagai informasi rahasia.” |
-| 3:00–4:00 | Dashboard tenant | Buka order yang disiapkan; periksa bukti, verifikasi manual, ubah status sampai siap diambil, lalu tunjukkan filter ringkasan dan riwayat selesai. | “Tenant memeriksa bukti dan mengelola status. Ringkasan dapat difilter per periode; pendapatan mengecualikan order batal. Riwayat menampilkan rincian menu/add-on, rating, feedback opsional, dan waktu selesai.” |
-| 4:00–4:40 | Cek Pesanan | Masukkan token demo; perlihatkan status, rincian, rating, dan saran opsional pada order selesai. | “Pelacakan dan pengiriman rating memakai token order. Feedback bersifat opsional; data rating/masukan masuk ke riwayat tenant.” |
-| 4:40–5:20 | WhatsApp | Jika gateway uji siap, tampilkan pesan demo/status delivery. Jika tidak, tunjukkan simulasi/screenshot yang sudah disiapkan. | “Baileys adalah gateway terpisah dan tidak resmi; notifikasi merupakan kanal tambahan dan dapat gagal.” |
-| 5:20–6:10 | Login mahasiswa | Tunjukkan profil, data checkout auto-fill, favorit, riwayat, atau rating order selesai. | “Login menambahkan kenyamanan; guest checkout tetap tersedia.” |
-| 6:10–7:00 | Admin dan reset | Tunjukkan pengelolaan tenant/menu/jadwal. Tunjukkan reset password hanya pada akun demo dan jangan tampilkan kredensial di proyektor. | “Admin mendaftarkan mahasiswa dengan NIM/nama dan password awal NIM; mahasiswa menggantinya melalui Profil. Reset darurat dibatasi role.” |
-| 7:00–7:40 | Jadwal dan penutup | Jelaskan override manual dan sinkronisasi per menit; sebutkan risiko/batasan dan kebutuhan verifikasi konfigurasi live. | “Sistem menyatukan katalog, order, antrean, status, dan komunikasi dengan batasan yang transparan. Repository menunjukkan rancangan/migrasi, tetapi bukan bukti konfigurasi Supabase produksi.” |
+| 1:30–2:35 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis, lalu checkout: gunakan satu kombinasi demo (misalnya tunai + antar + alamat + estimasi WIB); jelaskan QRIS dan bukti sintetis sebagai jalur alternatif. | “Tiket mengisi nama/nomor di browser selama 24 jam. Pembeli memilih pembayaran, pickup/delivery, dan jam; waktu adalah estimasi. QRIS masih diperiksa manual, sedangkan tunai dibayar di kasir.” |
+| 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan nomor pesanan, nomor antrean, token secara privat, status dan estimasi pada halaman cek. | “Token melacak order dan juga membuka akses guest untuk pembatalan/chat; token harus diperlakukan seperti rahasia.” |
+| 3:00–3:55 | Dashboard tenant | Buka order demo; tunjukkan badge Ambil/Antar, alamat/estimasi, metode bayar, dan alur status QRIS/tunai. Demonstrasikan pembatalan tenant pada order yang sudah disiapkan bila waktu memungkinkan. | “Tenant mengelola order, dapat membatalkan status yang diizinkan dengan alasan, dan mencoba mengirim WhatsApp. Pendapatan mengecualikan order batal.” |
+| 3:55–4:40 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan; tunjukkan status setelah RPC berhasil. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
+| 4:40–5:25 | Chat Realtime | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi; kirim satu pesan dari masing-masing sisi dan tunjukkan kemunculan langsung. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Chat bergantung pada token order dan bukan sistem moderasi.” |
+| 5:25–5:55 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
+| 5:55–6:35 | Login mahasiswa | Tunjukkan profil, data checkout auto-fill, favorit, atau riwayat. | “Mahasiswa login memperoleh pengalaman personal; checkout guest tetap tersedia.” |
+| 6:35–7:15 | Admin dan jadwal | Tunjukkan pengelolaan tenant/menu/jadwal. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin mengelola konfigurasi; verifikasi transaksi QRIS tetap dilakukan tenant.” |
+| 7:15–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “SiKantin menyatukan katalog, pembayaran, antrean, status, dan komunikasi. Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
 
 ### Jalur demo singkat (3–4 menit)
 
-Beranda → satu katalog → `/checkout` dengan ringkasan menu → token dan `/cek-pesanan` → dashboard tenant. Jelaskan QRIS manual, redirect kembali sesuai asal pembeli, dan WA sebagai notifikasi tambahan; jangan menunggu transaksi atau pesan sungguhan.
+Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan, jam, dan metode bayar) → Cek Pesanan → chat dengan tenant. Gunakan order demo yang telah disiapkan untuk pembatalan. Jelaskan bahwa tiket berlaku di browser, QRIS manual, token bersifat rahasia, dan WA adalah notifikasi tambahan; jangan menunggu transaksi atau pesan sungguhan.
 
 ## 4. Poin Penting untuk Dosen/Teman
 
@@ -67,6 +72,8 @@ Beranda → satu katalog → `/checkout` dengan ringkasan menu → token dan `/c
 - Pembeli dapat memesan tanpa harus membuat akun.
 - Nomor antrean dan status mengurangi ketidakjelasan setelah checkout.
 - Tenant memperoleh dashboard untuk melihat order dan mengatur status.
+- Tiket Tamu membantu mengisi identitas guest; checkout juga menyediakan QRIS/tunai, Ambil/Antar, alamat delivery, dan estimasi jam WIB.
+- Pembeli dan tenant dapat membatalkan order dengan batas status dan alasan; pembeli dapat chat dengan tenant melalui panel realtime.
 - Add-on dan harga tambahannya tampil di rincian item order; perubahan order disinkronkan melalui Supabase Realtime antartab.
 - Pembeli dapat memberi rating dan feedback opsional setelah order selesai; tenant melihatnya pada riwayat order selesai.
 - Filter statistik tenant menggunakan periode Hari Ini, 7 Hari Terakhir, atau Bulan Ini dalam tanggal WIB.
@@ -77,6 +84,8 @@ Beranda → satu katalog → `/checkout` dengan ringkasan menu → token dan `/c
 - Total tidak dipercayakan pada nilai yang dikirim browser.
 - RLS memisahkan akses mahasiswa, pemilik tenant, admin, dan guest; operasi privileged menggunakan service role hanya di sisi server.
 - Token order memberi akses pelacakan dan harus disimpan/dibagikan dengan hati-hati.
+- Tiket Tamu disimpan di `localStorage`; 24 jam diperiksa frontend, bukan otorisasi server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat.
+- Tabel pesan chat tidak dibuka melalui SELECT publik; RPC memvalidasi token dan role tenant. Namun pemegang token dapat mengakses riwayat/berlangganan channel dan mengirim sebagai pembeli, sehingga risiko kebocoran token tetap ada.
 - Akun mahasiswa baru memakai NIM sebagai password awal. Admin mendaftarkan NIM dan nama saja; registrasi tidak mengirim email atau WhatsApp. Setelah login, mahasiswa mengganti password melalui Profil.
 
 ### Integrasi WhatsApp
@@ -89,11 +98,14 @@ Beranda → satu katalog → `/checkout` dengan ringkasan menu → token dan `/c
 ### Batasan produk saat ini
 
 - QRIS manual; pembayaran diverifikasi visual oleh tenant.
+- Tunai dibayar di kasir dan tidak diverifikasi oleh payment gateway di aplikasi.
 - Dashboard admin belum memiliki aksi verifikasi pembayaran.
 - Jadwal buka/tutup berulang setiap hari tanpa kalender libur.
 - Job jadwal berjalan per menit dan membutuhkan konfigurasi `pg_cron`.
 - Password awal dan reset admin ditetapkan sama dengan NIM. Ini berisiko karena NIM bukan rahasia; ganti password setelah login dan gunakan hanya akun demo sintetis.
 - WhatsApp hanya untuk notifikasi pesanan, bukan pendaftaran mahasiswa. Pengiriman WA tetap bergantung pada gateway dan sesi Baileys.
+- Tiket guest belum berupa kredensial tersimpan di server; masa berlaku di frontend tidak mencegah pemalsuan payload ID tiket pada request langsung.
+- Chat menggunakan token sebagai bearer capability; belum ada moderasi atau autentikasi pembeli yang terpisah dari token.
 
 ## 5. Q&A yang Mungkin Ditanyakan
 
@@ -105,55 +117,71 @@ Baileys menyediakan integrasi WhatsApp melalui gateway Node.js yang sudah terpis
 
 SiKantin UYM saat ini menerima bukti transfer untuk diperiksa tenant; belum ada koneksi payment gateway atau callback pembayaran otomatis. Pendekatan manual membatasi ruang lingkup awal, tetapi status “bukti diunggah” tidak sama dengan “pembayaran terkonfirmasi”.
 
-### 3. Bagaimana hosting dan arsitekturnya?
+### 3. Apakah pembeli dapat membayar tunai?
+
+Ya. Checkout menyediakan QRIS dan tunai di kasir. Tunai tidak meminta bukti transfer dan order dimulai pada status `Menunggu`; aplikasi belum memverifikasi penerimaan uang tunai secara otomatis.
+
+### 4. Apa fungsi Tiket Tamu 24 jam?
+
+Tiket menyimpan nama dan nomor WhatsApp di `localStorage` browser agar checkout guest lebih cepat. Masa berlaku 24 jam diperiksa frontend; tiket bukan akun/Auth atau identitas yang diverifikasi server, sehingga jangan menyebutnya kontrol keamanan.
+
+### 5. Bagaimana hosting dan arsitekturnya?
 
 Frontend Astro dibangun menggunakan adapter Vercel. Auth, PostgreSQL, Storage, Realtime, dan Edge Functions menggunakan Supabase. Cloudflare menangani DNS/proxy/CDN jika diaktifkan untuk domain deployment; gateway WhatsApp berjalan sebagai komponen terpisah. Ngrok dapat membantu mengekspos gateway lokal untuk development, bukan sebagai pengganti deployment produksi.
 
-### 4. Bagaimana mencegah harga diubah melalui browser?
+### 6. Bagaimana mencegah harga diubah melalui browser?
 
 Edge Function mengambil data menu dan add-on dari database, memvalidasi ketersediaan, lalu menghitung subtotal dan total di server. Nilai total dari browser tidak menjadi sumber kebenaran.
 
-### 5. Apa yang terjadi jika WhatsApp tidak terkirim?
+### 7. Apa yang terjadi jika WhatsApp tidak terkirim?
 
 Order disimpan di database sebelum notifikasi dicoba. Pembeli tetap menerima token/nomor antrean dari alur checkout dan dapat memakai halaman Cek Pesanan. Gateway failure harus ditangani sebagai kegagalan notifikasi, bukan pembatalan order.
 
-### 6. Bagaimana nomor antrean dibuat dan apakah global?
+### 8. Bagaimana nomor antrean dibuat dan apakah global?
 
 Nomor dibuat per tenant dan per tanggal `Asia/Jakarta`, misalnya `A-01`. Counter tiap tenant dimulai lagi pada tanggal berikutnya; nomor bukan antrean global untuk seluruh kampus.
 
-### 7. Siapa yang memverifikasi pembayaran?
+### 9. Siapa yang memverifikasi pembayaran?
 
-Saat ini pemilik tenant memeriksa bukti QRIS di dashboard tenant, lalu menerima atau menolak order. Dashboard admin belum memiliki tindakan verifikasi pembayaran. Ini perlu disebut sebagai batasan, bukan diklaim sudah tersedia.
+Saat ini pemilik tenant memeriksa bukti QRIS di dashboard tenant, lalu menerima atau membatalkan order dengan alasan. Dashboard admin belum memiliki tindakan verifikasi pembayaran. Ini perlu disebut sebagai batasan, bukan diklaim sudah tersedia.
 
-### 8. Bagaimana jadwal buka/tutup otomatis dan override manual bekerja?
+### 10. Bagaimana jadwal buka/tutup otomatis dan override manual bekerja?
 
 Admin menentukan jam buka/tutup WIB. `pg_cron` memperbarui status setiap menit. Pemilik tenant dapat melakukan override manual; status manual berlaku hingga batas jadwal buka/tutup berikutnya, lalu scheduler kembali menghitung status dari jadwal.
 
-### 9. Bagaimana mahasiswa mengatur atau memulihkan password?
+### 11. Bagaimana mahasiswa mengatur atau memulihkan password?
 
 Admin membuat akun menggunakan NIM dan nama; password awalnya adalah NIM. Setelah login, mahasiswa mengganti password melalui Profil. Jika lupa password, mahasiswa meminta admin melakukan reset; password dikembalikan menjadi NIM dan harus segera diganti lagi. Alur ini tidak menggunakan SMTP atau email.
 
-### 10. Apakah data guest dan akun terisolasi?
+### 12. Apakah data guest dan akun terisolasi?
 
 Mahasiswa login dibatasi oleh RLS berdasarkan user/tenant/admin. Guest tidak menulis order langsung ke tabel melalui browser; checkout diproses Edge Function dengan validasi server-side. Pelacakan guest menggunakan token unik, sehingga token perlu diperlakukan seperti kredensial.
 
-### 11. Bagaimana menjaga data selama demo?
+### 13. Bagaimana menjaga data selama demo?
 
 Gunakan akun demo, NIM dan nomor sintetis, bukti pembayaran contoh, dan token uji. Hindari memproyeksikan kredensial, service key, QR sesi Baileys, atau URL bukti pembayaran publik.
 
-### 12. Apakah sistem mendukung hari libur dan jadwal berbeda tiap hari?
+### 14. Apakah sistem mendukung hari libur dan jadwal berbeda tiap hari?
 
 Belum. Implementasi saat ini menggunakan satu rentang jam yang berulang setiap hari dan scheduler per menit. Kalender libur dan aturan per hari dapat menjadi pengembangan berikutnya.
 
-### 13. Mengapa bukti QRIS dapat diakses melalui URL publik?
+### 15. Mengapa bukti QRIS dapat diakses melalui URL publik?
 
 Implementasi saat ini menyimpan URL bukti pada bucket `bukti-transfer` yang kebijakan repository-nya public-read agar dashboard tenant dapat menampilkan bukti. Ini memiliki risiko privasi: URL yang tersebar dapat diakses tanpa token order, sehingga jangan gunakan data pembayaran nyata saat demo dan konfigurasi live perlu dievaluasi.
 
-### 14. Mengapa password awal mahasiswa sama dengan NIM?
+### 16. Mengapa password awal mahasiswa sama dengan NIM?
 
 Itu adalah alur pembuatan akun yang tersedia saat ini, bukan praktik keamanan ideal. NIM dapat diketahui pihak lain, sehingga risikonya tinggi; mahasiswa diminta mengganti password setelah login, dan demo hanya boleh memakai akun sintetis.
 
-### 15. Apakah status deployment dan RLS sudah pasti sama dengan repository?
+### 17. Bagaimana Chat Realtime bekerja dan siapa yang dapat mengaksesnya?
+
+Pesan disimpan pada `order_messages`; riwayat dan pengiriman menggunakan RPC. Trigger menyiarkan pesan baru melalui private Supabase Realtime Broadcast, bukan publikasi perubahan tabel. Pemilik tenant harus login untuk mengirim sebagai tenant. Untuk sisi pembeli, token order berfungsi sebagai bearer credential; siapa pun yang memilikinya dapat mengakses riwayat dan chat, sehingga token tidak boleh dibagikan.
+
+### 18. Bagaimana pembatalan dan estimasi waktu bekerja?
+
+Pembeli membatalkan melalui RPC hanya saat `Menunggu Verifikasi` atau `Menunggu`; tenant dapat membatalkan saat `Menunggu Verifikasi`, `Menunggu`, atau `Diproses`. Keduanya wajib mengisi alasan. Notifikasi WA bersifat best-effort; function pembatalan pembeli saat ini mengirim ke nomor pembeli dan judulnya masih menyebut pembatalan oleh kantin, jadi jangan menyatakan bahwa tenant pasti sudah diberi tahu. Waktu dipilih per 15 menit dari 07:00–23:00 WIB; jika jam terpilih sudah lewat, server menjadwalkannya untuk hari berikutnya. Waktu tersebut adalah estimasi, bukan jaminan.
+
+### 19. Apakah status deployment dan RLS sudah pasti sama dengan repository?
 
 Belum dapat disimpulkan hanya dari repository. Migration mendokumentasikan konfigurasi yang diharapkan, tetapi sebelum menyatakan kondisi live, tim perlu mencocokkan tabel/kolom dan policy melalui `pg_catalog`/`pg_policies`, serta memeriksa publication Realtime dan job `pg_cron` pada proyek Supabase target.
 
@@ -173,10 +201,14 @@ Belum dapat disimpulkan hanya dari repository. Migration mendokumentasikan konfi
 - [ ] Beranda, katalog tenant, dan dashboard berhasil dimuat pada jaringan demo.
 - [ ] Menu dan harga sesuai data demo; tenant demo berada pada status yang diperlukan.
 - [ ] Token order demo telah disiapkan dan tidak berasal dari pembeli nyata.
+- [ ] Tiket Tamu dibuat pada browser demo dan masih berada dalam jendela 24 jam.
 - [ ] Bukti QRIS sintetis digunakan; tidak ada transaksi asli.
+- [ ] Siapkan order berbeda untuk pembatalan pembeli/tenant dan chat; jangan membatalkan order yang dipakai untuk demo status lanjutan.
 - [ ] Akun mahasiswa dapat login dan profilnya cukup lengkap untuk auto-fill.
 - [ ] Password awal mahasiswa demo sudah diganti melalui Profil; alur reset admin diuji hanya dengan akun sintetis.
 - [ ] Jika mendemokan Realtime, buka dashboard tenant di dua tab dan siapkan order uji untuk memperlihatkan sinkronisasi.
+- [ ] Migration `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, dan `20261203000003_order_messages_chat.sql` telah diverifikasi pada project demo bila fitur terkait akan diperagakan.
+- [ ] Chat diuji dengan token sintetis yang sama pada pembeli dan tenant; jangan tampilkan token atau isi pesan pribadi.
 - [ ] Siapkan order selesai untuk mendemokan rating/feedback serta riwayat tenant, dan siapkan data periode berbeda bila filter statistik akan ditunjukkan.
 - [ ] Pastikan migration feedback (`20261102000000_order_feedback.sql`) dan Realtime review (`20261103000000_tenant_reviews_realtime.sql`) telah diterapkan pada proyek demo; verifikasi publication `supabase_realtime` dan policy review.
 - [ ] Gateway WA siap atau screenshot/video fallback sudah tersedia.

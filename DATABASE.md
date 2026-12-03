@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru menambahkan `orders.waktu_diinginkan` dan fondasi chat pada `order_messages`. Pesan chat tidak dibuka melalui SELECT publik: riwayat/pengiriman menggunakan RPC dengan token order, sedangkan private Realtime Broadcast memakai channel per token. Sebelumnya `20261103000000_tenant_reviews_realtime.sql` mendaftarkan `tenant_reviews` pada publikasi Supabase Realtime; fitur chat tidak memakai publikasi `postgres_changes`.
+Migration order terbaru menambahkan pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, RPC pembatalan guest, dan fondasi chat pada `order_messages`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -88,8 +88,10 @@ Objek add-on pada JSON array memiliki `id`, `name`, dan `price`. Edge Function m
 | `tanggal_antrean` | `date NULL` | Tanggal antrean WIB; unique index parsial bersama tenant dan nomor. |
 | `status` | `text` | Status order; tidak ada constraint enum baseline yang disertakan. |
 | `total` | `numeric` | Total hasil kalkulasi server. |
-| `metode_pembayaran` | `text NOT NULL DEFAULT 'qris'` | Check eksplisit membatasi nilai ke `qris` atau `tunai`; checkout guest aktif mengirim `qris`. |
-| `waktu_diinginkan` | `timestamptz NULL` | Perkiraan waktu pengambilan/pengantaran yang dipilih pembeli; jam ditafsirkan dalam WIB. |
+| `metode_pembayaran` | `text NOT NULL DEFAULT 'qris'` | Check eksplisit membatasi nilai ke `qris` atau `tunai`; QRIS memerlukan bukti transfer dan tunai tidak. |
+| `tipe_pesanan` | `text NOT NULL DEFAULT 'ambil'` | Check membatasi nilai ke `ambil` atau `antar`; ditambahkan oleh `20261203000000_order_delivery_details.sql`. |
+| `alamat_antar` | `text NULL` | Wajib dan maksimal 1000 karakter untuk `antar`; harus `NULL` untuk `ambil`, sesuai check migration delivery. |
+| `waktu_diinginkan` | `timestamptz NULL` | Perkiraan waktu pengambilan/pengantaran yang dipilih pembeli; jam ditafsirkan dalam WIB. Ditambahkan oleh `20261203000002_order_desired_time.sql`. |
 | `bukti_transfer` | `text NULL` | URL bukti transfer; ditulis oleh Edge Function. |
 | `alasan_pembatalan` | `text NULL` | Alasan penolakan/pembatalan order. |
 | `completed_at` | `timestamptz NULL` | Ditambahkan oleh migration `20261102000000_order_feedback.sql`; diisi saat status berubah menjadi `Selesai`. Data selesai yang lama di-backfill menggunakan `updated_at` atau `created_at`. |
@@ -127,7 +129,11 @@ Dibuat oleh migration `20261203000003_order_messages_chat.sql` untuk pesan antar
 | `message_text` | `text NOT NULL` | Tidak kosong, maksimal 1000 karakter. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-RLS aktif dan akses tabel langsung dicabut dari `anon`/`authenticated`. Gunakan RPC `get_order_messages` dan `send_order_message`; pesan baru dikirim sebagai private Broadcast pada topic berbasis token order.
+RLS aktif dan seluruh privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; RPC `get_order_messages` dan `send_order_message` adalah jalur baca/tulis klien. Pesan baru dikirim oleh trigger sebagai private Broadcast pada topic `chat:order-<token>`, bukan lewat publication `postgres_changes`. Klien tidak memperoleh policy insert untuk `realtime.messages`; pengiriman pesan harus melalui RPC yang menulis ke tabel dan memicu Broadcast.
+
+**Batasan kredensial:** token order adalah bearer credential. `get_order_messages` mengembalikan riwayat kepada pemegang token valid; `send_order_message` menerima role `pembeli` dari pemegang token (kecuali akun pemilik tenant order tersebut) dan memeriksa `auth.uid()`/pemilik tenant untuk role `tenant`. Policy subscribe Broadcast hanya memeriksa bahwa topic memuat token order yang ada. Token bocor memungkinkan akses ke riwayat, pengiriman sebagai pembeli, dan subscribe channel; ini belum mengikat pembeli ke identitas Auth tertentu.
+
+Tidak ada tabel tiket tamu pada migration. `sikantin_guest_ticket` dibuat di browser dan masa 24 jam diperiksa frontend; Edge Function checkout hanya memeriksa bentuk ID tiket, bukan masa berlaku atau kepemilikannya di server.
 
 ## 3. Tabel Pendukung
 
@@ -235,6 +241,7 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 | `menu_items` | Authenticated dapat membaca; guest hanya menu `tersedia` yang terhubung tenant. Pemilik dapat CRUD menu tenant miliknya; admin dapat CRUD. | Hak menu owner didasarkan pada relasi tenant ke pemilik. |
 | `orders` | Authenticated dapat membaca order sendiri, order tenant miliknya, atau semua order sebagai admin. Insert langsung dibatasi untuk mahasiswa login dan `mahasiswa_id = auth.uid()`. Update owner hanya untuk order tenant miliknya; privilege update dibatasi pada `status` dan `alasan_pembatalan`. | Guest checkout ditulis Edge Function memakai service role, bukan insert langsung dari `anon`. |
 | `order_items` | Read jika parent order dapat dibaca; insert langsung untuk order mahasiswa pemilik. | Penulisan guest dilakukan Edge Function/service role. |
+| `order_messages` | RLS aktif dan akses tabel langsung dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Klien memakai RPC `get_order_messages`/`send_order_message`; Broadcast mempunyai policy SELECT private sendiri pada `realtime.messages`. |
 | `favorites` | Select/insert/delete untuk `user_id = auth.uid()` dan role mahasiswa. | Admin tidak mendapat akses aplikasi khusus ke favorites dari migration ini. |
 | `tenant_reviews` | RLS aktif; akses `PUBLIC` dan `anon` dicabut. Role authenticated mendapat `SELECT` dengan policy pemilik tenant. | Submit guest lewat RPC `SECURITY DEFINER` yang memeriksa token dan status order selesai; klien tidak mendapat akses tulis langsung. |
 | `menu_reviews` | RLS aktif; table privileges dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Data hanya diakses oleh fungsi dengan hak yang sesuai; fungsi agregasi menu lama dapat dihapus pada migration berikutnya. |
@@ -262,11 +269,11 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `broadcast_guest_order_status()` | Trigger mengirim broadcast saat status order dengan token berubah. |
 | `next_tenant_queue_number(uuid)` | Mengalokasikan nomor antrean dengan counter per tenant/tanggal WIB; execute dibatasi ke service role. |
 | `lookup_guest_order_with_queue(text)` | Mengembalikan order/item untuk token yang valid. Token harus diperlakukan rahasia. |
-| `cancel_guest_order(text, text)` | Membatalkan order dengan token valid hanya saat status `Menunggu Verifikasi` atau `Menunggu`; menyimpan alasan dan mengembalikan hasil JSON. |
-| `get_order_messages(text)` | Mengambil riwayat chat untuk token order yang valid. |
-| `send_order_message(text, text, text)` | Menyimpan pesan untuk token valid; memvalidasi kepemilikan tenant bila pengirim adalah tenant. |
-| `can_subscribe_to_order_chat(text)` | Memvalidasi topic private Broadcast berdasarkan token order untuk RLS `realtime.messages`. |
-| `broadcast_order_message()` | Trigger mengirim pesan baru ke private Broadcast `chat:order-<token>`. |
+| `cancel_guest_order(text, text)` | Migration `20261203000001_cancel_guest_order.sql`; `SECURITY DEFINER`, token valid dan alasan 1–500 karakter. Mengunci baris lalu mengubah status menjadi `Dibatalkan` hanya jika status `Menunggu Verifikasi` atau `Menunggu`; mengembalikan JSON sukses/gagal. Siapa pun yang memegang token dapat mencoba membatalkan selama status memenuhi syarat. |
+| `get_order_messages(text)` | Migration `20261203000003_order_messages_chat.sql`; `SECURITY DEFINER`, mengembalikan riwayat order dengan token valid. Token adalah otorisasi bearer, bukan pemeriksaan identitas pembeli. |
+| `send_order_message(text, text, text)` | Migration `20261203000003_order_messages_chat.sql`; `SECURITY DEFINER`, token valid, teks 1–1000 karakter, role harus `pembeli`/`tenant`. Pengirim tenant harus authenticated sebagai pemilik; pemilik tenant tidak boleh menyamar sebagai pembeli untuk order miliknya. |
+| `can_subscribe_to_order_chat(text)` | Memeriksa pola topic private dan keberadaan order/token untuk policy SELECT `realtime.messages`; tidak mengikat subscriber ke user pemilik order. |
+| `broadcast_order_message()` | Trigger setelah insert menyiar payload pesan minimal melalui `realtime.send(..., true)` ke private Broadcast `chat:order-<token>`. |
 | `submit_guest_order_rating(text, integer, text)` | Menyimpan rating 1–5 dan feedback opsional (maksimal 1000 karakter) hanya untuk order selesai yang cocok dengan token. |
 | `get_public_tenant_ratings(uuid)` | Menghasilkan agregat rating tenant. |
 | `set_order_completed_at()` | Trigger mengisi `orders.completed_at` saat status berubah menjadi `Selesai`. |
@@ -275,19 +282,22 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 
 ### 6.1 Edge Functions
 
-- `create-guest-order`: memvalidasi data checkout, profil/NIM, tenant, status buka, menu, harga, add-on, bukti QRIS, membuat antrean dan order, lalu mencoba mengirim WhatsApp ke pembeli dan tenant. Helper WhatsApp ditanam langsung di file function; kegagalan pesan tidak membatalkan order.
+- `create-guest-order`: memvalidasi data checkout, profil/NIM atau payload Tiket Tamu, tenant, status buka, menu, harga, add-on, metode pembayaran, bukti QRIS, tipe/alamat pengantaran, dan waktu pilihan; membuat antrean dan order, lalu mencoba mengirim WhatsApp ke pembeli dan tenant. Tunai tidak memerlukan file bukti dan status awal order menjadi `Menunggu`; QRIS memerlukan bukti dan status awal `Menunggu Verifikasi`. Waktu `HH:mm` dipetakan ke tanggal WIB berikutnya bila slot sudah lewat. Helper WhatsApp ditanam langsung di file function; kegagalan pesan tidak membatalkan order.
+- `notify-buyer-cancelled`: setelah pembatalan pembeli, memeriksa token, status order, dan kecocokan alasan tersimpan sebelum mencoba mengirim WhatsApp ke nomor pembeli pada order (bukan nomor tenant). UI memanggil function secara best-effort setelah RPC pembatalan berhasil. **Catatan implementasi:** header pesan saat ini menyebut “Pesanan Dibatalkan oleh Kantin” meski pembeli dapat menjadi pemicu; penerima/teks tidak sama dengan notifikasi pembatalan tenant dan perlu dikonfirmasi sebelum produksi.
 - `validate-nim`: validasi NIM mahasiswa untuk checkout.
 - `lookup-guest-order`: endpoint lookup terkait pelacakan guest (fungsi RPC juga tersedia pada migration).
 - `create-user`: hanya admin; membuat akun mahasiswa dengan email internal `[NIM]@uym.ac.id`, password awal sama dengan NIM, dan metadata `is_temp_password = true`. Pendaftaran mahasiswa hanya meminta NIM dan nama; tidak meminta nomor WhatsApp atau mengirim email/pesan. Akun pemilik tenant tetap mengikuti payload email/password.
 - `manage-user`: tindakan administratif termasuk hapus user dengan validasi role.
 - `admin-reset-password`: hanya admin dan hanya target mahasiswa; mengatur password menjadi NIM dan menandai user agar login berikutnya mengarah untuk mengganti password melalui Profil.
-- `notify-order-rejected`: mengirim pesan penolakan ke `orders.phone` setelah tenant membatalkan order, dengan format `Mohon maaf, pesanan Anda [Nomor Pesanan] di [Nama Tenant] ditolak. Alasan: [Alasan]. Silakan pesan menu lain.` `verify_jwt = false` pada config hanya mematikan pemeriksaan gateway; function tetap memeriksa bearer JWT valid dan role pemilik tenant. Helper WA ditanam langsung di file function.
+- `notify-order-rejected`: setelah tenant membatalkan order, memvalidasi bearer JWT, role pemilik tenant, kepemilikan order, status `Dibatalkan`, dan nomor telepon sebelum mengirim pesan berjudul “Pesanan Dibatalkan oleh Kantin” beserta alasan. `verify_jwt = false` pada config hanya menonaktifkan pemeriksaan JWT gateway; function tetap memeriksa JWT sendiri.
 
 ### 6.2 Dashboard, Realtime, dan SEO
 
 - Dashboard tenant mengambil `order_items.add_ons` bersama order, lalu merender nama add-on dan harga tambahannya sebagai daftar di bawah nama menu.
 - Dashboard tenant subscribe ke `public.orders` untuk event `INSERT`, `UPDATE`, dan `DELETE`, difilter dengan `tenant_id`. Event memuat ulang daftar order; perubahan status lokal juga memuat ulang order/menu dan menghitung ulang statistik.
 - Dashboard tenant subscribe ke `public.tenant_reviews` untuk perubahan review tenant dan memuat ulang riwayat. Migration `20261103000000_tenant_reviews_realtime.sql` menambahkan tabel ke publikasi `supabase_realtime`.
+- Halaman Cek Pesanan memanggil RPC `cancel_guest_order`; setelah sukses, pemanggilan `notify-buyer-cancelled` tidak memblokir pembaruan UI. Dashboard tenant membatalkan order miliknya melalui update order yang mencocokkan tenant dan status saat ini, lalu memanggil `notify-order-rejected`.
+- Chat UI bersama berada di `OrderChatPanel.astro` dan `order-chat.js`. Klien memuat riwayat/mengirim lewat RPC dan subscribe private Broadcast. `order_messages` tidak ditambahkan ke publication; jangan mengasumsikan event chat tersedia melalui `postgres_changes`.
 - Ringkasan tenant menyediakan filter Hari Ini, 7 Hari Terakhir, dan Bulan Ini. Browser memfilter data order tenant yang dimuat berdasarkan `created_at` dalam `Asia/Jakarta`; pesanan dibatalkan tidak dihitung sebagai pendapatan.
 - `Layout.astro` menerapkan title, description, keywords, canonical tanpa query string, Open Graph, dan Twitter Card untuk halaman yang memakai layout. Halaman autentikasi/dashboard menggunakan `noIndex`.
 - Endpoint Astro `/sitemap.xml` mengambil `slug` dan `updated_at` tenant dengan Supabase public/anon client; `updated_at` dipakai sebagai `lastmod` jika tersedia dan valid. Policy `SELECT` serta grant role `anon` pada `tenants` harus tersedia. Bila kolom `updated_at` tidak ada, endpoint mencoba query `slug` saja; error konfigurasi, query, atau akses dicatat dan dikembalikan secara eksplisit.

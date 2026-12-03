@@ -2,45 +2,69 @@
 
 Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal yang harus disiapkan (Supabase dan gateway WhatsApp). QRIS adalah proses manual. Verifikasi pembayaran saat ini dilakukan tenant; aksi verifikasi admin belum tersedia di dashboard.
 
-## 1. Guest Flow
+## 1. Guest / Pembeli Flow
 
 ```mermaid
 flowchart TD
-    A[Buka beranda SiKantin UYM] --> B[Pilih tenant yang buka]
+    A[Buka beranda SiKantin UYM] --> A1{Ingin menggunakan Tiket Tamu?}
+    A1 -- Ya --> A2[Buat tiket di /ambil-tiket-tamu]
+    A2 --> A3[Simpan nama/nomor di localStorage selama 24 jam]
+    A1 -- Tidak --> B[Pilih tenant yang buka]
+    A3 --> B[Pilih tenant yang buka]
     B --> C[Lihat, cari, dan pilih menu]
     C --> D[Atur jumlah dan add-on di katalog]
     D --> E[Simpan keranjang dan asal tenant di sessionStorage]
     E --> F[Klik Lanjut ke Checkout]
     F --> G[Halaman /checkout memulihkan ringkasan keranjang]
-    G --> H[Isi NIM dan nomor HP/WhatsApp]
-    H --> I[Unggah bukti transfer QRIS]
-    I --> J[Kirim checkout ke Edge Function]
-    J --> K{NIM terdaftar, tenant buka, menu dan bukti valid?}
-    K -- Tidak --> L[Tampilkan alasan gagal; perbaiki input di checkout]
-    L --> H
-    K -- Ya --> M[Server baca harga dan add-on dari database]
-    M --> N[Server hitung total dan nomor antrean WIB]
-    N --> O[Simpan order dan order_items]
-    O --> P[Buat token pelacakan]
-    P --> Q[Coba kirim notifikasi melalui gateway WhatsApp]
-    Q --> R[Alihkan ke /cek-pesanan?token=...]
-    R --> S[Tenant memeriksa bukti QRIS secara manual]
-    S --> T{Bukti sesuai?}
-    T -- Tidak --> U[Tenant menolak order dan mencatat alasan]
-    T -- Ya --> V[Tenant memproses pesanan]
-    V --> W[Status diperbarui: Siap diambil lalu Selesai]
-    U --> X[Pembeli melacak order dengan token]
-    W --> X
-    X --> Y[Lihat status, antrean, dan rincian order]
-    Y --> Z{Order selesai?}
-    Z -- Belum --> X
-    Z -- Ya --> AA[Opsional: kirim rating dan saran/masukan]
-    AA --> AB[Riwayat tenant menampilkan rating, feedback, dan waktu selesai]
-    AB --> AC{Asal pembeli}
-    AC -- Guest --> AD[Kembali ke beranda]
-    AC -- Dashboard mahasiswa --> AE[Kembali ke dashboard mahasiswa]
-    Q -. Gateway gagal: token dan cek pesanan tetap tersedia .-> R
+    G --> H{Tiket Tamu aktif di browser?}
+    H -- Ya --> I[Isi nama dan nomor dari tiket]
+    H -- Tidak / mahasiswa login --> J[Isi NIM dan nomor, atau gunakan profil login]
+    I --> K[Pilih QRIS atau Tunai]
+    J --> K
+    K --> L[Pilih Ambil atau Antar; pilih estimasi jam WIB]
+    L --> M{Tipe Antar?}
+    M -- Ya --> N[Isi alamat pengantaran]
+    M -- Tidak --> O[Lanjut tanpa alamat]
+    N --> P{Pembayaran QRIS?}
+    O --> P
+    P -- Ya --> Q[Unggah bukti transfer]
+    P -- Tidak: Tunai --> R[Kirim tanpa bukti transfer]
+    Q --> S[Kirim checkout ke Edge Function]
+    R --> S
+    S --> T{Identitas, tenant buka, menu, metode, tipe/waktu dan bukti valid?}
+    T -- Tidak --> U[Tampilkan alasan gagal; perbaiki checkout]
+    U --> G
+    T -- Ya --> V[Server baca harga/add-on dan menghitung total]
+    V --> W[Alokasikan nomor antrean tenant/tanggal WIB]
+    W --> X[Simpan order, item, pembayaran, tipe, alamat, dan waktu]
+    X --> Y{Metode pembayaran}
+    Y -- QRIS --> Z[Status awal Menunggu Verifikasi]
+    Y -- Tunai --> AA[Status awal Menunggu]
+    Z --> AB[Buat token dan coba notifikasi WhatsApp]
+    AA --> AB
+    AB --> AC[Alihkan ke /cek-pesanan?token=...]
+    AC --> AD[Pembeli lihat status, antrean, rincian, dan estimasi]
+    AD --> AE{Batal atau lanjut?}
+    AE -- Pembeli batal saat Menunggu Verifikasi/Menunggu --> AF[RPC cancel_guest_order menyimpan alasan]
+    AF --> AG[Coba WA notify-buyer-cancelled]
+    AE -- Lanjut --> AH[Tenant verifikasi QRIS manual atau terima order tunai]
+    AH --> AI[Proses, siap diambil, lalu selesai]
+    AH --> AJ[Tenant dapat membatalkan saat Menunggu Verifikasi/Menunggu/Diproses]
+    AJ --> AK[Coba WA notify-order-rejected]
+    AI --> AL[Pembeli dan tenant dapat chat realtime]
+    AF --> AL
+    AK --> AL
+    AL --> AM{Order selesai?}
+    AM -- Tidak --> AD
+    AM -- Ya --> AN[Opsional: kirim rating dan saran]
+    AN --> AO[Riwayat tenant menampilkan status dan feedback]
+    AO --> AP{Asal pembeli}
+    AP -- Guest --> AQ[Kembali ke beranda]
+    AP -- Dashboard mahasiswa --> AR[Kembali ke dashboard mahasiswa]
+    AB -. WA gagal: token tetap dapat dipakai .-> AC
 ```
+
+> Tiket Tamu dibuat di `/ambil-tiket-tamu`, disimpan di `localStorage`, dan dianggap berlaku 24 jam oleh frontend. Edge Function tidak memverifikasi kedaluwarsanya di server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat; perlakukan sebagai rahasia. Saat ini `notify-buyer-cancelled` mengirim ke nomor pembeli pada order (bukan tenant), dan judul pesannya masih “Pesanan Dibatalkan oleh Kantin”.
 
 ## 2. Mahasiswa Login Flow
 
@@ -64,16 +88,25 @@ flowchart TD
     O --> P[Profil lengkap?]
     P -- Tidak --> Q[Isi/perbaiki profil]
     Q --> O
-    P -- Ya --> R[Unggah bukti QRIS dan kirim checkout]
-    R --> S[Server validasi dan simpan order, item, token, serta antrean]
-    S --> T[Coba kirim notifikasi WhatsApp]
-    T --> U[Pantau order via /cek-pesanan dan token]
-    U --> V[Lihat order pada riwayat akun]
-    V --> W{Status Selesai?}
-    W -- Tidak --> U
-    W -- Ya --> X[Kirim rating dan saran opsional ke tenant_reviews]
-    X --> Y[Redirect selesai kembali ke dashboard mahasiswa]
-    T -. Pengiriman tidak tersedia/gagal .-> U
+    P -- Ya --> R[Pilih QRIS/Tunai, Ambil/Antar, alamat bila Antar, dan estimasi WIB]
+    R --> S{Pembayaran QRIS?}
+    S -- Ya --> T[Unggah bukti QRIS]
+    S -- Tidak: Tunai --> U[Lanjut tanpa bukti]
+    T --> V[Server validasi dan simpan order, item, token, antrean]
+    U --> V
+    V --> W{Metode pembayaran}
+    W -- QRIS --> X[Status Menunggu Verifikasi]
+    W -- Tunai --> Y[Status Menunggu]
+    X --> Z[Coba kirim notifikasi WhatsApp]
+    Y --> Z
+    Z --> AA[Pantau order via /cek-pesanan dan token]
+    AA --> AB[Chat atau batalkan bila status mengizinkan]
+    AB --> AC[Lihat order pada riwayat akun]
+    AC --> AD{Status Selesai?}
+    AD -- Tidak --> AA
+    AD -- Ya --> AE[Kirim rating dan saran opsional ke tenant_reviews]
+    AE --> AF[Redirect selesai kembali ke dashboard mahasiswa]
+    Z -. Pengiriman tidak tersedia/gagal .-> AA
 ```
 
 > Email `[NIM]@uym.ac.id` hanya dipakai sebagai identitas internal Supabase Auth. Registrasi tidak mengirim email atau WhatsApp.
@@ -85,23 +118,26 @@ flowchart TD
     A[Pemilik login] --> B[Login memvalidasi sesi, role, dan tenant]
     B --> B1[Redirect ke /tenant-dashboard]
     B1 --> C[Terima order baru melalui database/Realtime]
-    C --> D[Lihat antrean, rincian, dan bukti QRIS]
-    D --> E{Pembayaran terverifikasi manual?}
-    E -- Tidak --> F[Tolak order dan isi alasan]
-    E -- Ya --> G[Klik Verifikasi Pembayaran]
-    G --> H[Status menjadi Diproses]
-    H --> I[Siapkan menu]
-    I --> J[Ubah status menjadi Siap diambil]
-    J --> K[Pembeli mengambil order]
-    K --> L[Ubah status menjadi Selesai]
-    F --> M[Status dan alasan disimpan]
-    L --> M
-    M --> N[Coba kirim notifikasi WhatsApp sesuai integrasi]
-    M --> O[Pembeli melihat status pada halaman cek order]
-    L --> R[Riwayat tenant menampilkan detail order selesai dan feedback]
-    R --> S[Perubahan tenant_reviews menyegarkan riwayat via Realtime]
-    P[Tab dashboard tenant lain menerima event INSERT/UPDATE/DELETE dengan filter tenant_id] --> Q[Muat ulang order dan hitung statistik]
-    M --> P
+    C --> D[Lihat antrean, metode bayar, tipe/alamat, estimasi, dan bukti bila QRIS]
+    D --> E{Metode QRIS?}
+    E -- Ya --> F{Bukti sesuai?}
+    F -- Tidak --> G[Batalkan dengan alasan]
+    F -- Ya --> H[Verifikasi pembayaran; status Diproses]
+    E -- Tunai --> I[Terima & Proses dari status Menunggu]
+    H --> J[Siapkan menu]
+    I --> J
+    J --> K[Ubah status menjadi Siap diambil]
+    K --> L[Pembeli mengambil pesanan]
+    L --> M[Ubah status menjadi Selesai]
+    G --> N[Status Dibatalkan dan alasan tersimpan]
+    M --> O[Riwayat tenant menampilkan order selesai dan feedback]
+    O --> P[Perubahan tenant_reviews menyegarkan riwayat via Realtime]
+    C --> Q[Chat Pembeli melalui private Broadcast]
+    R[Tenant membatalkan status Menunggu Verifikasi/Menunggu/Diproses] --> N
+    N --> S[Coba kirim WhatsApp melalui notify-order-rejected]
+    T[Tab dashboard tenant lain menerima event orders dengan filter tenant_id] --> U[Muat ulang order dan hitung statistik]
+    M --> T
+    N --> T
 ```
 
 Ringkasan pendapatan dan jumlah order pada dashboard tenant dapat difilter berdasarkan Hari Ini, 7 Hari Terakhir, atau Bulan Ini menggunakan tanggal `created_at` WIB. Pendapatan mengecualikan pesanan dibatalkan.
@@ -170,14 +206,22 @@ sequenceDiagram
     Buyer->>Web: Pilih item, jumlah, dan add-on di katalog tenant
     Web->>Web: Simpan cart dan tenant sebagai asal di sessionStorage
     Buyer->>Web: Lanjut ke halaman /checkout
-    Web-->>Buyer: Tampilkan ringkasan cart; identitas dan pembayaran
-    Buyer->>Web: Isi identitas dan unggah bukti QRIS
+    Web-->>Buyer: Tampilkan ringkasan cart; data tiket/profil/NIM
+    Buyer->>Web: Pilih QRIS/Tunai, Ambil/Antar, dan waktu WIB
+    opt Tipe Antar
+        Buyer->>Web: Isi alamat pengantaran
+    end
+    opt Pembayaran QRIS
+        Buyer->>Web: Unggah bukti transfer
+    end
     Web->>EF: Checkout multipart/form-data
-    EF->>DB: Validasi NIM, tenant, menu, harga, add-on
+    EF->>DB: Validasi identitas, tenant, metode, tipe/alamat, waktu, menu, harga/add-on
     DB-->>EF: Data tervalidasi
-    EF->>Storage: Simpan bukti transfer
+    opt Pembayaran QRIS
+        EF->>Storage: Simpan bukti transfer
+    end
     EF->>DB: Alokasikan nomor antrean per tenant/tanggal WIB
-    EF->>DB: Simpan order dan order_items
+    EF->>DB: Simpan order dan order_items; status Menunggu (tunai) atau Menunggu Verifikasi (QRIS)
     DB-->>EF: Order, token, total, antrean
     EF->>Gateway: Coba kirim notifikasi order
     Gateway->>WA: Kirim pesan menggunakan sesi gateway
@@ -189,9 +233,9 @@ sequenceDiagram
     Note over Buyer,DB: Token menjadi jalur pelacakan jika pesan WhatsApp gagal
 ```
 
-Saat tenant menolak order, `notify-order-rejected` mencoba mengirim alasan penolakan ke `orders.phone`. Formatnya: `Mohon maaf, pesanan Anda [Nomor Pesanan] di [Nama Tenant] ditolak. Alasan: [Alasan]. Silakan pesan menu lain.` Pengiriman ini tidak mengubah status transaksi database atau mengubah gateway/Baileys.
+Notifikasi WhatsApp adalah best-effort. Pesan tenant mencakup nomor antrean, pemesan, tipe pesanan, waktu, alamat bila Antar, metode bayar, rincian menu, total, dan tautan dashboard. Jika notifikasi gagal, order serta token tetap tersimpan.
 
-## 7. Cek Status dan Rating
+## 7. Pelacakan, Pembatalan, Chat, dan Rating
 
 ```mermaid
 sequenceDiagram
@@ -199,6 +243,8 @@ sequenceDiagram
     participant Web as Halaman Cek Pesanan
     participant DB as RPC Supabase
     participant Tenant as Dashboard Tenant
+    participant RT as Private Realtime Broadcast
+    participant WA as Edge Function WhatsApp
 
     Buyer->>Web: Masukkan token
     Web->>DB: lookup_guest_order_with_queue(token)
@@ -207,6 +253,22 @@ sequenceDiagram
     Tenant->>DB: Perbarui status order
     DB-->>Web: Realtime status update
     Web-->>Buyer: Render status terbaru
+    alt Buyer membatalkan saat Menunggu Verifikasi/Menunggu
+        Buyer->>DB: cancel_guest_order(token, alasan)
+        DB-->>Buyer: Status Dibatalkan atau alasan gagal
+        Buyer->>WA: notify-buyer-cancelled (best-effort)
+    else Tenant membatalkan saat status diizinkan
+        Tenant->>DB: Update status dan alasan untuk order tenant
+        Tenant->>WA: notify-order-rejected (best-effort)
+    end
+    Buyer->>DB: get_order_messages(token)
+    DB-->>Buyer: Riwayat chat
+    Buyer->>DB: send_order_message(token, pesan, pembeli)
+    DB->>RT: Trigger siarkan pesan ke topic chat:order-token
+    RT-->>Tenant: new_message melalui private Broadcast
+    Tenant->>DB: send_order_message(token, pesan, tenant)
+    DB->>RT: Trigger siarkan pesan ke topic chat:order-token
+    RT-->>Buyer: new_message melalui private Broadcast
     Buyer->>Web: Kirim rating dan feedback opsional setelah selesai
     Web->>DB: submit_guest_order_rating(token, rating, feedback_text)
     DB-->>Web: Validasi order selesai dan simpan rating/feedback
@@ -214,3 +276,5 @@ sequenceDiagram
     Tenant->>DB: Muat ulang riwayat pesanan selesai
     Web->>Web: Redirect ke beranda (guest) atau dashboard mahasiswa
 ```
+
+Chat tidak membaca tabel `order_messages` secara langsung dan tidak memakai publication `postgres_changes`; RPC memakai token sebagai bearer credential. Siapa pun yang mengetahui token dapat mengakses riwayat dan berlangganan channel, sedangkan pengiriman sebagai tenant memerlukan akun pemilik tenant.
