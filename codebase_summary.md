@@ -3,7 +3,7 @@
 ## 1. Tech Stack & Arsitektur Utama
 
 - **Astro 7 + Tailwind CSS 4**: aplikasi aktif berada di `sikantin-astro/`. Astro menggunakan server output dan adapter Vercel (`sikantin-astro/astro.config.mjs`), sehingga halaman dinamis dan endpoint dapat membaca data Supabase di server.
-- **Supabase**: PostgreSQL menyimpan profil, tenant, menu, pesanan, dan data pendukung. Supabase Auth menangani sesi dan role; Realtime menyegarkan status pesanan, tenant, dan review; Edge Functions menjalankan operasi server yang membutuhkan validasi atau hak istimewa.
+- **Supabase**: PostgreSQL menyimpan profil, tenant, menu, pesanan, dan data pendukung. Supabase Auth menangani sesi dan role; Realtime menyegarkan stok menu, status pesanan, tenant, dan review; Edge Functions menjalankan operasi server yang membutuhkan validasi atau hak istimewa.
 - **WhatsApp**: gateway Express di `sikantin-astro/server/` memakai Baileys untuk koneksi WhatsApp. Edge Functions mengirim pesan ke gateway melalui endpoint HTTP; WhatsApp adalah kanal tambahan, bukan bagian transaksi database.
 - **Server-side truth**: harga, add-on, subtotal, total, dan validasi tenant/menu dihitung atau diverifikasi ulang oleh `create-guest-order`; browser tidak menjadi sumber kebenaran harga. Nomor antrean dialokasikan melalui RPC database.
 - **RLS**: akses tabel dibatasi oleh Row Level Security dan role Supabase. Operasi admin/server menggunakan kredensial server hanya di lingkungan server/Edge Function; jangan pernah memasukkan service-role key ke kode browser.
@@ -65,7 +65,7 @@
 ### Komponen Kunci
 
 - **Card Tenant Beranda**: data dan card publik server-rendered di `src/pages/index.astro`. Card tenant untuk mahasiswa dibuat oleh fungsi `makeTenantCard` di `src/pages/mahasiswa-dashboard.astro`.
-- **Katalog Menu**: `src/components/TenantCatalogPage.astro` dipakai oleh route publik `src/pages/[tenantSlug].astro` dan route mahasiswa `src/pages/mahasiswa-katalog/[slug].astro`. Renderer menampilkan badge `Tersedia`/`Habis`; menu habis diredupkan dan kontrol jumlah/add-on dinonaktifkan. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca semua menu yang tenant terkaitnya ada; Edge Function checkout tetap memfilter `tersedia = true`.
+- **Katalog Menu**: `src/components/TenantCatalogPage.astro` dipakai oleh route publik `src/pages/[tenantSlug].astro` dan route mahasiswa `src/pages/mahasiswa-katalog/[slug].astro`. Renderer menampilkan badge `Tersedia`/`Habis`; menu habis diredupkan dan kontrol jumlah/add-on dinonaktifkan. Subscription `UPDATE` per `tenant_id` menyinkronkan stok dan mengeluarkan menu habis dari cart. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca menu untuk tenant yang ada; `20261204000004_menu_items_realtime.sql` mendaftarkan tabel ke publication; Edge Function checkout tetap memfilter `tersedia = true`.
 - **Status pesanan mahasiswa**: `src/pages/mahasiswa-status-pesanan.astro` menampilkan order aktif; `src/pages/mahasiswa-riwayat.astro` khusus order selesai/dibatalkan. Perubahan status direfleksikan melalui Realtime.
 - **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; halaman checkout yang dipakai bersama berada di `src/pages/checkout.astro`.
 - **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, upload bukti QRIS, Ambil/Antar, alamat delivery, dan pilihan estimasi setiap 15 menit dari 07:00–23:00 WIB. Edge Function menyimpan waktu sebagai `timestamptz`; slot yang sudah lewat dianggap untuk hari berikutnya.

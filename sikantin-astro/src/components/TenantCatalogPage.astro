@@ -150,6 +150,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                   <article
                     class="menu-card group overflow-hidden rounded-3xl border border-white/10 bg-white shadow-lg shadow-slate-950/20"
                     data-menu-card
+                    data-menu-id={item.id}
                     data-menu-category={(item.kategori || 'Menu kantin').trim().toLowerCase()}
                     data-menu-search={`${item.nama_menu} ${item.kategori || 'Menu kantin'}`.toLowerCase()}
                     data-menu-price={item.harga}
@@ -183,7 +184,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                       <span class:list={[
                         'absolute right-3 top-3 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-sm',
                         item.tersedia ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
-                      ]}>
+                      ]} data-menu-stock-badge>
                         {item.tersedia ? 'Tersedia' : 'Habis'}
                       </span>
                     </div>
@@ -244,7 +245,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                           >+</button>
                         </div>
                       </div>
-                      <div class="sr-only" data-menu-id={item.id} data-menu-name={item.nama_menu} data-menu-price={item.harga}></div>
+                      <div class="sr-only" data-menu-details data-menu-name={item.nama_menu} data-menu-price={item.harga}></div>
                     </div>
                   </article>
                 ))}
@@ -283,6 +284,8 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
         </div>
       )}
     </main>
+    <p id="menuStockRealtimeStatus" class="sr-only" role="status" aria-live="polite"></p>
+    <div id="menuStockNotice" class="pointer-events-none fixed bottom-4 left-1/2 z-50 hidden w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-xl border border-amber-200 bg-white/95 p-4 text-sm font-bold text-slate-800 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100" role="status" aria-live="polite"></div>
   )}
   <script>
     // @ts-nocheck
@@ -328,6 +331,9 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     let sortByCheapest = false;
     let tenantStatusChannel;
     let tenantStatusRevision = 0;
+    let menuStockChannel;
+    let menuStockRevision = 0;
+    let menuStockNoticeTimer;
 
     function parseTenantOpenStatus(value) {
       if (value === true || value === 1) return true;
@@ -403,6 +409,170 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
         });
     }
 
+    function showMenuStockNotice(text) {
+      const notice = document.getElementById('menuStockNotice');
+      if (!notice) return;
+      window.clearTimeout(menuStockNoticeTimer);
+      notice.textContent = text;
+      notice.classList.remove('hidden');
+      menuStockNoticeTimer = window.setTimeout(() => notice.classList.add('hidden'), 5000);
+    }
+
+    function removeUnavailableMenuFromCart(menuId) {
+      let removedCount = 0;
+      for (const [key, item] of guestCart) {
+        if (item.id !== menuId) continue;
+        removedCount += Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+        guestCart.delete(key);
+      }
+
+      let storageWarning = null;
+      try {
+        const serializedCart = sessionStorage.getItem(storageKey);
+        if (serializedCart) {
+          const savedCart = JSON.parse(serializedCart);
+          if (
+            savedCart
+            && typeof savedCart === 'object'
+            && !Array.isArray(savedCart)
+            && savedCart.tenantId === checkoutContext.dataset.tenantId
+            && Array.isArray(savedCart.items)
+          ) {
+            const removedItems = savedCart.items.filter((item) => item?.id === menuId);
+            if (removedCount === 0) {
+              removedCount = removedItems.reduce((sum, item) => {
+                const quantity = Number(item.quantity);
+                return sum + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1);
+              }, 0);
+            }
+            if (removedItems.length) {
+              const remainingItems = savedCart.items.filter((item) => item?.id !== menuId);
+              if (remainingItems.length) {
+                sessionStorage.setItem(storageKey, JSON.stringify({ ...savedCart, items: remainingItems }));
+              } else {
+                sessionStorage.removeItem(storageKey);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Gagal menyinkronkan keranjang setelah stok menu habis:', error);
+        storageWarning = 'Penyimpanan keranjang gagal diperbarui; periksa kembali sebelum checkout.';
+      }
+      return { removedCount, storageWarning };
+    }
+
+    function applyMenuAvailability(card, available) {
+      card.dataset.menuAvailable = String(available);
+      const badge = card.querySelector('[data-menu-stock-badge]');
+      if (badge) {
+        badge.textContent = available ? 'Tersedia' : 'Habis';
+        badge.classList.toggle('bg-emerald-100', available);
+        badge.classList.toggle('text-emerald-800', available);
+        badge.classList.toggle('bg-rose-100', !available);
+        badge.classList.toggle('text-rose-800', !available);
+      }
+      card.querySelectorAll('.menu-photo').forEach((image) => {
+        image.classList.toggle('grayscale', !available);
+        image.classList.toggle('opacity-60', !available);
+      });
+      if (!available) {
+        card.querySelectorAll('[data-menu-addon]').forEach((input) => {
+          input.checked = false;
+        });
+      }
+      renderCart();
+    }
+
+    function handleMenuStockUpdate(payload) {
+      const updatedMenu = payload?.new;
+      const tenantId = checkoutContext.dataset.tenantId;
+      if (
+        updatedMenu?.tenant_id !== tenantId
+        || typeof updatedMenu.id !== 'string'
+        || typeof updatedMenu.tersedia !== 'boolean'
+      ) return;
+      menuStockRevision += 1;
+      const card = menuCards.find((menuCard) => menuCard.dataset.menuId === updatedMenu.id);
+      if (!card || (card.dataset.menuAvailable === 'true') === updatedMenu.tersedia) return;
+
+      const cartChange = updatedMenu.tersedia
+        ? null
+        : removeUnavailableMenuFromCart(updatedMenu.id);
+      applyMenuAvailability(card, updatedMenu.tersedia);
+      if (cartChange?.removedCount) {
+        showMenuStockNotice(
+          `${cartChange.removedCount} item dihapus karena stok habis.${cartChange.storageWarning ? ` ${cartChange.storageWarning}` : ''}`
+        );
+      } else if (cartChange?.storageWarning) {
+        showMenuStockNotice(cartChange.storageWarning);
+      }
+    }
+
+    async function refreshMenuStockSnapshot() {
+      const tenantId = checkoutContext.dataset.tenantId;
+      if (!tenantId) return;
+      const revisionAtRequest = menuStockRevision;
+      const { data, error } = await db
+        .from('menu_items')
+        .select('id, tersedia')
+        .eq('tenant_id', tenantId);
+      if (error) {
+        const statusMessage = document.getElementById('menuStockRealtimeStatus');
+        statusMessage.textContent = `Gagal menyegarkan status stok: ${error.message}`;
+        console.error('Gagal menyegarkan stok menu:', error);
+        return;
+      }
+      if (revisionAtRequest !== menuStockRevision) return;
+      for (const item of data || []) {
+        const card = menuCards.find((menuCard) => menuCard.dataset.menuId === item.id);
+        if (!card || typeof item.tersedia !== 'boolean') continue;
+        if ((card.dataset.menuAvailable === 'true') !== item.tersedia) {
+          handleMenuStockUpdate({ new: { ...item, tenant_id: tenantId } });
+        } else if (!item.tersedia) {
+          const cartChange = removeUnavailableMenuFromCart(item.id);
+          if (cartChange.removedCount) {
+            renderCart();
+            showMenuStockNotice(
+              `${cartChange.removedCount} item dihapus karena stok habis.${cartChange.storageWarning ? ` ${cartChange.storageWarning}` : ''}`
+            );
+          } else if (cartChange.storageWarning) {
+            showMenuStockNotice(cartChange.storageWarning);
+          }
+        }
+      }
+    }
+
+    function subscribeToMenuStock() {
+      const tenantId = checkoutContext.dataset.tenantId;
+      if (!tenantId || !menuCards.length) return;
+      if (menuStockChannel) db.removeChannel(menuStockChannel);
+
+      menuStockChannel = db
+        .channel(`guest-menu-stock-${tenantId}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'menu_items',
+          filter: `tenant_id=eq.${tenantId}`,
+        }, handleMenuStockUpdate)
+        .subscribe((status, error) => {
+          const statusMessage = document.getElementById('menuStockRealtimeStatus');
+          statusMessage.textContent = status === 'SUBSCRIBED'
+            ? 'Perubahan stok menu diperbarui realtime.'
+            : error
+              ? `Realtime status stok gagal: ${error.message}`
+              : `Realtime status stok: ${status}`;
+          if (status !== 'SUBSCRIBED') console.error('Realtime stok menu:', status, error);
+          if (status === 'SUBSCRIBED') {
+            refreshMenuStockSnapshot().catch((snapshotError) => {
+              statusMessage.textContent = `Gagal menyegarkan status stok: ${snapshotError.message || snapshotError}`;
+              console.error('Gagal menyegarkan stok menu:', snapshotError);
+            });
+          }
+        });
+    }
+
     function filterMenuCards() {
       const searchTerm = menuSearch?.value.trim().toLocaleLowerCase('id-ID') || '';
       let visibleCount = 0;
@@ -464,7 +634,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     }
 
     function getMenuFromCard(card) {
-      const details = card.querySelector('[data-menu-id]');
+      const details = card.querySelector('[data-menu-details]');
       return {
         id: details.dataset.menuId,
         name: details.dataset.menuName,
@@ -497,6 +667,9 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
       card.querySelector('[data-quantity-value]').textContent = String(quantity);
       decrement.disabled = !tenantIsOpen || !menuAvailable || quantity === 0;
       increment.disabled = !tenantIsOpen || !menuAvailable || quantity >= 50;
+      card.querySelectorAll('[data-menu-addon]').forEach((input) => {
+        input.disabled = !tenantIsOpen || !menuAvailable;
+      });
     }
 
     function changeCardQuantity(card, change) {
@@ -653,15 +826,29 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     checkoutButton.addEventListener('click', saveCartForCheckout);
     renderCart();
     subscribeToTenantStatus();
+    subscribeToMenuStock();
     window.addEventListener('pagehide', () => {
       if (tenantStatusChannel) db.removeChannel(tenantStatusChannel);
+      if (menuStockChannel) db.removeChannel(menuStockChannel);
+      window.clearTimeout(menuStockNoticeTimer);
       tenantStatusChannel = undefined;
+      menuStockChannel = undefined;
     });
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) subscribeToTenantStatus();
+      if (event.persisted) {
+        subscribeToTenantStatus();
+        subscribeToMenuStock();
+      }
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') refreshTenantStatus();
+      if (document.visibilityState === 'visible') {
+        refreshTenantStatus();
+        refreshMenuStockSnapshot().catch((error) => {
+          const statusMessage = document.getElementById('menuStockRealtimeStatus');
+          statusMessage.textContent = `Gagal menyegarkan status stok: ${error.message || error}`;
+          console.error('Gagal menyegarkan stok menu:', error);
+        });
+      }
     });
     }
   </script>

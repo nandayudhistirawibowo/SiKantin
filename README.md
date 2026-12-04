@@ -10,7 +10,7 @@ SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli 
 
 ## Fitur Utama
 
-- Katalog tenant publik pada `/<tenantSlug>` dan katalog menu dengan pencarian/filter, keranjang, serta **Status Stok** `Tersedia`/`Habis`. Migration `20261204000002_public_menu_stock_visibility.sql` memungkinkan client publik dan authenticated membaca kedua status untuk menu yang tenant-nya ada; checkout tetap menolak menu habis melalui validasi server-side.
+- Katalog tenant publik pada `/<tenantSlug>` dan katalog menu dengan pencarian/filter, keranjang, serta **Status Stok** `Tersedia`/`Habis` yang tersinkron realtime saat tenant mengubah stok. Migration `20261204000002_public_menu_stock_visibility.sql` memungkinkan client publik dan authenticated membaca kedua status untuk menu yang tenant-nya ada; `20261204000004_menu_items_realtime.sql` mempublikasikan update menu; checkout tetap menolak menu habis melalui validasi server-side.
 - Guest Ticket yang disimpan di browser selama 24 jam menurut pemeriksaan frontend; bukan autentikasi atau verifikasi server.
 - Checkout QRIS (verifikasi bukti manual) atau tunai, pilihan Ambil/Antar, alamat delivery, dan estimasi waktu WIB.
 - Dashboard tenant menyediakan CRUD menu, toggle stok, konfigurasi add-on JSON, deskripsi opsional, dan upload foto yang dibatasi ke folder tenant pada Storage.
