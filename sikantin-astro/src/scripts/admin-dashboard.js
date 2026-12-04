@@ -1,4 +1,5 @@
 import { db } from './supabase.js';
+import { formatTenantOperatingHours, isTenantOpenAt } from './tenant-operating-hours.js';
 
 const message = document.getElementById('message');
 const userModal = document.getElementById('userModal');
@@ -192,7 +193,7 @@ function renderTenants() {
         const row = table.insertRow();
         appendCell(row, tenant.nama_tenant);
         appendCell(row, tenant.lokasi);
-        appendCell(row, tenant.jam_operasional);
+        appendCell(row, formatTenantOperatingHours(tenant));
         appendCell(row, tenant.no_telepon);
         const qrisCell = row.insertCell();
         qrisCell.className = 'px-5 py-4';
@@ -209,7 +210,9 @@ function renderTenants() {
         }
         const owner = profileById.get(tenant.pemilik_id);
         appendCell(row, owner?.nama || tenant.pemilik_id);
-        appendCell(row, tenant.status_buka ? 'Buka' : 'Tutup', `px-5 py-4 font-bold ${tenant.status_buka ? 'text-emerald-700' : 'text-slate-500'}`);
+        const isOpen = isTenantOpenAt(tenant);
+        const statusCell = appendCell(row, isOpen ? 'Buka' : 'Tutup', `px-5 py-4 font-bold ${isOpen ? 'text-emerald-700' : 'text-slate-500'}`);
+        statusCell.dataset.tenantStatusId = tenant.id;
         appendActionCell(row, (actions) => {
             addButton(actions, 'Edit', () => openTenantEdit(tenant));
             addButton(actions, 'Hapus', () => deleteTenant(tenant), true);
@@ -257,7 +260,7 @@ function renderMenus() {
 async function loadAdminData() {
     const [profilesResult, tenantsResult, menusResult] = await Promise.all([
         db.from('profiles').select('id, nama, nim, no_telepon, peran').order('nama'),
-        db.from('tenants').select('id, nama_tenant, lokasi, jam_operasional, jam_buka, jam_tutup, no_telepon, qris_image_url, pemilik_id, status_buka').order('nama_tenant'),
+        db.from('tenants').select('id, nama_tenant, lokasi, jam_operasional, jam_buka, jam_tutup, override_until, no_telepon, qris_image_url, pemilik_id, status_buka').order('nama_tenant'),
         db.from('menu_items').select('id, tenant_id, nama_menu, kategori, harga, waktu_persiapan, foto_url, tersedia, add_ons').order('nama_menu')
     ]);
 
@@ -796,3 +799,12 @@ document.getElementById('logoutButton').addEventListener('click', async () => {
 });
 
 initialize();
+window.setInterval(() => {
+    tenants.forEach((tenant) => {
+        const statusCell = document.querySelector(`[data-tenant-status-id="${CSS.escape(tenant.id)}"]`);
+        if (!statusCell) return;
+        const isOpen = isTenantOpenAt(tenant);
+        statusCell.textContent = isOpen ? 'Buka' : 'Tutup';
+        statusCell.className = `px-5 py-4 font-bold ${isOpen ? 'text-emerald-700' : 'text-slate-500'}`;
+    });
+}, 30_000);

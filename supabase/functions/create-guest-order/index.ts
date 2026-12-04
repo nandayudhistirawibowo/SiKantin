@@ -47,6 +47,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+type TenantOperatingStatus = {
+  jam_buka: string | null;
+  jam_tutup: string | null;
+  override_until: string | null;
+  status_buka: boolean;
+};
+
+function parseTimeMinutes(value: string | null): number | null {
+  if (typeof value !== "string") return null;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(value);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function isTenantOpenAt(tenant: TenantOperatingStatus, now = new Date()): boolean {
+  const open = parseTimeMinutes(tenant.jam_buka);
+  const close = parseTimeMinutes(tenant.jam_tutup);
+  if (open === null || close === null) return tenant.status_buka === true;
+
+  const overrideUntil = Date.parse(tenant.override_until || "");
+  if (Number.isFinite(overrideUntil) && overrideUntil > now.getTime()) {
+    return tenant.status_buka === true;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
+  const hour = part("hour");
+  const minute = part("minute");
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || open === close) {
+    return tenant.status_buka === true;
+  }
+
+  const current = hour * 60 + minute;
+  return open < close
+    ? current >= open && current < close
+    : current >= open || current < close;
+}
+
 function getConfiguredAddons(value: unknown): MenuAddon[] | null {
   if (!Array.isArray(value) || value.length > 20) return null;
   const addons: MenuAddon[] = [];
@@ -462,13 +505,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
     : serviceClient.from("profiles").select("id, nama").eq("nim", nim).eq("peran", "mahasiswa").maybeSingle();
   const [{ data: profile, error: profileError }, { data: tenant, error: tenantError }] = await Promise.all([
     profileLookup,
-    serviceClient.from("tenants").select("id, nama_tenant, no_telepon, status_buka").eq("slug", slug).maybeSingle(),
+    serviceClient.from("tenants")
+      .select("id, nama_tenant, no_telepon, status_buka, jam_buka, jam_tutup, override_until")
+      .eq("slug", slug)
+      .maybeSingle(),
   ]);
   if (!isGuest && profileError) return jsonResponse({ error: `Gagal memvalidasi NIM: ${profileError.message}` }, 500);
   if (!isGuest && !profile) return jsonResponse({ error: "NIM tidak terdaftar sebagai mahasiswa." }, 400);
   if (tenantError) return jsonResponse({ error: `Gagal memuat tenant: ${tenantError.message}` }, 500);
   if (!tenant) return jsonResponse({ error: "Tenant tidak ditemukan." }, 404);
-  if (!tenant.status_buka) return jsonResponse({ error: "Tenant sedang tutup dan belum dapat menerima pesanan." }, 409);
+  if (!isTenantOpenAt(tenant, new Date())) {
+    return jsonResponse({ error: "Tenant sedang tutup dan belum dapat menerima pesanan." }, 409);
+  }
   const orderName = isGuest ? guestName : profile?.nama;
   if (typeof orderName !== "string" || !orderName.trim()) {
     return jsonResponse({ error: "Nama pemesan tidak valid." }, 400);
