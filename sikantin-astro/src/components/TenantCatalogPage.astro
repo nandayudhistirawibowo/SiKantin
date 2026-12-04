@@ -2,11 +2,24 @@
 import { Image } from 'astro:assets';
 import TenantCatalogShell from './TenantCatalogShell.astro';
 import { supabaseServer } from '../lib/supabase-server.js';
+import logo from '../assets/logo-uym.png';
 import '../styles/tenant-guest.css';
 
 interface Props {
   tenantSlug: string;
   student?: boolean;
+}
+
+interface TenantRating {
+  tenant_id: string;
+  review_count: number;
+  rating_average: number;
+}
+
+interface MenuAddon {
+  id: string;
+  name: string;
+  price: number;
 }
 
 const { tenantSlug, student = false } = Astro.props;
@@ -52,7 +65,7 @@ if (ratingsError) {
   console.error('Gagal memuat rating menu tenant:', ratingsError.message);
 }
 
-const tenantRating = tenantRatings?.find((rating) => rating.tenant_id === tenant?.id);
+const tenantRating = tenantRatings?.find((rating: TenantRating) => rating.tenant_id === tenant?.id);
 const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori?.trim() || 'Menu kantin'))];
 ---
 
@@ -203,7 +216,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                           <legend class="sr-only">Add-on (opsional)</legend>
                           <p class="text-xs font-extrabold text-slate-700">Tambahan pilihan</p>
                           <div class="mt-2 space-y-2">
-                            {item.add_ons.map((addon) => (
+                            {item.add_ons.map((addon: MenuAddon) => (
                               <label class="flex cursor-pointer items-center justify-between gap-3 text-xs text-slate-600">
                                 <span class="flex min-w-0 items-center gap-2">
                                   <input
