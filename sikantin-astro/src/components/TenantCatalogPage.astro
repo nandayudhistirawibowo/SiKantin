@@ -636,7 +636,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     function getMenuFromCard(card) {
       const details = card.querySelector('[data-menu-details]');
       return {
-        id: details.dataset.menuId,
+        id: card.dataset.menuId,
         name: details.dataset.menuName,
         price: Number(details.dataset.menuPrice),
       };
