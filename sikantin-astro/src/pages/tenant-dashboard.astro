@@ -162,10 +162,13 @@ import '../styles/tenant-dashboard.css';
                         <input id="tenantMenuPhoto" name="foto" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-blue-200">
                         <span id="tenantMenuPhotoHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">PNG, JPEG, atau WebP, maksimal 5 MB.</span>
                     </label>
-                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuAddons">Add-ons <span class="font-normal text-slate-500">(JSON opsional)</span>
-                        <textarea id="tenantMenuAddons" name="add_ons" rows="4" spellcheck="false" placeholder='[{"name":"Keju","price":3000}]' class="mt-1.5 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-xs font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900"></textarea>
-                        <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Gunakan array JSON dengan properti `name` dan `price` (bilangan bulat ≥ 0). ID add-on dibuat otomatis bila tidak disertakan; maksimal 20.</span>
-                    </label>
+                    <section class="rounded-xl border border-slate-200 p-4 dark:border-slate-700" aria-labelledby="tenantMenuAddonsTitle">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div><h3 id="tenantMenuAddonsTitle" class="text-sm font-extrabold text-slate-800 dark:text-slate-100">Add-On / Topping</h3><p class="mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">Tambahkan pilihan opsional beserta harga tambahannya.</p></div>
+                            <button id="addTenantAddOnBtn" type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950">+ Tambah Add-On</button>
+                        </div>
+                        <div id="tenantAddOnsContainer" class="mt-3 space-y-2"></div>
+                    </section>
                 </div>
                 <footer class="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
                     <button id="cancelTenantMenuDialog" type="button" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Batal</button>
@@ -599,6 +602,52 @@ import '../styles/tenant-dashboard.css';
             formMessage.className = 'hidden rounded-xl p-3 text-sm';
         }
 
+        function addTenantAddOnRow(addon = {}) {
+            const container = document.getElementById('tenantAddOnsContainer');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-[minmax(0,1fr)_minmax(5rem,7.5rem)_auto] items-center gap-2';
+
+            const id = document.createElement('input');
+            id.type = 'hidden';
+            id.dataset.addonId = '';
+            id.value = addon.id || '';
+
+            const name = document.createElement('input');
+            name.type = 'text';
+            name.maxLength = 120;
+            name.placeholder = 'Nama Add-On (misal: Extra Telur)';
+            name.setAttribute('aria-label', 'Nama add-on');
+            name.dataset.addonName = '';
+            name.value = addon.name || '';
+            name.className = 'min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+
+            const price = document.createElement('input');
+            price.type = 'number';
+            price.min = '0';
+            price.step = '1';
+            price.placeholder = 'Harga (misal: 3000)';
+            price.setAttribute('aria-label', 'Harga add-on');
+            price.dataset.addonPrice = '';
+            price.value = addon.price ?? '';
+            price.className = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Hapus';
+            remove.setAttribute('aria-label', 'Hapus add-on');
+            remove.className = 'rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950';
+            remove.addEventListener('click', () => row.remove());
+
+            row.append(id, name, price, remove);
+            container.append(row);
+        }
+
+        function setTenantMenuAddons(addons = []) {
+            const container = document.getElementById('tenantAddOnsContainer');
+            container.replaceChildren();
+            addons.forEach((addon) => addTenantAddOnRow(addon));
+        }
+
         function openTenantMenuDialog(item = null) {
             const form = document.getElementById('tenantMenuForm');
             form.reset();
@@ -609,11 +658,7 @@ import '../styles/tenant-dashboard.css';
             document.getElementById('tenantMenuPrice').value = item?.harga ?? '';
             document.getElementById('tenantMenuCategory').value = item?.kategori || '';
             document.getElementById('tenantMenuDescription').value = item?.deskripsi || '';
-            document.getElementById('tenantMenuAddons').value = JSON.stringify(
-                Array.isArray(item?.add_ons) ? item.add_ons : [],
-                null,
-                2
-            );
+            setTenantMenuAddons(Array.isArray(item?.add_ons) ? item.add_ons : []);
             document.getElementById('tenantMenuPhotoHelp').textContent = item?.foto_url
                 ? 'Foto saat ini tersimpan. Pilih file baru jika ingin menggantinya (PNG, JPEG, atau WebP, maks. 5 MB).'
                 : 'PNG, JPEG, atau WebP, maksimal 5 MB.';
@@ -622,39 +667,27 @@ import '../styles/tenant-dashboard.css';
         }
 
         function readTenantMenuAddons() {
-            const rawValue = document.getElementById('tenantMenuAddons').value.trim();
-            let parsed;
-            try {
-                parsed = rawValue ? JSON.parse(rawValue) : [];
-            } catch {
-                throw new Error('Add-ons harus berupa JSON yang valid.');
-            }
-            if (!Array.isArray(parsed) || parsed.length > 20) {
-                throw new Error('Add-ons harus berupa array dengan maksimal 20 item.');
-            }
-            const ids = new Set();
-            return parsed.map((addon) => {
-                if (!addon || typeof addon !== 'object' || Array.isArray(addon)) {
-                    throw new Error('Setiap add-on harus berupa object JSON.');
-                }
-                const name = typeof addon.name === 'string' ? addon.name.trim() : '';
+            const rows = document.getElementById('tenantAddOnsContainer').children;
+            const addons = [];
+            for (const row of rows) {
+                const name = row.querySelector('[data-addon-name]').value.trim();
+                const rawPrice = row.querySelector('[data-addon-price]').value;
+                if (!name && !rawPrice) continue;
+                const price = Number(rawPrice);
                 if (!name || name.length > 120) {
                     throw new Error('Nama setiap add-on wajib diisi dan maksimal 120 karakter.');
                 }
-                if (typeof addon.price !== 'number' || !Number.isSafeInteger(addon.price) || addon.price < 0) {
+                if (rawPrice === '' || !Number.isSafeInteger(price) || price < 0) {
                     throw new Error(`Harga add-on "${name}" harus berupa bilangan bulat minimal 0.`);
                 }
-                const id = addon.id === undefined || addon.id === ''
-                    ? crypto.randomUUID()
-                    : typeof addon.id === 'string' && addon.id.trim()
-                        ? addon.id.trim()
-                        : '';
-                if (!id || id.length > 128 || ids.has(id)) {
-                    throw new Error(`ID add-on "${name}" tidak valid atau duplikat.`);
-                }
-                ids.add(id);
-                return { id, name, price: addon.price };
-            });
+                addons.push({
+                    id: row.querySelector('[data-addon-id]').value || crypto.randomUUID(),
+                    name,
+                    price
+                });
+            }
+            if (addons.length > 20) throw new Error('Maksimal 20 add-on per menu.');
+            return addons;
         }
 
         function readTenantMenuFields() {
@@ -1551,6 +1584,7 @@ import '../styles/tenant-dashboard.css';
         document.getElementById('tenantOpenStatus').addEventListener('click', toggleTenantOpenStatus);
         document.getElementById('tenantStatsPeriod').addEventListener('change', renderTenantStats);
         document.getElementById('addTenantMenuButton').addEventListener('click', () => openTenantMenuDialog());
+        document.getElementById('addTenantAddOnBtn').addEventListener('click', () => addTenantAddOnRow());
         document.getElementById('tenantMenuForm').addEventListener('submit', saveTenantMenu);
         document.getElementById('closeTenantMenuDialog').addEventListener('click', () => {
             document.getElementById('tenantMenuDialog').close();
