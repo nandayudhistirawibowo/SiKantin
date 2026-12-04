@@ -16,7 +16,7 @@
 .
 ├── sikantin-astro/
 │   ├── src/
-│   │   ├── pages/       # Route Astro: publik, mahasiswa, tenant, admin, checkout
+│   │   ├── pages/       # Route Astro publik, mahasiswa flat, tenant flat, admin, checkout
 │   │   ├── layouts/     # Layout HTML/SEO umum
 │   │   ├── components/  # Shell responsif, katalog bersama, dan panel chat pesanan
 │   │   ├── styles/      # Tailwind import serta CSS global/per halaman
@@ -29,6 +29,9 @@
 ```
 
 - Route utama: `sikantin-astro/src/pages/`.
+- Route utama bersifat flat: katalog tenant publik memakai `src/pages/[tenantSlug].astro` (`/<tenantSlug>`); dashboard/login tenant memakai `tenant-dashboard.astro` dan `tenant-login.astro`. Halaman mahasiswa memakai nama `mahasiswa-*.astro`, tanpa direktori `pages/mahasiswa/`; katalog mahasiswa berada pada `pages/mahasiswa-katalog/[slug].astro`. Rute statis seperti `/checkout` dan `/mahasiswa-login` berjalan bersama route tenant dinamis.
+- Peta route mahasiswa: `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan` (order aktif), `/mahasiswa-riwayat` (selesai/dibatalkan), `/mahasiswa-katalog/[slug]`, `/mahasiswa-update-password`, dan `/mahasiswa-profil` (redirect ke `/profile`).
+- Autentikasi tenant: `/tenant-login` dan `/tenant-dashboard`. Tidak ada direktori `pages/tenant/`.
 - Layout metadata umum: `sikantin-astro/src/layouts/Layout.astro`.
 - Komponen bersama: `sikantin-astro/src/components/StudentShell.astro`, `TenantCatalogShell.astro`, `TenantCatalogPage.astro`, dan `OrderChatPanel.astro`.
 - Logika chat bersama: `sikantin-astro/src/scripts/order-chat.js`; mengelola RPC, private Realtime Broadcast, render pesan, dan lifecycle panel di sisi browser.
@@ -60,8 +63,9 @@
 
 ### Komponen Kunci
 
-- **Card Tenant Beranda**: data dan card publik server-rendered di `src/pages/index.astro`. Card tenant untuk mahasiswa dibuat oleh fungsi `makeTenantCard` di `src/pages/mahasiswa/dashboard.astro`.
-- **Katalog Menu**: `src/components/TenantCatalogPage.astro` dipakai oleh route publik `src/pages/tenant/[slug].astro` dan route mahasiswa `src/pages/mahasiswa/katalog/[slug].astro`. Komponen ini memuat menu, filter, keranjang, dan tombol lanjut checkout.
+- **Card Tenant Beranda**: data dan card publik server-rendered di `src/pages/index.astro`. Card tenant untuk mahasiswa dibuat oleh fungsi `makeTenantCard` di `src/pages/mahasiswa-dashboard.astro`.
+- **Katalog Menu**: `src/components/TenantCatalogPage.astro` dipakai oleh route publik `src/pages/[tenantSlug].astro` dan route mahasiswa `src/pages/mahasiswa-katalog/[slug].astro`. Renderer menampilkan badge `Tersedia`/`Habis`; menu habis diredupkan dan kontrol jumlah/add-on dinonaktifkan. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca semua menu yang tenant terkaitnya ada; Edge Function checkout tetap memfilter `tersedia = true`.
+- **Status pesanan mahasiswa**: `src/pages/mahasiswa-status-pesanan.astro` menampilkan order aktif; `src/pages/mahasiswa-riwayat.astro` khusus order selesai/dibatalkan. Perubahan status direfleksikan melalui Realtime.
 - **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; halaman checkout yang dipakai bersama berada di `src/pages/checkout.astro`.
 - **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, upload bukti QRIS, Ambil/Antar, alamat delivery, dan pilihan estimasi setiap 15 menit dari 07:00–23:00 WIB. Edge Function menyimpan waktu sebagai `timestamptz`; slot yang sudah lewat dianggap untuk hari berikutnya.
 - **Tiket Guest**: pembuatan tiket di `src/pages/ambil-tiket-tamu.astro`; tiket disimpan di `localStorage`, dan frontend memeriksa masa 24 jam. Tiket bukan data database/Auth; Edge Function hanya memeriksa bentuk ID, bukan expiry/ownership server-side.
@@ -83,7 +87,8 @@
 ### RPC, Trigger, dan Migration
 
 - Migration berada di `supabase/migrations/`. Kelompok order terbaru: `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, `20261203000003_order_messages_chat.sql`, dan `20261204000000_enterprise_security.sql` (policy/grant, audit terbatas, rate limit).
-- RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token; `cancel_guest_order` untuk membatalkan status awal order dengan token; `get_order_messages`/`send_order_message` untuk riwayat/pengiriman chat; `can_subscribe_to_order_chat` untuk policy Broadcast; `get_public_tenant_ratings`/`submit_guest_order_rating` untuk rating; `set_tenant_manual_status`/`refresh_tenant_open_status` untuk status tenant.
+- RPC penting: `next_tenant_queue_number` untuk antrean harian; `lookup_guest_order_with_queue` untuk pelacakan token, yang mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`; `cancel_guest_order` untuk membatalkan status awal order dengan token; `get_order_messages`/`send_order_message` untuk riwayat/pengiriman chat; `can_subscribe_to_order_chat` untuk policy Broadcast; `get_public_tenant_ratings`/`submit_guest_order_rating` untuk rating; `set_tenant_manual_status`/`refresh_tenant_open_status` untuk status tenant.
+- Migration `20261204000001_guest_order_delivery_details.sql` memperluas JSON response RPC pelacakan dengan detail tipe/pengantaran tanpa mengubah validasi atau logika bisnisnya.
 - Trigger penting: proteksi perubahan role profil, pembentukan slug tenant, broadcast perubahan status order, pengisian waktu selesai, private Broadcast pesan baru, dan rate limit insert order. `order_messages` tidak memakai akses tabel langsung atau publication `postgres_changes`.
 - Skema awal tabel inti tidak seluruhnya tersedia sebagai migration di repo. Gunakan migration baru untuk perubahan database dan cocokkan kondisi live; jangan menganggap dokumentasi repo sebagai dump database produksi.
 
@@ -115,7 +120,7 @@ File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/f
   - nilai status awal di `supabase/functions/create-guest-order/index.ts`;
   - aksi, filter Pesanan/Riwayat, counter, dan badge di `sikantin-astro/src/pages/tenant-dashboard.astro`;
   - progres dan tampilan status di `sikantin-astro/src/pages/cek-pesanan.astro`;
-  - riwayat Mahasiswa di `sikantin-astro/src/pages/mahasiswa/riwayat.astro`;
+  - status aktif dan riwayat mahasiswa di `sikantin-astro/src/pages/mahasiswa-status-pesanan.astro` dan `mahasiswa-riwayat.astro`;
   - aturan terkait penyelesaian/rating di migration `20261102000000_order_feedback.sql` dan notifikasi pembatalan di `supabase/functions/notify-order-rejected/index.ts`.
 - **Mengubah format pesan WhatsApp**:
   - notifikasi order baru ke pembeli dan pemilik tenant: `supabase/functions/create-guest-order/index.ts`;

@@ -2,6 +2,18 @@
 
 Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal yang harus disiapkan (Supabase dan gateway WhatsApp). QRIS adalah proses manual. Verifikasi pembayaran saat ini dilakukan tenant; aksi verifikasi admin belum tersedia di dashboard.
 
+## 0. Peta Routing
+
+| Area | Route |
+|---|---|
+| Katalog tenant publik | `/<tenantSlug>` melalui `src/pages/[tenantSlug].astro` |
+| Login/dashboard tenant | `/tenant-login`, `/tenant-dashboard` |
+| Portal mahasiswa | `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat` |
+| Katalog dari portal mahasiswa | `/mahasiswa-katalog/[slug]` |
+| Status aktif dan riwayat | `/mahasiswa-status-pesanan` untuk order belum selesai; `/mahasiswa-riwayat` untuk selesai/dibatalkan |
+
+Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada direktori route `mahasiswa/` atau `tenant/`. Route statis, misalnya `/checkout` dan `/mahasiswa-login`, berdampingan dengan fallback katalog tenant dinamis `/<tenantSlug>`.
+
 ## 1. Guest / Pembeli Flow
 
 ```mermaid
@@ -12,7 +24,10 @@ flowchart TD
     A1 -- Tidak --> B[Pilih tenant yang buka]
     A3 --> B[Pilih tenant yang buka]
     B --> C[Lihat, cari, dan pilih menu]
-    C --> D[Atur jumlah dan add-on di katalog]
+    C --> C1{Status stok menu}
+    C1 -- Tersedia --> D[Atur jumlah dan add-on di katalog]
+    C1 -- Habis --> C2[Lihat badge Habis; kontrol tambah dinonaktifkan]
+    C2 --> C
     D --> E[Simpan keranjang dan asal tenant di sessionStorage]
     E --> F[Klik Lanjut ke Checkout]
     F --> G[Halaman /checkout memulihkan ringkasan keranjang]
@@ -75,7 +90,7 @@ flowchart TD
     C --> D{Metadata is_temp_password aktif?}
     D -- Ya --> E[Login mengarahkan mahasiswa ke Profil]
     E --> F[Ganti password dengan Supabase Auth updateUser]
-    F --> G[Masuk ke /mahasiswa/dashboard]
+    F --> G[Masuk ke /mahasiswa-dashboard]
     D -- Tidak --> G
     H[Admin reset password mahasiswa] --> I[Edge Function cek JWT, role admin, dan NIM target]
     I --> J[Set password menjadi NIM dan aktifkan is_temp_password]
@@ -83,7 +98,7 @@ flowchart TD
     G --> K[Tampilkan sapaan, favorit, dan tiga order terbaru]
     K --> L[Pilih kantin dari /#daftar-tenant atau daftar dashboard]
     L --> M[Pilih menu, jumlah, dan add-on]
-    M --> N[Simpan keranjang; asal dicatat sebagai /mahasiswa/dashboard]
+    M --> N[Simpan keranjang; asal dicatat sebagai /mahasiswa-dashboard]
     N --> O[Checkout terpisah di /checkout]
     O --> P[Profil lengkap?]
     P -- Tidak --> Q[Isi/perbaiki profil]
@@ -101,13 +116,18 @@ flowchart TD
     Y --> Z
     Z --> AA[Pantau order via /cek-pesanan dan token]
     AA --> AB[Chat atau batalkan bila status mengizinkan]
-    AB --> AC[Lihat order pada riwayat akun]
-    AC --> AD{Status Selesai?}
+    AB --> AC[Order aktif pada /mahasiswa-status-pesanan]
+    AC --> AC1{Status selesai atau batal?}
+    AC1 -- Tidak --> AC
+    AC1 -- Ya --> AC2[Lihat order pada /mahasiswa-riwayat]
+    AC2 --> AD{Status Selesai?}
     AD -- Tidak --> AA
     AD -- Ya --> AE[Kirim rating dan saran opsional ke tenant_reviews]
     AE --> AF[Redirect selesai kembali ke dashboard mahasiswa]
     Z -. Pengiriman tidak tersedia/gagal .-> AA
 ```
+
+Migration `20261204000002_public_menu_stock_visibility.sql` membuat row menu tersedia maupun habis dapat dibaca client `anon` dan `authenticated` selama tenant terkait ada. Terapkan migration ini pada Supabase target agar cabang `Habis` muncul di katalog publik. Edge Function checkout tetap menolak menu dengan `tersedia = false`.
 
 > Email `[NIM]@uym.ac.id` hanya dipakai sebagai identitas internal Supabase Auth. Registrasi tidak mengirim email atau WhatsApp.
 
@@ -129,7 +149,7 @@ flowchart TD
     J --> K[Ubah status database menjadi Siap diambil]
     K --> L{Tipe pesanan}
     L -- Ambil --> M[Pembeli melihat Siap diambil]
-    L -- Antar --> M1[Pembeli melihat Sedang Diantar; stepper Diantar]
+    L -- Antar --> M1[Pembeli melihat Segera Diantar, ikon delivery, dan stepper Diantar]
     M --> N[Ubah status menjadi Selesai]
     M1 --> N
     G --> O[Status Dibatalkan dan alasan tersimpan]
@@ -251,11 +271,11 @@ sequenceDiagram
 
     Buyer->>Web: Masukkan token
     Web->>DB: lookup_guest_order_with_queue(token)
-    DB-->>Web: Ringkasan order dan item
-    Web-->>Buyer: Status, antrean, total, dan rincian
+    DB-->>Web: Order/item, tipe_pesanan, alamat_antar, waktu_diinginkan
+    Web-->>Buyer: Status, antrean, total, instruksi dan UI pickup/delivery
     Tenant->>DB: Perbarui status order
     DB-->>Web: Realtime status update
-    Web-->>Buyer: Render status terbaru
+    Web-->>Buyer: Render ulang elemen status pickup/delivery
     alt Buyer membatalkan saat Menunggu Verifikasi/Menunggu
         Buyer->>DB: cancel_guest_order(token, alasan)
         DB-->>Buyer: Status Dibatalkan atau alasan gagal

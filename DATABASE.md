@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration order terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, dan hardening melalui `20261204000000_enterprise_security.sql`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
+Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, dan visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -64,7 +64,7 @@ Constraint yang dibuat untuk jam operasi:
 | `nama_menu` | `text` | Nama menu dan snapshot pada order item. |
 | `harga` | `numeric` | Harga satuan yang dibaca server saat checkout. |
 | `kategori` | `text` | Kategori filter menu. |
-| `tersedia` | `boolean` | Ketersediaan menu; guest hanya melihat menu tersedia. |
+| `tersedia` | `boolean` | Status stok yang dipakai UI katalog untuk badge `Tersedia`/`Habis`; row habis ditampilkan dengan kontrol tambah dinonaktifkan. Setelah `20261204000002_public_menu_stock_visibility.sql` diterapkan, `anon` dan `authenticated` dapat membaca kedua status selama tenant terkait ada. Checkout tetap memvalidasi ketersediaan di server. |
 | `foto_url` | `text` | URL foto menu. |
 | `waktu_persiapan` | `integer NOT NULL DEFAULT 0` | Ditambahkan oleh migration admin CRUD. |
 | `add_ons` | `jsonb NOT NULL DEFAULT '[]'::jsonb` | Array add-on; migration mensyaratkan `jsonb_typeof(add_ons) = 'array'`. |
@@ -254,7 +254,7 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 |---|---|---|
 | `profiles` | Hanya authenticated: user membaca/memperbarui profil sendiri; admin dapat mengelola profil melalui policy. Insert profil sendiri dibatasi ke role `mahasiswa`. | `prevent_profile_role_escalation` mencegah perubahan ID dan menahan perubahan role non-admin, sambil merekam kejadian yang diblokir. |
 | `tenants` | `anon` dan authenticated dapat membaca; hanya admin dapat insert/delete; pemilik tenant terkait atau admin dapat update. | Policy manual status tetap memverifikasi pemilik tenant. |
-| `menu_items` | `anon` hanya membaca menu tersedia. Authenticated dapat membaca menu tersedia, serta menu tidak tersedia jika admin/pemilik tenant; hanya admin/pemilik tenant terkait yang dapat insert/update/delete. | Hak pemilik didasarkan pada relasi tenant ke `pemilik_id`. |
+| `menu_items` | `anon` dan authenticated dapat membaca semua menu yang memiliki tenant terkait, termasuk menu tidak tersedia. Hanya admin/pemilik tenant terkait yang dapat insert/update/delete. | Policy SELECT `menu_items_select_public` menggunakan `EXISTS` pada `public.tenants`; perubahan berasal dari `20261204000002_public_menu_stock_visibility.sql`. |
 | `orders` | `anon` tidak memiliki akses tabel langsung. Authenticated membaca order sendiri, tenant miliknya, atau seluruh order sebagai admin. Update hanya tenant pemilik/admin dan hanya kolom `status`, `alasan_pembatalan` yang mendapat grant. | Checkout guest ditulis Edge Function memakai service role; pembatalan guest melalui RPC. |
 | `order_items` | Authenticated hanya dapat SELECT detail yang order induknya boleh dibaca; tidak ada tulis langsung untuk browser role. | Penulisan checkout dilakukan Edge Function/service role. |
 | `order_messages` | RLS aktif dan akses tabel langsung dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Klien memakai RPC `get_order_messages`/`send_order_message`; Broadcast mempunyai policy SELECT private sendiri pada `realtime.messages`. |
@@ -268,6 +268,8 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 ### 5.1 Hardening, Audit, dan Rate Limit
 
 Migration `20261204000000_enterprise_security.sql` menghapus policy lama pada `profiles`, `tenants`, `menu_items`, `orders`, `order_items`, `order_messages`, dan `security_audit_logs`, lalu membuat policy dan grants yang lebih terbatas. Migration juga memasang kembali trigger pencegah eskalasi profil dan membuat tabel audit.
+
+Migration `20261204000002_public_menu_stock_visibility.sql` menggantikan policy SELECT lama untuk `anon` dan `authenticated`, sehingga kedua role dapat membaca menu tersedia maupun habis hanya jika row tenant terkait ada. Migration ini tidak mengubah policy tulis; checkout tetap menolak menu habis melalui validasi server-side.
 
 - Rate limit order: trigger `orders_enforce_phone_rate_limit` menolak order keempat atau berikutnya dalam rolling 1 menit untuk nomor telepon yang sama setelah normalisasi digit.
 - Rate limit chat: `send_order_message` menolak pesan keenam atau berikutnya dalam rolling 1 menit untuk kombinasi order dan peran pengirim; penolakan dicatat pada `security_audit_logs`.
@@ -296,7 +298,7 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `set_tenant_slug()` | Membuat slug tenant dan menjaga keunikannya pada insert/perubahan nama. |
 | `broadcast_guest_order_status()` | Trigger mengirim broadcast saat status order dengan token berubah. |
 | `next_tenant_queue_number(uuid)` | Mengalokasikan nomor antrean dengan counter per tenant/tanggal WIB; execute dibatasi ke service role. |
-| `lookup_guest_order_with_queue(text)` | Mengembalikan order/item untuk token yang valid. Token harus diperlakukan rahasia. |
+| `lookup_guest_order_with_queue(text)` | `SECURITY DEFINER`; memvalidasi format token dan mengembalikan order/item serta `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Field tambahan diperkenalkan oleh `20261204000001_guest_order_delivery_details.sql`; aturan token dan logika bisnis tetap sama. Token harus diperlakukan rahasia. |
 | `cancel_guest_order(text, text)` | Migration `20261203000001_cancel_guest_order.sql`; `SECURITY DEFINER`, token valid dan alasan 1–500 karakter. Mengunci baris lalu mengubah status menjadi `Dibatalkan` hanya jika status `Menunggu Verifikasi` atau `Menunggu`; mengembalikan JSON sukses/gagal. Siapa pun yang memegang token dapat mencoba membatalkan selama status memenuhi syarat. |
 | `get_order_messages(text)` | Migration `20261203000003_order_messages_chat.sql`; `SECURITY DEFINER`, mengembalikan riwayat order dengan token valid. Token adalah otorisasi bearer, bukan pemeriksaan identitas pembeli. |
 | `send_order_message(text, text, text)` | `SECURITY DEFINER`; token valid, teks 1–1000 karakter, role harus `pembeli`/`tenant`; tenant harus authenticated sebagai pemilik dan pemilik tidak dapat menyamar sebagai pembeli untuk order miliknya. Migration hardening menambahkan batas 5 pesan per menit per order/peran pengirim. |
@@ -326,6 +328,7 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 - Dashboard tenant subscribe ke `public.orders` untuk event `INSERT`, `UPDATE`, dan `DELETE`, difilter dengan `tenant_id`. Event memuat ulang daftar order; perubahan status lokal juga memuat ulang order/menu dan menghitung ulang statistik.
 - Dashboard tenant subscribe ke `public.tenant_reviews` untuk perubahan review tenant dan memuat ulang riwayat. Migration `20261103000000_tenant_reviews_realtime.sql` menambahkan tabel ke publikasi `supabase_realtime`.
 - Halaman Cek Pesanan memanggil RPC `cancel_guest_order`; setelah sukses, pemanggilan `notify-buyer-cancelled` tidak memblokir pembaruan UI. Dashboard tenant membatalkan order miliknya melalui update order yang mencocokkan tenant dan status saat ini, lalu memanggil `notify-order-rejected`.
+- `lookup_guest_order_with_queue` membentuk response JSONB dari baris order; migration `20261204000001_guest_order_delivery_details.sql` memilih dan mengembalikan `tipe_pesanan`, `alamat_antar`, serta `waktu_diinginkan` agar UI pelacakan guest dapat membedakan pickup/delivery.
 - Chat UI bersama berada di `OrderChatPanel.astro` dan `order-chat.js`. Klien memuat riwayat/mengirim lewat RPC dan subscribe private Broadcast. `order_messages` tidak ditambahkan ke publication; jangan mengasumsikan event chat tersedia melalui `postgres_changes`.
 - Listener Broadcast mengisi badge unread per order ketika pesan dari peran lawan masuk saat panel tertutup; membuka panel mereset counter. Ini state sementara di browser, tidak disimpan di database dan tidak menjadi read receipt lintas perangkat.
 - Ringkasan tenant menyediakan filter Hari Ini, 7 Hari Terakhir, dan Bulan Ini. Browser memfilter data order tenant yang dimuat berdasarkan `created_at` dalam `Asia/Jakarta`; pesanan dibatalkan tidak dihitung sebagai pendapatan.

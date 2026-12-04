@@ -10,19 +10,23 @@ npm start
 npm run preview
 ```
 
-The app uses Astro's Vercel adapter for dynamic `/tenant/[slug]` and `/sitemap.xml` routes. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the app environment when deploying to another Supabase project.
+The app uses Astro's Vercel adapter for the dynamic public tenant catalog route `/<tenantSlug>` and `/sitemap.xml`. Static routes such as `/checkout`, `/mahasiswa-login`, and `/tenant-login` take precedence over the tenant-slug fallback. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the app environment when deploying to another Supabase project.
 
 ## Guest orders and Supabase
 
 Apply the migrations in `../supabase/migrations` before deploying the app. Deploy the `validate-nim`, `create-guest-order`, `lookup-guest-order`, and `notify-order-rejected` Edge Functions for guest ordering and order notifications. These functions verify their own input and use the service-role key only on the server; never expose that key to the browser. `create-user` and `admin-reset-password` are administrator-only student-account functions.
 
-Tenant slugs are generated from the tenant name and made unique if names collide. Existing tenant links are `/tenant/<slug>`. Students without a guest ticket enter a NIM, which is verified through `validate-nim` and again in the order-creation function. Guests first create a browser-local `sikantin_guest_ticket` at `/ambil-tiket-tamu`; checkout recognizes valid, unexpired tickets and fills the guest name and phone automatically. Tickets expire after 24 hours and are a client-side convenience, not a server-verifiable identity credential; guest orders skip NIM/profile lookup in the order-creation function.
+Tenant slugs are generated from the tenant name and made unique if names collide. Public tenant links are `/<tenantSlug>`. Students without a guest ticket enter a NIM, which is verified through `validate-nim` and again in the order-creation function. Guests first create a browser-local `sikantin_guest_ticket` at `/ambil-tiket-tamu`; checkout recognizes valid, unexpired tickets and fills the guest name and phone automatically. Tickets expire after 24 hours and are a client-side convenience, not a server-verifiable identity credential; the explicit guest-ticket flow does not require the NIM/profile lookup used by the regular guest checkout flow.
 
 Checkout supports pickup (`ambil`) and delivery (`antar`). Delivery requires an address, stored in `orders.alamat_antar`; apply `../supabase/migrations/20261203000000_order_delivery_details.sql` before deploying the updated checkout and Edge Function.
 
 Guest QRIS checkout requires a JPG/PNG proof image up to 5 MB. The `create-guest-order` Edge Function validates the image, uploads it to the `bukti-transfer` bucket using the service role, and stores its public URL in `orders.bukti_transfer`. The bucket is public-read so tenant dashboards can display proof links; do not upload documents containing unrelated personal or financial details.
 
-Order tracking uses a cryptographically random token as a bearer credential. Guest order rows are not readable through the public database API; `lookup-guest-order` returns only the order summary for a valid token. Realtime status updates are broadcast on a token-specific public channel and contain only the token, status, and update time. Treat the token as private.
+Order tracking uses a cryptographically random token as a bearer credential. Guest order rows are not readable through the public database API; the `lookup_guest_order_with_queue` RPC returns the order summary, including `tipe_pesanan`, `alamat_antar`, and `waktu_diinginkan`, for a valid token. The RPC response fields are supplied by migration `../supabase/migrations/20261204000001_guest_order_delivery_details.sql`. Treat the token as private.
+
+For an `antar` order with status `Siap diambil`, the tracking page renders “Segera Diantar”, a delivery icon, delivery instructions, and the stepper label “Diantar”. Pickup orders retain the pickup UI. Status changes from the tenant dashboard refresh the tracking UI in realtime.
+
+The catalog displays `Tersedia` and `Habis` badges and disables controls for unavailable items. Migration `../supabase/migrations/20261204000002_public_menu_stock_visibility.sql` allows `anon` and `authenticated` to read either stock state when the related tenant exists. Apply it to the target Supabase project for unavailable rows to appear in public catalogs; checkout still rejects unavailable items server-side.
 
 Buyers can cancel orders in `Menunggu Verifikasi` or `Menunggu` from `/cek-pesanan` using the order token. The `cancel_guest_order` database RPC checks the status and records the required cancellation reason. Tenant owners can cancel orders through the tenant dashboard while they are `Menunggu Verifikasi`, `Menunggu`, or `Diproses`; the dashboard then attempts to send the buyer a WhatsApp notification.
 
@@ -68,7 +72,7 @@ The free ngrok URL can change when its tunnel restarts; update the `WA_GATEWAY_U
 
 `Layout.astro` generates page-specific title, description, keywords, canonical, Open Graph, and Twitter Card metadata. Private pages use `noIndex` to emit `noindex, nofollow`; the student shell also applies it to student pages.
 
-`/robots.txt` allows public routes, disallows private login/dashboard/profile/checkout/order-tracking paths, and points crawlers to the production `/sitemap.xml`. The dynamic sitemap contains the homepage, public `/bantuan` page, and every public `/tenant/<slug>` catalog page; private student pages and checkout/order-tracking routes are excluded. Tenant rows are fetched in pages to avoid Supabase's default row limit, and `updated_at` is used for catalog `lastmod` when available. The endpoint requires `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, and anonymous read access to the relevant tenant data. It falls back to querying only `slug` if `updated_at` is unavailable; verify the live grants/policies before deployment.
+`/robots.txt` allows public routes, disallows private login/dashboard/profile/checkout/order-tracking paths, and points crawlers to the production `/sitemap.xml`. The dynamic sitemap contains the homepage, public `/bantuan` page, and every public `/<tenantSlug>` catalog page; private student pages and checkout/order-tracking routes are excluded. Tenant rows are fetched in pages to avoid Supabase's default row limit, and `updated_at` is used for catalog `lastmod` when available. The endpoint requires `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, and anonymous read access to the relevant tenant data. It falls back to querying only `slug` if `updated_at` is unavailable; verify the live grants/policies before deployment.
 
 WhatsApp session files stay in the existing `auth_info_baileys` directory outside this project. Set `WA_AUTH_DIR` to use a different session location. Do not copy or commit session credentials.
 
@@ -77,15 +81,17 @@ WhatsApp session files stay in the existing `auth_info_baileys` directory outsid
 ## Routes
 
 - `/` — guest tenant directory
-- `/tenant/<slug>` — guest tenant menu/catalog
-- `/mahasiswa/katalog/<slug>` — student tenant menu/catalog inside the student shell
+- `/<tenantSlug>` — guest tenant menu/catalog
+- `/mahasiswa-katalog/<slug>` — student tenant menu/catalog inside the student shell
 - `/bantuan` — public help center
-- `/mahasiswa/bantuan` — student help center inside the student shell
+- `/mahasiswa-pusat-bantuan` — student help center inside the student shell
+- `/mahasiswa-login`, `/mahasiswa-dashboard`, `/mahasiswa-favorit` — student portal routes
+- `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat` — active and completed/cancelled student orders
+- `/tenant-login` — tenant owner login
 - `/checkout?tenant=<slug>` — separate checkout for the selected tenant
 - `/cek-pesanan` — token-based order tracking
 - `/sitemap.xml` — generated public sitemap
 - `/robots.txt` — crawler directives and sitemap location
-- `/tenant/login` — tenant owner login
-- `/tenant-dashboard` — tenant dashboard (`/tenant/<slug>/dashboard` rewrites here)
+- `/tenant-dashboard` — tenant dashboard
 - `/admin/login` — administrator login
 - `/admin/dashboard` — existing administrator CRUD dashboard

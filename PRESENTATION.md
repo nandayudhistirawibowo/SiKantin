@@ -16,7 +16,7 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 
 - Akun demo peran mahasiswa, tenant, dan admin.
 - Mahasiswa memiliki NIM demo; password awalnya adalah NIM dan telah diganti pada akun yang dipakai untuk demo.
-- Satu tenant demo dengan jam operasional, menu tersedia, add-on opsional, harga, serta gambar QRIS demo.
+- Satu tenant demo dengan jam operasional, menu tersedia dan habis, add-on opsional, harga, serta gambar QRIS demo. Pastikan migration `20261204000002_public_menu_stock_visibility.sql` sudah diterapkan pada Supabase demo agar kedua status dapat ditampilkan.
 - Satu order demo yang statusnya dapat dilanjutkan dari `Menunggu Verifikasi` ke status berikutnya.
 - Satu Tiket Tamu aktif yang baru dibuat pada browser demo; masa berlaku 24 jam dihitung oleh frontend.
 - Dua sesi browser untuk pembeli dan pemilik tenant, dengan order aktif yang punya tombol chat dan badge unread.
@@ -39,6 +39,7 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 - Siapkan data order pada periode yang berbeda bila ingin memperlihatkan filter statistik tenant.
 - Pastikan migration feedback/Realtime telah diterapkan pada proyek demo. Repository bukan dump live; verifikasi publication, policy, dan job di Supabase target.
 - Untuk menampilkan sitemap, pastikan migration yang memberi akses baca publik ke `tenants` sudah diterapkan dan `PUBLIC_SUPABASE_URL` serta `PUBLIC_SUPABASE_ANON_KEY` tersedia di deployment.
+- Untuk demo UI Antar pada halaman cek pesanan, pastikan migration `20261204000001_guest_order_delivery_details.sql` sudah diterapkan agar RPC mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`.
 - Siapkan video/screenshot atau order cadangan bila koneksi, Realtime, atau WA lambat.
 
 ### Keamanan presentasi
@@ -52,9 +53,9 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 | Waktu | Langkah | Yang diperagakan | Narasi / poin utama |
 |---|---|---|---|
 | 0:00–0:45 | Masalah dan beranda | Tunjukkan katalog, nama tenant, lokasi, status buka/tutup, dan harga awal. | “Mahasiswa bisa melihat pilihan lebih dulu, sehingga pencarian dan keputusan makan lebih praktis.” |
-| 0:45–1:30 | Katalog tenant | Buka satu tenant; cari/filter menu, harga, jumlah, add-on. | “Katalog memberi informasi untuk memilih; ketersediaan serta harga akhir tetap diverifikasi server.” |
+| 0:45–1:30 | Katalog tenant | Buka satu tenant; cari/filter menu, harga, jumlah, add-on, dan badge Status Stok. Tunjukkan badge Habis dan kontrol tambah yang nonaktif. | “Status Stok membedakan Tersedia dan Habis. Menu habis tidak dapat dipilih; checkout tetap memvalidasi ketersediaan di server.” |
 | 1:30–2:35 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis, lalu checkout: gunakan satu kombinasi demo (misalnya tunai + antar + alamat + estimasi WIB); jelaskan QRIS dan bukti sintetis sebagai jalur alternatif. | “Tiket mengisi nama/nomor di browser selama 24 jam. Pembeli memilih pembayaran, pickup/delivery, dan jam; waktu adalah estimasi. QRIS masih diperiksa manual, sedangkan tunai dibayar di kasir.” |
-| 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan nomor pesanan, nomor antrean, token secara privat, status dan estimasi pada halaman cek. | “Token melacak order dan juga membuka akses guest untuk pembatalan/chat; token harus diperlakukan seperti rahasia.” |
+| 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan nomor pesanan, nomor antrean, token secara privat, status dan estimasi pada halaman cek. Untuk Antar yang siap, tunjukkan ikon delivery, “Segera Diantar”, instruksi alamat, dan stepper “Diantar”. | “Token melacak order dan juga membuka akses guest untuk pembatalan/chat; token harus diperlakukan seperti rahasia.” |
 | 3:00–3:55 | Dashboard tenant | Buka order demo; tunjukkan badge Ambil/Antar, alamat/estimasi, metode bayar, dan alur status QRIS/tunai. Demonstrasikan pembatalan tenant pada order yang sudah disiapkan bila waktu memungkinkan. | “Tenant mengelola order, dapat membatalkan status yang diizinkan dengan alasan, dan mencoba mengirim WhatsApp. Pendapatan mengecualikan order batal.” |
 | 3:55–4:40 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan; tunjukkan status setelah RPC berhasil. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
 | 4:40–5:25 | Chat Realtime dan Unread Badge | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi. Kirim pesan; tunjukkan pesan muncul langsung, lalu biarkan panel penerima tertutup untuk memperlihatkan badge merah bertambah. Buka panel dan tunjukkan badge kembali nol. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Unread Badge memberi sinyal visual per order saat panel tertutup, lalu direset ketika dibuka. Hitungannya frontend, bukan status baca yang tersimpan di database.” |
@@ -79,9 +80,10 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - Pembeli dan tenant dapat membatalkan order dengan batas status dan alasan; pembeli dapat chat dengan tenant melalui panel realtime.
 - Unread Badge menampilkan jumlah pesan realtime dari lawan bicara ketika panel chat tertutup, sehingga pesan tidak luput terlihat saat pengguna mengelola order lain.
 - Add-on dan harga tambahannya tampil di rincian item order; perubahan order disinkronkan melalui Supabase Realtime antartab.
+- Katalog menampilkan stok per menu melalui badge `Tersedia` atau `Habis`; menu habis tidak dapat ditambahkan ke keranjang.
 - Pembeli dapat memberi rating dan feedback opsional setelah order selesai; tenant melihatnya pada riwayat order selesai.
 - Filter statistik tenant menggunakan periode Hari Ini, 7 Hari Terakhir, atau Bulan Ini dalam tanggal WIB.
-- UI telah diuji responsif untuk perangkat mobile dan desktop, termasuk drawer sidebar mahasiswa, tabel tenant yang dapat digeser horizontal, tombol aksi yang mudah disentuh, serta panel chat mobile dengan tinggi viewport dinamis dan safe-area.
+- Aplikasi fully responsive untuk mobile dan desktop, termasuk drawer sidebar mahasiswa, tabel tenant yang dapat digeser horizontal, tombol aksi yang mudah disentuh, serta panel chat mobile dengan tinggi viewport dinamis dan safe-area.
 
 ### Integritas dan keamanan
 
@@ -197,7 +199,7 @@ Badge merah menghitung pesan realtime dari lawan bicara per order ketika panel c
 
 ### 21. Bagaimana memastikan UI nyaman di mobile dan desktop?
 
-UI telah diuji responsif pada perangkat mobile dan desktop. Pengujian mencakup lebar layar sempit, breakpoint sidebar mahasiswa 768 px, panel chat yang menyesuaikan dynamic viewport dan safe-area, target sentuh tombol, dan tabel tenant dengan scroll horizontal lokal. Untuk demo langsung, siapkan satu perangkat/viewport mobile dan satu desktop sebagai pembanding.
+UI fully responsive pada perangkat mobile dan desktop. Dukungan mencakup lebar layar sempit, breakpoint sidebar mahasiswa 768 px, panel chat yang menyesuaikan dynamic viewport dan safe-area, target sentuh tombol, dan tabel tenant dengan scroll horizontal lokal. Untuk demo langsung, siapkan satu perangkat/viewport mobile dan satu desktop sebagai pembanding.
 
 ## 6. Pembagian Tugas Tim
 
@@ -222,7 +224,7 @@ UI telah diuji responsif pada perangkat mobile dan desktop. Pengujian mencakup l
 - [ ] Akun mahasiswa dapat login dan profilnya cukup lengkap untuk auto-fill.
 - [ ] Password awal mahasiswa demo sudah diganti melalui Profil; alur reset admin diuji hanya dengan akun sintetis.
 - [ ] Jika mendemokan Realtime, buka dashboard tenant di dua tab dan siapkan order uji untuk memperlihatkan sinkronisasi.
-- [ ] Migration `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, dan `20261203000003_order_messages_chat.sql` telah diverifikasi pada project demo bila fitur terkait akan diperagakan.
+- [ ] Migration `20261203000000_order_delivery_details.sql`, `20261203000001_cancel_guest_order.sql`, `20261203000002_order_desired_time.sql`, `20261203000003_order_messages_chat.sql`, dan `20261204000001_guest_order_delivery_details.sql` telah diverifikasi pada project demo bila fitur terkait akan diperagakan.
 - [ ] Chat diuji dengan token sintetis yang sama pada pembeli dan tenant; jangan tampilkan token atau isi pesan pribadi.
 - [ ] Unread Badge diuji pada pembeli dan tenant: pesan dari lawan saat panel tertutup menaikkan badge per order, dan membuka panel meresetnya.
 - [ ] Siapkan order selesai untuk mendemokan rating/feedback serta riwayat tenant, dan siapkan data periode berbeda bila filter statistik akan ditunjukkan.

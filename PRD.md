@@ -55,7 +55,8 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 ### 6.1 Mahasiswa / Pengunjung Guest
 
 - Melihat katalog tenant, lokasi, status buka/tutup, rating, dan kisaran harga yang tersedia.
-- Membuka katalog menu per tenant; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
+- Membuka katalog menu per tenant pada route `/<tenantSlug>`; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
+- Komponen card menampilkan Status Stok `Tersedia`/`Habis`; menu habis diredupkan, kontrol jumlah/add-on dinonaktifkan, dan menu tidak dapat dimasukkan ke keranjang. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca kedua status jika tenant terkait ada; checkout tetap memvalidasi ketersediaan di server.
 - Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; data cart ditampilkan sebagai ringkasan agar pembeli tidak memilih menu ulang.
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
 - Tiket browser `sikantin_guest_ticket` berlaku 24 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
@@ -65,6 +66,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
 - Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime; membuka chat dengan tenant dan membatalkan pesanan yang masih berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
+- Untuk pesanan Antar berstatus `Siap diambil`, halaman pelacakan menunjukkan instruksi pengantaran, ikon delivery, pesan “Pesanan sedang diantar ke lokasi Anda.”, label stepper “Diantar”, dan status “Segera Diantar”. Tampilan pickup tetap memakai ikon dan teks Ambil.
 - Melihat badge unread pada tombol chat jika tenant mengirim pesan ketika panel chat tertutup. Badge direset saat panel dibuka; hitungan berjalan di browser dan tidak disimpan sebagai status baca di database.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
 
@@ -78,9 +80,11 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memilih tenant favorit dan melihatnya di dashboard.
 - Checkout dengan data NIM dan nomor HP dari profil terisi otomatis. Profil harus memenuhi validasi sebelum checkout.
 - Menggunakan pilihan pembayaran QRIS/tunai, tipe Ambil/Antar, alamat wajib untuk Antar, dan perkiraan waktu WIB yang sama dengan checkout guest.
-- Melihat maksimal tiga pesanan terbaru di dashboard serta daftar riwayat penuh.
+- Melihat maksimal tiga pesanan terbaru di `/mahasiswa-dashboard`, order belum selesai di `/mahasiswa-status-pesanan`, dan order selesai/dibatalkan di `/mahasiswa-riwayat`.
 - Melacak pesanan dengan token, bercakap melalui chat realtime dengan tenant, dan membatalkan pesanan berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan selesai melalui token order.
+
+Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/mahasiswa-dashboard`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat`, dan `/mahasiswa-katalog/[slug]`; tidak menggunakan sub-folder `/mahasiswa/`.
 
 ### 6.3 Pemilik Tenant
 
@@ -108,6 +112,12 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Reset admin menetapkan password menjadi NIM dan mengembalikan nilainya di respons; NIM mudah diketahui, sehingga kredensial ini berisiko dan mahasiswa harus segera menggantinya.
 - **Batasan verifikasi pembayaran:** implementasi yang tersedia menempatkan tindakan verifikasi bukti QRIS di dashboard tenant. Dashboard admin belum menyediakan tindakan verifikasi pembayaran. Jangan mempresentasikan verifikasi pembayaran sebagai fitur admin yang sudah tersedia.
 - Melihat ringkasan data yang tersedia pada dashboard.
+
+### 6.5 Routing Publik dan Tenant
+
+- Katalog tenant publik menggunakan dynamic route Astro `src/pages/[tenantSlug].astro`, menghasilkan URL `/<tenantSlug>` dan mencari tenant berdasarkan nilai slug dari URL.
+- Route statis seperti `/checkout`, `/cek-pesanan`, `/mahasiswa-login`, `/tenant-login`, dan `/tenant-dashboard` tetap menjadi endpoint masing-masing; katalog tenant menggunakan route dinamis sebagai fallback untuk slug.
+- Login dan dashboard tenant menggunakan route datar `/tenant-login` dan `/tenant-dashboard`, tanpa direktori route `/tenant/`.
 
 ## 7. Aturan Produk dan Operasional
 
@@ -146,7 +156,7 @@ Status yang dijumpai pada implementasi saat ini:
 5. `Selesai` — order selesai; waktu selesai dicatat dan rating/saran dapat diberikan.
 6. `Dibatalkan` — pesanan ditolak/dibatalkan; alasan dapat disimpan.
 
-Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum aksi yang tampak pada dashboard, bukan berarti setiap transisi bebas dilakukan.
+Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum aksi yang tampak pada dashboard, bukan berarti setiap transisi bebas dilakukan. Di halaman mahasiswa, `/mahasiswa-status-pesanan` menampilkan status aktif; `/mahasiswa-riwayat` khusus status selesai/dibatalkan. Detail tipe dan pengantaran pada pelacakan guest disediakan oleh RPC `lookup_guest_order_with_queue`.
 
 ### 7.4 Pembayaran dan WhatsApp
 
