@@ -13,6 +13,7 @@ SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli 
 - Katalog tenant publik pada `/<tenantSlug>` dan katalog menu dengan pencarian/filter, keranjang, serta **Status Stok** `Tersedia`/`Habis`. Migration `20261204000002_public_menu_stock_visibility.sql` memungkinkan client publik dan authenticated membaca kedua status untuk menu yang tenant-nya ada; checkout tetap menolak menu habis melalui validasi server-side.
 - Guest Ticket yang disimpan di browser selama 24 jam menurut pemeriksaan frontend; bukan autentikasi atau verifikasi server.
 - Checkout QRIS (verifikasi bukti manual) atau tunai, pilihan Ambil/Antar, alamat delivery, dan estimasi waktu WIB.
+- Dashboard tenant menyediakan CRUD menu, toggle stok, konfigurasi add-on JSON, deskripsi opsional, dan upload foto yang dibatasi ke folder tenant pada Storage.
 - Perhitungan harga di Supabase Edge Function dan nomor antrean harian per tenant.
 - Pelacakan status realtime, termasuk status delivery `Segera Diantar`, pembatalan sesuai status, rating/feedback setelah pesanan selesai, dan notifikasi WhatsApp best-effort.
 - Portal mahasiswa memakai flat routes (`/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat`, dan lainnya); autentikasi tenant memakai `/tenant-login` dan `/tenant-dashboard`.
@@ -45,7 +46,7 @@ Konfigurasi Supabase dan gateway hanya melalui environment server yang sesuai. J
 - [PRESENTATION.md](./PRESENTATION.md) — panduan demo dan Q&A.
 - [codebase_summary.md](./codebase_summary.md) — arsitektur, peta folder, dan panduan modifikasi.
 
-RPC pelacakan `lookup_guest_order_with_queue` mengembalikan tipe order dan detail delivery (`tipe_pesanan`, `alamat_antar`, `waktu_diinginkan`) bersama ringkasan order. Kontrak tersebut diperbarui oleh migration `20261204000001_guest_order_delivery_details.sql`. Migration `20261204000002_public_menu_stock_visibility.sql` membuka pembacaan kedua status stok bila tenant terkait ada; migration harus diterapkan terpisah pada Supabase target.
+RPC pelacakan `lookup_guest_order_with_queue` mengembalikan tipe order dan detail delivery (`tipe_pesanan`, `alamat_antar`, `waktu_diinginkan`) bersama ringkasan order. Kontrak tersebut diperbarui oleh migration `20261204000001_guest_order_delivery_details.sql`. Migration `20261204000002_public_menu_stock_visibility.sql` membuka pembacaan kedua status stok bila tenant terkait ada. Migration `20261204000003_tenant_menu_crud.sql` menambahkan `menu_items.deskripsi` dan memberi pemilik tenant akses Storage pada folder fotonya. Migration harus diterapkan terpisah pada Supabase target.
 
 ## Batasan dan Status Deployment
 

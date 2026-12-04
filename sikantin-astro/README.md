@@ -28,6 +28,8 @@ For an `antar` order with status `Siap diambil`, the tracking page renders “Se
 
 The catalog displays `Tersedia` and `Habis` badges and disables controls for unavailable items. Migration `../supabase/migrations/20261204000002_public_menu_stock_visibility.sql` allows `anon` and `authenticated` to read either stock state when the related tenant exists. Apply it to the target Supabase project for unavailable rows to appear in public catalogs; checkout still rejects unavailable items server-side.
 
+The tenant dashboard supports menu create, edit, delete, stock toggling, optional descriptions, and add-ons. Apply `../supabase/migrations/20261204000003_tenant_menu_crud.sql` before deploying it; the migration adds `menu_items.deskripsi` and scopes `menu-images` writes to the authenticated tenant's own tenant-ID folder while retaining admin access and public reads.
+
 Buyers can cancel orders in `Menunggu Verifikasi` or `Menunggu` from `/cek-pesanan` using the order token. The `cancel_guest_order` database RPC checks the status and records the required cancellation reason. Tenant owners can cancel orders through the tenant dashboard while they are `Menunggu Verifikasi`, `Menunggu`, or `Diproses`; the dashboard then attempts to send the buyer a WhatsApp notification.
 
 ## Order chat and responsive UI

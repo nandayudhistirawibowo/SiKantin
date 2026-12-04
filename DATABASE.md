@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, dan visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
+Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, serta CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -64,6 +64,7 @@ Constraint yang dibuat untuk jam operasi:
 | `nama_menu` | `text` | Nama menu dan snapshot pada order item. |
 | `harga` | `numeric` | Harga satuan yang dibaca server saat checkout. |
 | `kategori` | `text` | Kategori filter menu. |
+| `deskripsi` | `text NULL` | Deskripsi opsional yang ditambahkan oleh migration `20261204000003_tenant_menu_crud.sql`. |
 | `tersedia` | `boolean` | Status stok yang dipakai UI katalog untuk badge `Tersedia`/`Habis`; row habis ditampilkan dengan kontrol tambah dinonaktifkan. Setelah `20261204000002_public_menu_stock_visibility.sql` diterapkan, `anon` dan `authenticated` dapat membaca kedua status selama tenant terkait ada. Checkout tetap memvalidasi ketersediaan di server. |
 | `foto_url` | `text` | URL foto menu. |
 | `waktu_persiapan` | `integer NOT NULL DEFAULT 0` | Ditambahkan oleh migration admin CRUD. |
@@ -282,7 +283,7 @@ Migration `20261204000002_public_menu_stock_visibility.sql` menggantikan policy 
 | Bucket | Akses yang tampak pada migration | Catatan |
 |---|---|---|
 | `qris-images` | Baca publik; insert/update/delete admin authenticated. | Gambar QRIS tenant untuk katalog/checkout. |
-| `menu-images` | Baca publik; insert/update/delete admin authenticated. | Gambar katalog. |
+| `menu-images` | Baca publik; insert/update/delete admin authenticated dan pemilik tenant authenticated pada folder bernama ID tenant miliknya. | Upload dashboard memakai prefix `<tenant_id>/<uuid>.<ext>`; policy tenant ditambahkan oleh `20261204000003_tenant_menu_crud.sql`. |
 | `avatars` | Baca publik; user authenticated dapat insert/update/delete pada folder bernama `auth.uid()`. | URL avatar ditampilkan pada profil. |
 | `bukti-transfer` | Bucket publik dan policy baca publik; upload checkout dilakukan server dengan service role. | Bukti pembayaran adalah data sensitif; jangan membagikan URL pada presentasi atau menganggap token order melindungi file publik. Evaluasi konfigurasi aktual sebelum produksi. |
 

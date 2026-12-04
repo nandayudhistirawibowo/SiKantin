@@ -115,9 +115,10 @@ import '../styles/tenant-dashboard.css';
         <section id="tenantMenuPanel" class="tenant-panel hidden">
             <div class="tenant-panel-heading">
                 <div><h2 class="text-lg font-extrabold text-slate-900">Menu kantin</h2><p class="mt-1 text-sm text-slate-500">Daftar menu dari database.</p></div>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <a id="tenantCatalogLink" href="/" class="arrow-action arrow-after text-sm font-bold text-blue-700 underline" hidden>Lihat katalog</a>
                     <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Database</span>
+                    <button id="addTenantMenuButton" type="button" disabled class="tenant-order-action min-h-11 disabled:cursor-wait disabled:opacity-60">+ Tambah Menu Baru</button>
                 </div>
             </div>
             <div id="tenantMenuList" class="grid gap-3 p-5 sm:grid-cols-2" role="status" aria-label="Memuat menu">
@@ -125,6 +126,53 @@ import '../styles/tenant-dashboard.css';
                 <div class="skeleton-card"><span class="skeleton-line w-2/3"></span><span class="skeleton-line w-1/2"></span></div>
             </div>
         </section>
+        <dialog id="tenantMenuDialog" class="fixed inset-0 m-0 h-full max-h-full w-full max-w-none border-0 bg-transparent p-0 text-slate-900 backdrop:bg-slate-950/60 sm:m-auto sm:h-auto sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-2xl">
+            <form id="tenantMenuForm" class="flex max-h-[100dvh] flex-col overflow-hidden rounded-none border border-white/20 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100 sm:max-h-[90vh] sm:rounded-3xl">
+                <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
+                    <div>
+                        <h2 id="tenantMenuDialogTitle" class="text-xl font-black text-slate-900 dark:text-white">Tambah Menu Baru</h2>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Lengkapi detail menu kantin.</p>
+                    </div>
+                    <button id="closeTenantMenuDialog" type="button" aria-label="Tutup form" class="rounded-lg px-3 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">×</button>
+                </header>
+                <div class="space-y-4 overflow-y-auto px-5 py-5 sm:px-7">
+                    <p id="tenantMenuFormMessage" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm"></p>
+                    <input id="tenantMenuId" name="id" type="hidden">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuName">Nama menu
+                        <input id="tenantMenuName" name="nama_menu" type="text" maxlength="120" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuPrice">Harga (Rp)
+                            <input id="tenantMenuPrice" name="harga" type="number" min="0" step="1" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                        </label>
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuCategory">Kategori
+                            <input id="tenantMenuCategory" name="kategori" type="text" maxlength="80" list="tenantMenuCategories" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                            <datalist id="tenantMenuCategories">
+                                <option value="Makanan"></option>
+                                <option value="Minuman"></option>
+                                <option value="Snack"></option>
+                                <option value="Paket Hemat"></option>
+                            </datalist>
+                        </label>
+                    </div>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuDescription">Deskripsi <span class="font-normal text-slate-500">(opsional)</span>
+                        <textarea id="tenantMenuDescription" name="deskripsi" rows="3" maxlength="1000" class="mt-1.5 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900"></textarea>
+                    </label>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuPhoto">Upload foto <span class="font-normal text-slate-500">(opsional)</span>
+                        <input id="tenantMenuPhoto" name="foto" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-blue-200">
+                        <span id="tenantMenuPhotoHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">PNG, JPEG, atau WebP, maksimal 5 MB.</span>
+                    </label>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuAddons">Add-ons <span class="font-normal text-slate-500">(JSON opsional)</span>
+                        <textarea id="tenantMenuAddons" name="add_ons" rows="4" spellcheck="false" placeholder='[{"name":"Keju","price":3000}]' class="mt-1.5 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-xs font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900"></textarea>
+                        <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Gunakan array JSON dengan properti `name` dan `price` (bilangan bulat ≥ 0). ID add-on dibuat otomatis bila tidak disertakan; maksimal 20.</span>
+                    </label>
+                </div>
+                <footer class="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
+                    <button id="cancelTenantMenuDialog" type="button" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Batal</button>
+                    <button id="saveTenantMenuButton" type="submit" class="tenant-order-action min-h-11 px-5 disabled:cursor-wait disabled:opacity-60">Simpan Menu</button>
+                </footer>
+            </form>
+        </dialog>
         <section id="tenantHistoryPanel" class="tenant-panel hidden">
             <div class="tenant-panel-heading">
                 <div><h2 class="text-lg font-extrabold text-slate-900">Riwayat Pesanan</h2><p class="mt-1 text-sm text-slate-500">Pesanan selesai, termasuk menu, rating, dan saran dari pelanggan.</p></div>
@@ -164,6 +212,7 @@ import '../styles/tenant-dashboard.css';
         let notificationSoundEnabled = false;
         let activeTenantId;
         let tenantIsOpen = false;
+        let tenantMenuItems = [];
         let tenantOrders = [];
         let tenantStatusChannel;
         let refreshTimer;
@@ -476,14 +525,15 @@ import '../styles/tenant-dashboard.css';
 
         function renderTenantMenu(menuItems) {
             const menuList = document.getElementById('tenantMenuList');
+            tenantMenuItems = Array.isArray(menuItems) ? menuItems : [];
             menuList.replaceChildren();
-            if (!menuItems.length) {
+            if (!tenantMenuItems.length) {
                 addText(menuList, 'p', 'text-sm text-slate-500', 'Belum ada menu yang terdaftar.');
                 return;
             }
-            menuItems.forEach((item) => {
+            tenantMenuItems.forEach((item) => {
                 const row = document.createElement('article');
-                row.className = 'tenant-menu-item ui-enter bg-white';
+                row.className = 'tenant-menu-item ui-enter bg-white dark:bg-slate-900';
                 if (item.foto_url) {
                     const image = document.createElement('img');
                     image.src = item.foto_url;
@@ -495,19 +545,381 @@ import '../styles/tenant-dashboard.css';
                 }
                 const details = document.createElement('div');
                 details.className = 'min-w-0 flex-1';
-                addText(details, 'p', 'truncate text-sm font-bold text-slate-800', item.nama_menu);
-                addText(details, 'p', 'mt-1 text-xs text-slate-500', item.kategori || 'Menu kantin');
-                addText(details, 'p', 'mt-1 text-xs font-semibold text-slate-700', formatRupiah(item.harga));
+                addText(details, 'p', 'truncate text-sm font-bold text-slate-800 dark:text-slate-100', item.nama_menu);
+                addText(details, 'p', 'mt-1 text-xs text-slate-500 dark:text-slate-400', item.kategori || 'Menu kantin');
+                if (item.deskripsi) {
+                    addText(details, 'p', 'mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400', item.deskripsi);
+                }
+                addText(details, 'p', 'mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200', formatRupiah(item.harga));
                 row.append(details);
                 addText(
                     row,
                     'span',
-                    `shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${item.tersedia ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`,
+                    `shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${item.tersedia ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`,
                     item.tersedia ? 'Tersedia' : 'Habis'
                 );
+                const actions = document.createElement('div');
+                actions.className = 'flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 sm:justify-end';
+                const toggleButton = document.createElement('button');
+                toggleButton.type = 'button';
+                toggleButton.dataset.menuAction = 'toggle-stock';
+                toggleButton.dataset.menuId = item.id;
+                toggleButton.className = `min-h-11 rounded-lg border px-3 py-2 text-xs font-bold transition disabled:cursor-wait disabled:opacity-60 ${item.tersedia ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'}`;
+                toggleButton.textContent = item.tersedia ? 'Tandai Habis' : 'Tandai Tersedia';
+                toggleButton.setAttribute('aria-label', `${item.tersedia ? 'Tandai habis' : 'Tandai tersedia'}: ${item.nama_menu}`);
+                actions.append(toggleButton);
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.dataset.menuAction = 'edit';
+                editButton.dataset.menuId = item.id;
+                editButton.className = 'min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100 disabled:cursor-wait disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200';
+                editButton.textContent = 'Edit';
+                actions.append(editButton);
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.dataset.menuAction = 'delete';
+                deleteButton.dataset.menuId = item.id;
+                deleteButton.className = 'min-h-11 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 transition hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200';
+                deleteButton.textContent = 'Hapus';
+                actions.append(deleteButton);
+                row.append(actions);
                 menuList.append(row);
             });
         }
+
+        function setTenantMenuFormMessage(text, isError) {
+            const formMessage = document.getElementById('tenantMenuFormMessage');
+            formMessage.textContent = text;
+            formMessage.className = `rounded-xl p-3 text-sm ${isError ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200' : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-200'}`;
+        }
+
+        function clearTenantMenuFormMessage() {
+            const formMessage = document.getElementById('tenantMenuFormMessage');
+            formMessage.textContent = '';
+            formMessage.className = 'hidden rounded-xl p-3 text-sm';
+        }
+
+        function openTenantMenuDialog(item = null) {
+            const form = document.getElementById('tenantMenuForm');
+            form.reset();
+            clearTenantMenuFormMessage();
+            document.getElementById('tenantMenuId').value = item?.id || '';
+            document.getElementById('tenantMenuDialogTitle').textContent = item ? 'Edit Menu' : 'Tambah Menu Baru';
+            document.getElementById('tenantMenuName').value = item?.nama_menu || '';
+            document.getElementById('tenantMenuPrice').value = item?.harga ?? '';
+            document.getElementById('tenantMenuCategory').value = item?.kategori || '';
+            document.getElementById('tenantMenuDescription').value = item?.deskripsi || '';
+            document.getElementById('tenantMenuAddons').value = JSON.stringify(
+                Array.isArray(item?.add_ons) ? item.add_ons : [],
+                null,
+                2
+            );
+            document.getElementById('tenantMenuPhotoHelp').textContent = item?.foto_url
+                ? 'Foto saat ini tersimpan. Pilih file baru jika ingin menggantinya (PNG, JPEG, atau WebP, maks. 5 MB).'
+                : 'PNG, JPEG, atau WebP, maksimal 5 MB.';
+            document.getElementById('tenantMenuDialog').showModal();
+            document.getElementById('tenantMenuName').focus();
+        }
+
+        function readTenantMenuAddons() {
+            const rawValue = document.getElementById('tenantMenuAddons').value.trim();
+            let parsed;
+            try {
+                parsed = rawValue ? JSON.parse(rawValue) : [];
+            } catch {
+                throw new Error('Add-ons harus berupa JSON yang valid.');
+            }
+            if (!Array.isArray(parsed) || parsed.length > 20) {
+                throw new Error('Add-ons harus berupa array dengan maksimal 20 item.');
+            }
+            const ids = new Set();
+            return parsed.map((addon) => {
+                if (!addon || typeof addon !== 'object' || Array.isArray(addon)) {
+                    throw new Error('Setiap add-on harus berupa object JSON.');
+                }
+                const name = typeof addon.name === 'string' ? addon.name.trim() : '';
+                if (!name || name.length > 120) {
+                    throw new Error('Nama setiap add-on wajib diisi dan maksimal 120 karakter.');
+                }
+                if (typeof addon.price !== 'number' || !Number.isSafeInteger(addon.price) || addon.price < 0) {
+                    throw new Error(`Harga add-on "${name}" harus berupa bilangan bulat minimal 0.`);
+                }
+                const id = addon.id === undefined || addon.id === ''
+                    ? crypto.randomUUID()
+                    : typeof addon.id === 'string' && addon.id.trim()
+                        ? addon.id.trim()
+                        : '';
+                if (!id || id.length > 128 || ids.has(id)) {
+                    throw new Error(`ID add-on "${name}" tidak valid atau duplikat.`);
+                }
+                ids.add(id);
+                return { id, name, price: addon.price };
+            });
+        }
+
+        function readTenantMenuFields() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) {
+                throw new Error('Tenant belum terverifikasi. Muat ulang dashboard dan coba lagi.');
+            }
+            const namaMenu = document.getElementById('tenantMenuName').value.trim();
+            const kategori = document.getElementById('tenantMenuCategory').value.trim();
+            const hargaInput = document.getElementById('tenantMenuPrice').value;
+            const harga = Number(hargaInput);
+            const deskripsi = document.getElementById('tenantMenuDescription').value.trim();
+            if (!namaMenu || namaMenu.length > 120) throw new Error('Nama menu wajib diisi dan maksimal 120 karakter.');
+            if (!kategori || kategori.length > 80) throw new Error('Kategori wajib diisi dan maksimal 80 karakter.');
+            if (!hargaInput || !Number.isSafeInteger(harga) || harga < 0) {
+                throw new Error('Harga harus berupa bilangan bulat yang valid.');
+            }
+            if (deskripsi.length > 1000) throw new Error('Deskripsi maksimal 1000 karakter.');
+            return {
+                tenant_id: activeTenantId,
+                nama_menu: namaMenu,
+                harga,
+                kategori,
+                deskripsi: deskripsi || null,
+                add_ons: readTenantMenuAddons()
+            };
+        }
+
+        function validateTenantMenuPhoto(file) {
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                throw new Error('Gunakan foto PNG, JPEG, atau WebP.');
+            }
+            if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran foto maksimal 5 MB.');
+        }
+
+        async function removeTenantMenuImagePath(path) {
+            const { error } = await db.storage.from('menu-images').remove([path]);
+            return error ? `Gagal membersihkan foto: ${error.message}` : null;
+        }
+
+        function getOwnedTenantMenuImagePath(imageUrl) {
+            if (typeof imageUrl !== 'string' || !imageUrl) return null;
+            let url;
+            try {
+                url = new URL(imageUrl);
+            } catch {
+                return null;
+            }
+            const marker = '/storage/v1/object/public/menu-images/';
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex < 0) return null;
+            let path;
+            try {
+                path = url.pathname
+                    .slice(markerIndex + marker.length)
+                    .split('/')
+                    .map(decodeURIComponent)
+                    .join('/');
+            } catch {
+                return null;
+            }
+            return path.split('/')[0] === activeTenantId ? path : null;
+        }
+
+        async function removeTenantMenuImage(imageUrl) {
+            const path = getOwnedTenantMenuImagePath(imageUrl);
+            return path ? removeTenantMenuImagePath(path) : null;
+        }
+
+        async function uploadTenantMenuPhoto(file) {
+            validateTenantMenuPhoto(file);
+            const extensionByType = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+            const path = `${activeTenantId}/${crypto.randomUUID()}.${extensionByType[file.type]}`;
+            const { data, error } = await db.storage.from('menu-images').upload(path, file, {
+                cacheControl: '3600',
+                contentType: file.type,
+                upsert: false
+            });
+            if (error) throw new Error(`Foto gagal diunggah: ${error.message}`);
+            if (!data?.path) throw new Error('Foto berhasil diunggah tetapi lokasi penyimpanannya tidak diterima.');
+            const { data: publicUrl } = db.storage.from('menu-images').getPublicUrl(data.path);
+            if (!publicUrl?.publicUrl) {
+                const cleanupError = await removeTenantMenuImagePath(data.path);
+                throw new Error(`URL foto tidak tersedia.${cleanupError ? ` ${cleanupError}` : ''}`);
+            }
+            return { path: data.path, url: publicUrl.publicUrl };
+        }
+
+        async function refreshTenantMenuAfterMutation(successMessage, cleanupMessage = null) {
+            let refreshed;
+            try {
+                refreshed = await loadTenantMenu();
+            } catch (error) {
+                const refreshError = error instanceof Error ? error.message : 'kesalahan jaringan tidak diketahui';
+                showMessage(
+                    `Perubahan menu tersimpan, tetapi daftar gagal dimuat ulang: ${refreshError}${cleanupMessage ? ` ${cleanupMessage}` : ''}`,
+                    true
+                );
+                return;
+            }
+            if (!refreshed) {
+                if (cleanupMessage) showMessage(`${message.textContent} ${cleanupMessage}`, true);
+                return;
+            }
+            showMessage(
+                cleanupMessage ? `${successMessage} ${cleanupMessage}` : successMessage,
+                Boolean(cleanupMessage)
+            );
+        }
+
+        function setTenantMenuCardBusy(button, isBusy) {
+            button.closest('.tenant-menu-item')?.querySelectorAll('button[data-menu-action]').forEach((action) => {
+                action.disabled = isBusy;
+            });
+        }
+
+        async function saveTenantMenu(event) {
+            event.preventDefault();
+            const submitButton = document.getElementById('saveTenantMenuButton');
+            const closeButtons = [
+                document.getElementById('closeTenantMenuDialog'),
+                document.getElementById('cancelTenantMenuDialog')
+            ];
+            const id = document.getElementById('tenantMenuId').value.trim();
+            const existingItem = id ? tenantMenuItems.find((item) => item.id === id) : null;
+            if (id && !existingItem) {
+                setTenantMenuFormMessage('Menu tidak ditemukan pada daftar terbaru. Muat ulang lalu coba lagi.', true);
+                return;
+            }
+            const file = document.getElementById('tenantMenuPhoto').files?.[0] || null;
+            let uploadedImage = null;
+            let fields;
+            let mutationSucceeded = false;
+            clearTenantMenuFormMessage();
+            submitButton.disabled = true;
+            closeButtons.forEach((button) => {
+                button.disabled = true;
+            });
+            submitButton.textContent = file ? 'Mengunggah foto...' : 'Menyimpan...';
+            try {
+                fields = readTenantMenuFields();
+                validateTenantMenuPhoto(file);
+                if (file) {
+                    uploadedImage = await uploadTenantMenuPhoto(file);
+                    fields.foto_url = uploadedImage.url;
+                    submitButton.textContent = 'Menyimpan menu...';
+                }
+                if (id) {
+                    const { data, error } = await db
+                        .from('menu_items')
+                        .update(fields)
+                        .eq('id', id)
+                        .eq('tenant_id', activeTenantId)
+                        .select('id')
+                        .maybeSingle();
+                    if (error) throw new Error(`Menu gagal diperbarui: ${error.message}`);
+                    if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat diperbarui oleh akun ini.');
+                } else {
+                    const { data, error } = await db
+                        .from('menu_items')
+                        .insert({ ...fields, tersedia: true, waktu_persiapan: 0 })
+                        .select('id')
+                        .maybeSingle();
+                    if (error) throw new Error(`Menu gagal ditambahkan: ${error.message}`);
+                    if (!data?.id) throw new Error('Menu gagal ditambahkan: ID menu baru tidak diterima.');
+                }
+                mutationSucceeded = true;
+            } catch (error) {
+                let cleanupMessage = null;
+                if (uploadedImage?.path) {
+                    try {
+                        cleanupMessage = await removeTenantMenuImagePath(uploadedImage.path);
+                    } catch (cleanupError) {
+                        cleanupMessage = `Foto baru gagal dibersihkan: ${cleanupError.message || cleanupError}`;
+                    }
+                }
+                const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan menu.';
+                setTenantMenuFormMessage([errorMessage, cleanupMessage].filter(Boolean).join(' '), true);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Simpan Menu';
+                closeButtons.forEach((button) => {
+                    button.disabled = false;
+                });
+            }
+            if (!mutationSucceeded) return;
+            document.getElementById('tenantMenuDialog').close();
+            let cleanupMessage = null;
+            if (uploadedImage && existingItem?.foto_url) {
+                try {
+                    cleanupMessage = await removeTenantMenuImage(existingItem.foto_url);
+                } catch (error) {
+                    cleanupMessage = `Menu tersimpan, tetapi foto lama gagal dihapus: ${error.message || error}`;
+                }
+            }
+            await refreshTenantMenuAfterMutation(`Menu berhasil ${id ? 'diperbarui' : 'ditambahkan'}.`, cleanupMessage);
+        }
+
+        async function toggleTenantMenuAvailability(item, button) {
+            setTenantMenuCardBusy(button, true);
+            try {
+                const { data, error } = await db
+                    .from('menu_items')
+                    .update({ tersedia: !item.tersedia })
+                    .eq('id', item.id)
+                    .eq('tenant_id', activeTenantId)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw new Error(`Status stok gagal diubah: ${error.message}`);
+                if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat diubah oleh akun ini.');
+                await refreshTenantMenuAfterMutation(`Status "${item.nama_menu}" diubah menjadi ${item.tersedia ? 'Habis' : 'Tersedia'}.`);
+            } catch (error) {
+                showMessage(error instanceof Error ? error.message : 'Terjadi kesalahan saat mengubah status stok.', true);
+            } finally {
+                setTenantMenuCardBusy(button, false);
+            }
+        }
+
+        async function deleteTenantMenu(item, button) {
+            if (!window.confirm(`Hapus menu "${item.nama_menu}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+            setTenantMenuCardBusy(button, true);
+            try {
+                const { data, error } = await db
+                    .from('menu_items')
+                    .delete()
+                    .eq('id', item.id)
+                    .eq('tenant_id', activeTenantId)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw new Error(`Menu gagal dihapus: ${error.message}`);
+                if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat dihapus oleh akun ini.');
+                let cleanupMessage = null;
+                try {
+                    cleanupMessage = await removeTenantMenuImage(item.foto_url);
+                } catch (error) {
+                    cleanupMessage = `Menu terhapus, tetapi foto gagal dihapus: ${error.message || error}`;
+                }
+                await refreshTenantMenuAfterMutation(`Menu "${item.nama_menu}" berhasil dihapus.`, cleanupMessage);
+            } catch (error) {
+                showMessage(error instanceof Error ? error.message : 'Terjadi kesalahan saat menghapus menu.', true);
+            } finally {
+                setTenantMenuCardBusy(button, false);
+            }
+        }
+
+        document.getElementById('tenantMenuList').addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest('button[data-menu-action]');
+            if (!button || button.disabled) return;
+            const item = tenantMenuItems.find((menu) => menu.id === button.dataset.menuId);
+            if (!item) {
+                showMessage('Menu tidak ditemukan pada daftar terbaru. Muat ulang daftar menu.', true);
+                loadTenantMenu().catch((error) => {
+                    showMessage(`Gagal memuat ulang daftar menu: ${error.message || error}`, true);
+                });
+                return;
+            }
+            if (button.dataset.menuAction === 'edit') {
+                openTenantMenuDialog(item);
+            } else if (button.dataset.menuAction === 'toggle-stock') {
+                toggleTenantMenuAvailability(item, button);
+            } else if (button.dataset.menuAction === 'delete') {
+                deleteTenantMenu(item, button);
+            }
+        });
 
         async function updateOrder(order, status, rejectionReason, actionButton) {
             if (
@@ -978,17 +1390,18 @@ import '../styles/tenant-dashboard.css';
         }
 
         async function loadTenantMenu() {
-            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return false;
             const { data: menuItems, error } = await db
                 .from('menu_items')
-                .select('id, nama_menu, kategori, harga, tersedia, foto_url')
+                .select('id, nama_menu, kategori, harga, tersedia, foto_url, deskripsi, add_ons')
                 .eq('tenant_id', activeTenantId)
                 .order('nama_menu');
             if (error) {
                 showMessage(`Gagal memuat menu kantin: ${error.message}`, true);
-                return;
+                return false;
             }
             renderTenantMenu(menuItems || []);
+            return true;
         }
 
         function scheduleRefresh() {
@@ -1065,6 +1478,7 @@ import '../styles/tenant-dashboard.css';
                 return;
             }
             activeTenantId = tenant.id;
+            document.getElementById('addTenantMenuButton').disabled = false;
             document.getElementById('tenantName').textContent = tenant.nama_tenant;
             const tenantCatalogLink = document.getElementById('tenantCatalogLink');
             tenantCatalogLink.href = `/${encodeURIComponent(tenant.slug)}`;
@@ -1136,6 +1550,22 @@ import '../styles/tenant-dashboard.css';
         });
         document.getElementById('tenantOpenStatus').addEventListener('click', toggleTenantOpenStatus);
         document.getElementById('tenantStatsPeriod').addEventListener('change', renderTenantStats);
+        document.getElementById('addTenantMenuButton').addEventListener('click', () => openTenantMenuDialog());
+        document.getElementById('tenantMenuForm').addEventListener('submit', saveTenantMenu);
+        document.getElementById('closeTenantMenuDialog').addEventListener('click', () => {
+            document.getElementById('tenantMenuDialog').close();
+        });
+        document.getElementById('cancelTenantMenuDialog').addEventListener('click', () => {
+            document.getElementById('tenantMenuDialog').close();
+        });
+        document.getElementById('tenantMenuDialog').addEventListener('click', (event) => {
+            if (event.target === event.currentTarget && !document.getElementById('saveTenantMenuButton').disabled) {
+                event.currentTarget.close();
+            }
+        });
+        document.getElementById('tenantMenuDialog').addEventListener('cancel', (event) => {
+            if (document.getElementById('saveTenantMenuButton').disabled) event.preventDefault();
+        });
         document.querySelectorAll('[data-tenant-panel]').forEach((tab) => {
             tab.addEventListener('click', () => showTenantPanel(tab.dataset.tenantPanel));
         });

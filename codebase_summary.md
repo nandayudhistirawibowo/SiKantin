@@ -59,6 +59,7 @@
 - **Publik/Guest**: `src/layouts/Layout.astro` menangani dokumen HTML, metadata SEO, canonical, Open Graph/Twitter, mode tema, dan slot halaman. Header publik biasanya didefinisikan oleh halaman atau `TenantCatalogShell.astro`.
 - **Mahasiswa**: `src/components/StudentShell.astro` menyediakan header, sidebar navigasi responsif, profil, logout, dan pemeriksaan sesi/role. Halaman mahasiswa merender kontennya di dalam shell ini.
 - **Tenant**: belum ada `TenantShell` bersama. Header dan tab dashboard (`Pesanan`, `Menu saya`, `Riwayat Pesanan`) berada di `src/pages/tenant-dashboard.astro`.
+- **Manajemen Menu Tenant**: tab `Menu saya` di `src/pages/tenant-dashboard.astro` mendukung tambah, edit, hapus, toggle stok, deskripsi, add-ons JSON, dan upload foto lewat authenticated Supabase client. Migration `20261204000003_tenant_menu_crud.sql` menambah kolom deskripsi dan policy folder Storage per tenant.
 - **Admin**: dashboard memakai `Layout.astro` dan UI navigasinya dikelola oleh halaman admin, bukan shell bersama mahasiswa.
 
 ### Komponen Kunci
