@@ -374,16 +374,16 @@ import '../styles/cek-pesanan.css';
 				: new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 		}
 
-		function updateStepperUI(status, orderType) {
+		function updateStepperUI(status, isReadyDelivery) {
 			const normalizedStatus = typeof status === 'string' ? status.trim().toLocaleLowerCase('id-ID') : '';
 			const statusState = normalizedStatus === 'selesai'
 				? { step: 4, illustration: 'done', percent: 100, message: 'Pesanan selesai. Selamat menikmati!' }
 				: normalizedStatus === 'siap diambil'
 					? {
 						step: 3,
-						illustration: orderType === 'antar' ? 'ready-delivery' : 'ready',
+						illustration: isReadyDelivery ? 'ready-delivery' : 'ready',
 						percent: 75,
-						message: orderType === 'antar' ? 'Pesanan segera diantar ke alamat tujuan.' : 'Pesanan siap diambil di tenant.',
+						message: isReadyDelivery ? 'Pesanan sedang diantar ke lokasi Anda.' : 'Pesanan siap diambil di tenant.',
 					}
 					: ['dimasak', 'diproses'].includes(normalizedStatus)
 						? { step: 2, illustration: 'cooking', percent: 50, message: 'Pesanan sedang dimasak.' }
@@ -425,11 +425,16 @@ import '../styles/cek-pesanan.css';
 			document.getElementById('queueNumber').textContent = order.nomor_antrean || '—';
 			document.getElementById('orderNumber').textContent = order.nomor_pesanan;
 			document.getElementById('tenantName').textContent = order.tenants?.nama_tenant || '-';
-			const isDelivery = order.tipe_pesanan === 'antar';
-			document.getElementById('queueInstruction').textContent = isDelivery
+			const isDelivery = typeof order.tipe_pesanan === 'string'
+				&& order.tipe_pesanan.trim().toLocaleLowerCase('id-ID') === 'antar';
+			const normalizedOrderStatus = typeof order.status === 'string'
+				? order.status.trim().toLocaleLowerCase('id-ID')
+				: '';
+			const isReadyDelivery = isDelivery && normalizedOrderStatus === 'siap diambil';
+			document.getElementById('queueInstruction').textContent = isReadyDelivery
 				? 'Pesanan akan diantar ke alamat tujuan'
 				: 'Tunjukkan nomor ini saat mengambil pesanan';
-			document.getElementById('readyStepLabel').textContent = isDelivery ? 'Diantar' : 'Siap Diambil';
+			document.getElementById('readyStepLabel').textContent = isReadyDelivery ? 'Diantar' : 'Siap Diambil';
 			const canCancelOrder = ['Menunggu Verifikasi', 'Menunggu'].includes(order.status);
 			cancelOrderButton.classList.toggle('hidden', !canCancelOrder);
 			cancelOrderButton.disabled = !canCancelOrder;
@@ -442,10 +447,7 @@ import '../styles/cek-pesanan.css';
 				}]);
 			}
 			const status = document.getElementById('orderStatus');
-			const normalizedOrderStatus = typeof order.status === 'string'
-				? order.status.trim().toLocaleLowerCase('id-ID')
-				: '';
-			status.textContent = normalizedOrderStatus === 'siap diambil' && isDelivery
+			status.textContent = isReadyDelivery
 				? 'Segera Diantar'
 				: order.status;
 			status.className = `rounded-full px-3 py-1.5 text-sm font-extrabold ${
@@ -455,7 +457,7 @@ import '../styles/cek-pesanan.css';
 						? 'bg-rose-50 text-rose-800'
 						: 'bg-amber-50 text-amber-800'
 			}`;
-			updateStepperUI(order.status, order.tipe_pesanan);
+			updateStepperUI(order.status, isReadyDelivery);
 			const items = document.getElementById('orderItems');
 			items.replaceChildren();
 			(order.order_items || []).forEach((item) => {
