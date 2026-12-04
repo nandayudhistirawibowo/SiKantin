@@ -28,10 +28,14 @@ flowchart TD
     C1 -- Tersedia --> D[Atur jumlah dan add-on di katalog]
     C1 -- Habis --> C2[Lihat badge Habis; kontrol tambah dinonaktifkan]
     C2 --> C
-    D --> E[Simpan keranjang dan asal tenant di sessionStorage]
+    D --> D1[Baca ID menu dari atribut kartu data-menu-id]
+    D1 --> E[Simpan keranjang dan asal tenant di sessionStorage]
     E --> F[Klik Lanjut ke Checkout]
     F --> G[Halaman /checkout memulihkan ringkasan keranjang]
-    G --> H{Tiket Tamu aktif di browser?}
+    G --> G1{Keranjang valid dan cocok dengan tenant?}
+    G1 -- Tidak --> G2[Kembali ke katalog; pilih ulang atau reset keranjang lama]
+    G2 --> C
+    G1 -- Ya --> H{Tiket Tamu aktif di browser?}
     H -- Ya --> I[Isi nama dan nomor dari tiket]
     H -- Tidak / mahasiswa login --> J[Isi NIM dan nomor, atau gunakan profil login]
     I --> K[Pilih QRIS atau Tunai]
@@ -169,14 +173,18 @@ Ringkasan pendapatan dan jumlah order pada dashboard tenant dapat difilter berda
 
 ```mermaid
 flowchart TD
-    A[Admin menyimpan jam_buka dan jam_tutup WIB] --> B[pg_cron berjalan setiap menit]
+    A[Admin /admin mengatur jam_buka dan jam_tutup format 24 jam WIB]
+    A --> B[pg_cron berjalan setiap menit]
     B --> C{override_until masih aktif?}
     C -- Ya --> D[Pertahankan status manual tenant]
-    C -- Tidak --> E[Hitung status menurut waktu Asia/Jakarta]
-    E --> F[Update status_buka dan bersihkan override kedaluwarsa]
-    G[Tenant menekan Buka/Tutup Manual] --> H[RPC memverifikasi pemilik tenant]
-    H --> I[Simpan status_buka dan batas jadwal berikutnya]
-    I --> B
+    C -- Tidak --> E{Jadwal tersedia?}
+    E -- Ya --> F[Hitung status menurut waktu Asia/Jakarta, termasuk lintas tengah malam]
+    E -- Tidak --> G[Gunakan status_buka sebagai fallback]
+    F --> H[Update status_buka; Admin menampilkan status efektif]
+    M[Tenant menekan Buka/Tutup Manual] --> N[RPC memverifikasi pemilik tenant]
+    N --> O[Simpan status_buka dan batas override_until berikutnya]
+    O --> B
+    P[Checkout dikirim] --> Q[create-guest-order memvalidasi ulang jadwal WIB, override, atau fallback status_buka]
 ```
 
 ## 4. Admin Flow

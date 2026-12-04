@@ -57,7 +57,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Melihat katalog tenant, lokasi, status buka/tutup, rating, dan kisaran harga yang tersedia.
 - Membuka katalog menu per tenant pada route `/<tenantSlug>`; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
 - Komponen card menampilkan Status Stok `Tersedia`/`Habis`; menu habis diredupkan, kontrol jumlah/add-on dinonaktifkan, dan menu tidak dapat dimasukkan ke keranjang. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca kedua status jika tenant terkait ada; checkout tetap memvalidasi ketersediaan di server.
-- Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; data cart ditampilkan sebagai ringkasan agar pembeli tidak memilih menu ulang.
+- Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; ID menu dibaca dari atribut kartu `data-menu-id` dan data cart ditampilkan sebagai ringkasan. Checkout menolak keranjang yang tidak valid atau tidak cocok dengan tenant; bila keranjang lama masih menyimpan ID/data yang tidak valid, pembeli perlu kembali dan memilih ulang (atau reset keranjang sesi).
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
 - Tiket browser `sikantin_guest_ticket` berlaku 24 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
 - Tanpa tiket tamu yang berlaku, Guest mengisi NIM dan nomor HP/WhatsApp secara manual seperti alur sebelumnya.
@@ -124,13 +124,14 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 ### 7.1 Jadwal Tenant
 
 - `jam_buka` dan `jam_tutup` menggunakan tipe `time` dan zona interpretasi `Asia/Jakarta` (WIB).
+- Input jadwal di Admin `/admin` menggunakan format 24 jam `HH:mm`. Status efektif yang ditampilkan tabel Admin mengikuti `status_buka`, yang dipelihara oleh scheduler; Edge Function `create-guest-order` menghitung ulang status saat checkout memakai waktu `Asia/Jakarta`.
 - Jadwal berulang setiap hari; belum ada konfigurasi hari operasional atau hari libur.
 - Jam buka lebih kecil dari jam tutup berarti rentang pada hari yang sama dengan awal inklusif dan akhir eksklusif.
 - Jam tutup lebih kecil dari jam buka berarti jadwal melintasi tengah malam.
 - Jam yang sama ditolak; kedua kolom harus sama-sama terisi atau sama-sama kosong.
 - `pg_cron` menjalankan sinkronisasi setiap menit. Perubahan status dapat terlambat hingga satu interval scheduler.
 - Override manual disimpan di `override_until` dan dipertahankan hingga batas jadwal buka/tutup berikutnya. Setelah itu scheduler menerapkan status sesuai jadwal.
-- Tanpa jadwal, scheduler tidak memiliki rentang untuk dihitung; tenant tetap dapat mengubah status manual.
+- Tanpa jadwal, `status_buka` menjadi fallback bagi status Admin dan validasi checkout; tenant tetap dapat mengubah status manual.
 - Mengubah jadwal melalui panel admin menghapus override aktif agar konfigurasi terbaru berlaku.
 
 ### 7.2 Order dan Antrean

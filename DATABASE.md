@@ -39,12 +39,12 @@ Profil aplikasi dipasangkan dengan identitas Supabase Auth. User mahasiswa memak
 | `pemilik_id` | `uuid` | ID profil pemilik; dipakai policy pemilik tenant. FK baseline perlu diverifikasi. |
 | `lokasi` | `text` | Lokasi yang ditampilkan di katalog. |
 | `jam_operasional` | `text` | Teks kompatibilitas/tampilan untuk jam kerja lama. |
-| `jam_buka` | `time` | Jadwal otomatis WIB; ditambahkan oleh migration `20261029000007_tenant_operating_hours.sql`. |
-| `jam_tutup` | `time` | Jadwal tutup otomatis WIB; ditambahkan bersama `jam_buka`. |
-| `override_until` | `timestamptz` | Akhir override manual; scheduler tidak menimpa status sebelum waktu ini. |
+| `jam_buka` | `time` | Jadwal otomatis dalam zona `Asia/Jakarta` (WIB), diinput dengan format 24 jam `HH:mm`; ditambahkan oleh migration `20261029000007_tenant_operating_hours.sql`. |
+| `jam_tutup` | `time` | Jadwal tutup dalam zona `Asia/Jakarta` (WIB); lebih awal dari jam buka berarti jadwal lintas tengah malam. |
+| `override_until` | `timestamptz` | Batas waktu override manual; status yang dipilih dipertahankan sampai batas ini, lalu jadwal berlaku kembali. |
 | `no_telepon` | `text` | Kontak tenant; ditambahkan pada migration admin CRUD. |
 | `qris_image_url` | `text` | URL QRIS tenant; definisi core perlu dicocokkan dengan baseline live. |
-| `status_buka` | `boolean` | Status operasional efektif yang dipakai katalog dan validasi checkout. |
+| `status_buka` | `boolean` | Status buka/tutup efektif yang ditampilkan Admin (`/admin`) dan dipakai katalog; juga menjadi fallback jika jadwal belum diatur. Edge Function `create-guest-order` memeriksa ulang status terhadap jadwal, override, dan waktu WIB saat checkout. |
 | `created_at`, `updated_at` | `timestamptz` | Timestamp baseline bila tersedia; verifikasi pada proyek live. |
 
 Skema migration yang tersedia tidak mendefinisikan flag publikasi terpisah seperti `is_active`. Sitemap memakai tenant dengan slug non-kosong yang tersedia di katalog publik. `status_buka` hanya berarti tenant sedang buka atau tutup; tenant tutup tetap memiliki halaman katalog publik.
@@ -54,6 +54,8 @@ Constraint yang dibuat untuk jam operasi:
 - `(jam_buka IS NULL) = (jam_tutup IS NULL)` — keduanya harus diisi atau dikosongkan bersama.
 - `jam_buka IS NULL OR jam_buka <> jam_tutup` — jam buka dan tutup tidak boleh sama.
 - Jam tutup lebih awal daripada jam buka diperbolehkan untuk tenant yang beroperasi melewati tengah malam.
+
+Panel Admin `/admin` menampilkan status efektif `status_buka` dan menyediakan input jadwal 24 jam. Scheduler menjaga status tersebut sesuai jadwal; validasi `create-guest-order` menghitung ulang jadwal dengan zona `Asia/Jakarta` pada saat checkout, termasuk rentang lintas tengah malam, dan menghormati override yang belum kedaluwarsa. Tanpa jadwal, kedua alur menggunakan `status_buka` sebagai fallback.
 
 ### 2.3 `menu_items`
 
