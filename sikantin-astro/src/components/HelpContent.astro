@@ -4,7 +4,7 @@ interface Props {
 }
 
 const { student = false } = Astro.props;
-const returnHref = student ? '/mahasiswa/dashboard' : '/';
+const returnHref = student ? '/mahasiswa-dashboard' : '/';
 const returnLabel = student ? 'Kembali ke Dashboard' : 'Kembali ke beranda';
 ---
 
@@ -28,7 +28,7 @@ const returnLabel = student ? 'Kembali ke Dashboard' : 'Kembali ke beranda';
 		<h2 class="font-extrabold text-slate-900">Bagaimana cara memantau pesanan?</h2>
 		<p class="mt-2 text-sm leading-6 text-slate-600">Gunakan token pesanan di halaman Cek Pesanan. Pesanan yang dibuat saat login juga tersedia di Riwayat Pesanan mahasiswa.</p>
 		<div class="mt-4 flex flex-wrap gap-4">
-			<a href="/mahasiswa/riwayat" class="text-sm font-bold text-blue-700 hover:underline">Riwayat pesanan →</a>
+			<a href="/mahasiswa-riwayat" class="text-sm font-bold text-blue-700 hover:underline">Riwayat pesanan →</a>
 			<a href="/cek-pesanan" class="text-sm font-bold text-blue-700 hover:underline">Cek pesanan →</a>
 		</div>
 	</article>

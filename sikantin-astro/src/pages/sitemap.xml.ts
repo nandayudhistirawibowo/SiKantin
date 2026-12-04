@@ -104,7 +104,7 @@ export const GET: APIRoute = async () => {
 		...tenants
 			.filter((tenant) => typeof tenant.slug === 'string' && tenant.slug.trim())
 			.map((tenant) => ({
-				loc: `${siteUrl}/tenant/${encodeURIComponent(tenant.slug)}`,
+				loc: `${siteUrl}/${encodeURIComponent(tenant.slug)}`,
 				lastmod: formatLastModified(tenant.updated_at),
 			})),
 	];

@@ -1,7 +1,7 @@
 ---
-import Layout from '../../layouts/Layout.astro';
+import Layout from '../layouts/Layout.astro';
 import { Image } from 'astro:assets';
-import logo from '../../assets/logo-uym.png';
+import logo from '../assets/logo-uym.png';
 ---
 
 <Layout title="Login Mahasiswa" themeColor="#172b40" bodyClass="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8 text-white" noIndex>
@@ -36,7 +36,7 @@ import logo from '../../assets/logo-uym.png';
 
 	<script>
 		// @ts-nocheck
-		import { db } from '../../scripts/supabase.js';
+		import { db } from '../scripts/supabase.js';
 
 		document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
 			const input = toggle.parentElement.querySelector('input');
@@ -95,7 +95,7 @@ import logo from '../../assets/logo-uym.png';
 					window.location.assign('/profile?change_password=1');
 					return;
 				}
-				window.location.assign('/mahasiswa/dashboard');
+				window.location.assign('/mahasiswa-dashboard');
 			} catch (error) {
 				const errorMessage = error instanceof Error ? error.message : String(error);
 				showMessage(errorMessage, true);

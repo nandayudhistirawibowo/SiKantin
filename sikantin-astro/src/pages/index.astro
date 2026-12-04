@@ -92,11 +92,11 @@ tenantRatings?.forEach((rating) => {
 					<span data-theme-toggle-slot class="contents"></span>
 				</div>
 				<div id="catalogLinks" class="catalog-links">
-					<a href="/mahasiswa/login" class="rounded-full bg-emerald-400 px-4 py-2 text-emerald-950 transition hover:bg-emerald-300">Login Mahasiswa</a>
+					<a href="/mahasiswa-login" class="rounded-full bg-emerald-400 px-4 py-2 text-emerald-950 transition hover:bg-emerald-300">Login Mahasiswa</a>
 					<a href="/cek-pesanan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Cek Pesanan</a>
 					<a href="/bantuan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Pusat Bantuan</a>
 					<a href="/ambil-tiket-tamu" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Buat Tiket Tamu</a>
-					<a href="/tenant/login" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Login Tenant</a>
+					<a href="/tenant-login" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Login Tenant</a>
 				</div>
 			</nav>
 		</header>
@@ -139,7 +139,7 @@ tenantRatings?.forEach((rating) => {
 					<ul class="tenant-directory-list grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 						{tenants.map((tenant) => (
 							<li>
-								<a href={`/tenant/${encodeURIComponent(tenant.slug)}`} class="tenant-directory-link flex min-h-14 items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition hover:bg-white/10">
+								<a href={`/${encodeURIComponent(tenant.slug)}`} class="tenant-directory-link flex min-h-14 items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition hover:bg-white/10">
 									<span class="min-w-0 truncate text-sm font-bold">{tenant.nama_tenant}</span>
 									<span data-tenant-status-indicator={tenant.id} class:list={['tenant-directory-status shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', tenant.status_buka ? 'bg-emerald-500 text-white' : 'bg-slate-600 text-slate-100']}>{tenant.status_buka ? 'Buka' : 'Tutup'}</span>
 								</a>
@@ -174,7 +174,7 @@ tenantRatings?.forEach((rating) => {
 									data-tenant-open={tenant.status_buka ? 'true' : 'false'}
 									class="tenant-card glass ui-enter flex min-h-80 flex-col overflow-hidden rounded-3xl shadow-xl hover:border-sky-200/30"
 								>
-									<a href={`/tenant/${encodeURIComponent(tenant.slug)}`} class="tenant-card-cover group relative block aspect-video overflow-hidden" aria-label={`Lihat menu ${tenant.nama_tenant}`}>
+									<a href={`/${encodeURIComponent(tenant.slug)}`} class="tenant-card-cover group relative block aspect-video overflow-hidden" aria-label={`Lihat menu ${tenant.nama_tenant}`}>
 										{coverImageByTenant.get(tenant.id) ? (
 											<img src={coverImageByTenant.get(tenant.id)} alt="" width="640" height="360" loading="lazy" data-fallback-on-error class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
 										) : (
@@ -212,7 +212,7 @@ tenantRatings?.forEach((rating) => {
 											})()}
 											{cheapestPriceByTenant.has(tenant.id) && <span class="whitespace-nowrap text-emerald-300">Mulai Rp {cheapestPriceByTenant.get(tenant.id).toLocaleString('id-ID')}</span>}
 										</div>
-										<a href={`/tenant/${encodeURIComponent(tenant.slug)}`} class="arrow-action mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-emerald-950 shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-300">
+										<a href={`/${encodeURIComponent(tenant.slug)}`} class="arrow-action mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-emerald-950 shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-300">
 											Pesan Sekarang <span class="arrow-icon" aria-hidden="true">→</span>
 										</a>
 									</div>

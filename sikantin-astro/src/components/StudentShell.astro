@@ -17,7 +17,7 @@ const { title, profileInSidebar = false } = Astro.props;
 		<button id="studentSidebarBackdrop" type="button" aria-label="Tutup menu" class="fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-sm md:hidden"></button>
 		<aside id="studentSidebar" class="fixed inset-y-0 left-0 z-50 hidden w-72 student-sidebar-closed flex-col border-r border-slate-200 bg-white p-5 shadow-xl md:sticky md:top-0 md:flex md:h-screen md:shadow-none">
 			<div class="flex items-center justify-between gap-3">
-				<a href="/mahasiswa/dashboard" class="flex items-center gap-3">
+				<a href="/mahasiswa-dashboard" class="flex items-center gap-3">
 					<span class="block h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-white dark:border-slate-700">
 						<Image src={logo} alt="" width={44} height={44} format="webp" loading="eager" class="h-full w-full rounded-full object-cover" />
 					</span>
@@ -49,19 +49,22 @@ const { title, profileInSidebar = false } = Astro.props;
 
 			<p class="mb-2 mt-9 px-3 text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-400">Menu utama</p>
 			<nav class="space-y-1" aria-label="Navigasi mahasiswa">
-				<a data-student-nav href="/mahasiswa/dashboard" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+				<a data-student-nav href="/mahasiswa-dashboard" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
 					<span aria-hidden="true">⌂</span> Beranda
 				</a>
-				<a data-student-nav href="/mahasiswa/dashboard#dashboardTenantHeading" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+				<a data-student-nav href="/mahasiswa-dashboard#dashboardTenantHeading" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
 					<span aria-hidden="true">⌕</span> Katalog
 				</a>
-				<a data-student-nav href="/mahasiswa/riwayat" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+				<a data-student-nav href="/mahasiswa-status-pesanan" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
 					<span aria-hidden="true">◷</span> Status Pesanan
 				</a>
-				<a data-student-nav href="/mahasiswa/favorit" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+				<a data-student-nav href="/mahasiswa-riwayat" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+					<span aria-hidden="true">▤</span> Riwayat Pesanan
+				</a>
+				<a data-student-nav href="/mahasiswa-favorit" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
 					<span aria-hidden="true">♡</span> Favorit
 				</a>
-				<a data-student-nav href="/mahasiswa/bantuan" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
+				<a data-student-nav href="/mahasiswa-pusat-bantuan" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-600 transition hover:bg-blue-50 hover:text-blue-800">
 					<span aria-hidden="true">?</span> Bantuan
 				</a>
 			</nav>
@@ -271,7 +274,7 @@ const { title, profileInSidebar = false } = Astro.props;
 				return;
 			}
 			if (!session) {
-				window.location.replace(`/mahasiswa/login?redirect=${encodeURIComponent(window.location.pathname)}`);
+				window.location.replace(`/mahasiswa-login?redirect=${encodeURIComponent(window.location.pathname)}`);
 				return;
 			}
 			const { data: profile, error: profileError } = await db

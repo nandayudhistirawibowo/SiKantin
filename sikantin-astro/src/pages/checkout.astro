@@ -49,7 +49,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       </a>
       <div class="flex items-center gap-2">
         <span data-theme-toggle-slot class="contents"></span>
-        <a id="checkoutBackButton" href={tenant ? `/tenant/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span>Kembali</a>
+        <a id="checkoutBackButton" href={tenant ? `/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span>Kembali</a>
       </div>
     </div>
   </header>
@@ -95,7 +95,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
             <span>Total pembayaran</span>
             <span id="checkoutTotal">Rp 0</span>
           </div>
-          <a href={`/tenant/${encodeURIComponent(tenant.slug)}`} class="mt-5 inline-flex text-sm font-bold text-blue-800 hover:underline dark:text-blue-300">← Ubah pilihan menu</a>
+          <a href={`/${encodeURIComponent(tenant.slug)}`} class="mt-5 inline-flex text-sm font-bold text-blue-800 hover:underline dark:text-blue-300">← Ubah pilihan menu</a>
         </section>
 
         <form id="guestCheckoutForm" class="space-y-5">
@@ -375,7 +375,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       updateOrderTypeUI();
 
       try {
-        if (sessionStorage.getItem(referrerStorageKey) !== '/mahasiswa/dashboard') {
+        if (sessionStorage.getItem(referrerStorageKey) !== '/mahasiswa-dashboard') {
           sessionStorage.setItem(referrerStorageKey, '/');
         }
       } catch (error) {
@@ -547,7 +547,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       }
 
       function showGuestCheckoutPrompt() {
-        studentCheckoutInfo.innerHTML = 'Login untuk checkout lebih cepat. <a href="/mahasiswa/login" class="font-extrabold underline">Login Mahasiswa</a>';
+        studentCheckoutInfo.innerHTML = 'Login untuk checkout lebih cepat. <a href="/mahasiswa-login" class="font-extrabold underline">Login Mahasiswa</a>';
         studentCheckoutInfo.classList.remove('hidden');
         renderCheckoutIdentity();
       }

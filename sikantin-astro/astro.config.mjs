@@ -14,7 +14,7 @@ export default defineConfig({
 		'/profile.html': '/profile',
 		'/admin-dashboard.html': '/admin-dashboard',
 		'/tenant-dashboard.html': '/tenant-dashboard',
-		'/tenant-login.html': '/tenant/login',
+		'/tenant-login.html': '/tenant-login',
 	},
 	vite: {
 		plugins: [tailwindcss()],

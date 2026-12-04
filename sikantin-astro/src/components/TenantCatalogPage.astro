@@ -5,11 +5,11 @@ import { supabaseServer } from '../lib/supabase-server.js';
 import '../styles/tenant-guest.css';
 
 interface Props {
-  slug: string;
+  tenantSlug: string;
   student?: boolean;
 }
 
-const { slug, student = false } = Astro.props;
+const { tenantSlug, student = false } = Astro.props;
 function isTenantOpen(value: unknown): boolean {
   if (value === true || value === 1) return true;
   if (typeof value !== 'string') return false;
@@ -19,7 +19,7 @@ function isTenantOpen(value: unknown): boolean {
 const { data: tenantRow, error: tenantError } = await supabaseServer
   .from('tenants')
   .select('id, nama_tenant, slug, lokasi, jam_operasional, status_buka, qris_image_url')
-  .eq('slug', slug)
+  .eq('slug', tenantSlug)
   .maybeSingle();
 const tenant = tenantRow
   ? { ...tenantRow, status_buka: isTenantOpen(tenantRow.status_buka) }
@@ -41,9 +41,8 @@ const [
   ? await Promise.all([
       supabaseServer
         .from('menu_items')
-        .select('id, nama_menu, kategori, harga, foto_url, waktu_persiapan, add_ons')
+        .select('id, nama_menu, kategori, harga, foto_url, waktu_persiapan, tersedia, add_ons')
         .eq('tenant_id', tenant.id)
-        .eq('tersedia', true)
         .order('nama_menu'),
       supabaseServer.rpc('get_public_tenant_ratings', { p_tenant_id: tenant.id }),
     ])
@@ -77,7 +76,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     ]}>
       <h1 class="text-3xl font-black">{tenantError ? 'Tenant gagal dimuat' : 'Tenant tidak ditemukan'}</h1>
       <p class="mt-3 text-blue-100/70">{tenantError ? 'Coba muat ulang halaman beberapa saat lagi.' : 'Link tenant mungkin sudah berubah atau tidak tersedia.'}</p>
-      <a href={student ? '/mahasiswa/dashboard' : '/'} class="arrow-action arrow-left mt-7 inline-flex rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-500"><span class="arrow-icon" aria-hidden="true">←</span>{student ? 'Kembali ke Dashboard' : 'Kembali ke daftar kantin'}</a>
+      <a href={student ? '/mahasiswa-dashboard' : '/'} class="arrow-action arrow-left mt-7 inline-flex rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-500"><span class="arrow-icon" aria-hidden="true">←</span>{student ? 'Kembali ke Dashboard' : 'Kembali ke daftar kantin'}</a>
     </main>
   ) : (
     <main
@@ -88,7 +87,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
       ]}
     >
       <section class="tenant-menu-hero relative overflow-hidden rounded-3xl border border-white/10 p-6 text-white shadow-xl sm:p-8">
-        <a href={student ? '/mahasiswa/dashboard' : '/'} class="text-sm font-bold text-blue-200 hover:text-white">{student ? '← Kembali ke Dashboard' : '← Semua kantin'}</a>
+        <a href={student ? '/mahasiswa-dashboard' : '/'} class="text-sm font-bold text-blue-200 hover:text-white">{student ? '← Kembali ke Dashboard' : '← Semua kantin'}</a>
         <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p class="text-xs font-bold uppercase tracking-[0.2em] text-blue-200">Menu kantin</p>
@@ -154,6 +153,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                     data-menu-category={(item.kategori || 'Menu kantin').trim().toLowerCase()}
                     data-menu-search={`${item.nama_menu} ${item.kategori || 'Menu kantin'}`.toLowerCase()}
                     data-menu-price={item.harga}
+                    data-menu-available={item.tersedia ? 'true' : 'false'}
                   >
                     <div class="menu-photo-frame relative aspect-[4/3] overflow-hidden">
                       {item.foto_url ? (
@@ -164,7 +164,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                           height="480"
                           loading="lazy"
                           data-fallback-on-error
-                          class="menu-photo absolute inset-0 h-full w-full bg-slate-100 object-cover transition duration-500 group-hover:scale-105"
+                          class:list={['menu-photo absolute inset-0 h-full w-full bg-slate-100 object-cover transition duration-500 group-hover:scale-105', !item.tersedia && 'grayscale opacity-60']}
                         />
                       ) : (
                         <Image
@@ -174,11 +174,17 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                           height={480}
                           format="webp"
                           loading="lazy"
-                          class="menu-photo absolute inset-0 h-full w-full bg-slate-100 object-cover transition duration-500 group-hover:scale-105"
+                          class:list={['menu-photo absolute inset-0 h-full w-full bg-slate-100 object-cover transition duration-500 group-hover:scale-105', !item.tersedia && 'grayscale opacity-60']}
                         />
                       )}
                       <span class="menu-category-badge absolute left-3 top-3 rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-sm backdrop-blur">
                         {item.kategori || 'Menu kantin'}
+                      </span>
+                      <span class:list={[
+                        'absolute right-3 top-3 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-sm',
+                        item.tersedia ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
+                      ]}>
+                        {item.tersedia ? 'Tersedia' : 'Habis'}
                       </span>
                     </div>
                     <div class="p-5">
@@ -205,7 +211,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                                     data-addon-id={addon.id}
                                     data-addon-name={addon.name}
                                     data-addon-price={addon.price}
-                                    disabled={!tenant.status_buka}
+                                    disabled={!tenant.status_buka || !item.tersedia}
                                     class="h-4 w-4 rounded accent-blue-700"
                                   />
                                   <span>{addon.name}</span>
@@ -225,7 +231,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                             type="button"
                             data-quantity-decrement
                             aria-label={`Kurangi ${item.nama_menu}`}
-                            disabled={!tenant.status_buka}
+                            disabled={!tenant.status_buka || !item.tersedia}
                             class="menu-quantity-button"
                           >−</button>
                           <output data-quantity-value aria-live="polite" class="min-w-5 text-center text-sm font-extrabold text-slate-900">0</output>
@@ -233,7 +239,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                             type="button"
                             data-quantity-increment
                             aria-label={`Tambah ${item.nama_menu}`}
-                            disabled={!tenant.status_buka}
+                            disabled={!tenant.status_buka || !item.tersedia}
                             class="menu-quantity-button"
                           >+</button>
                         </div>
@@ -483,16 +489,18 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
 
     function updateCardQuantity(card) {
       const menu = getMenuFromCard(card);
+      const menuAvailable = card.dataset.menuAvailable === 'true';
       const key = getCartKey(menu, getSelectedAddons(card));
       const quantity = guestCart.get(key)?.quantity || 0;
       const decrement = card.querySelector('[data-quantity-decrement]');
       const increment = card.querySelector('[data-quantity-increment]');
       card.querySelector('[data-quantity-value]').textContent = String(quantity);
-      decrement.disabled = !tenantIsOpen || quantity === 0;
-      increment.disabled = !tenantIsOpen || quantity >= 50;
+      decrement.disabled = !tenantIsOpen || !menuAvailable || quantity === 0;
+      increment.disabled = !tenantIsOpen || !menuAvailable || quantity >= 50;
     }
 
     function changeCardQuantity(card, change) {
+      if (card.dataset.menuAvailable !== 'true') return;
       const menu = getMenuFromCard(card);
       const selectedAddons = getSelectedAddons(card);
       const key = getCartKey(menu, selectedAddons);
@@ -533,8 +541,8 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
         }));
         const storedReferrer = sessionStorage.getItem('referrer');
         if (checkoutContext.dataset.studentCatalog === 'true') {
-          sessionStorage.setItem('referrer', '/mahasiswa/dashboard');
-        } else if (storedReferrer !== '/mahasiswa/dashboard') {
+          sessionStorage.setItem('referrer', '/mahasiswa-dashboard');
+        } else if (storedReferrer !== '/mahasiswa-dashboard') {
           sessionStorage.setItem('referrer', window.location.pathname);
         }
         window.location.href = `/checkout?tenant=${encodeURIComponent(tenantSlug)}`;

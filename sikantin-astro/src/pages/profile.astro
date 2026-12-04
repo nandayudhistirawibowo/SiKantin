@@ -9,7 +9,7 @@ import '../styles/profile.css';
 
 <header class="site-header border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-            <a href="/mahasiswa/dashboard" id="backLink" class="arrow-action arrow-left arrow-before text-sm font-bold text-blue-700 hover:underline">Kembali ke Dashboard</a>
+            <a href="/mahasiswa-dashboard" id="backLink" class="arrow-action arrow-left arrow-before text-sm font-bold text-blue-700 hover:underline">Kembali ke Dashboard</a>
         <div class="flex items-center gap-3">
             <span data-theme-toggle-slot class="contents"></span>
         </div>
@@ -162,7 +162,7 @@ import '../styles/profile.css';
             const backLink = document.getElementById('backLink');
             const nameInput = document.getElementById('nama');
             if (profile.peran === 'mahasiswa') {
-                dashboardPath = '/mahasiswa/dashboard';
+                dashboardPath = '/mahasiswa-dashboard';
                 backLink.href = dashboardPath;
                 backLink.textContent = 'Kembali ke Dashboard';
                 document.getElementById('studentIdentityHelp').classList.remove('hidden');
@@ -197,10 +197,10 @@ import '../styles/profile.css';
                 if (tenantError) {
                     showMessage(`Gagal memuat tautan dashboard tenant: ${tenantError.message}`, true);
                 } else if (tenant?.slug) {
-                    backLink.href = `/tenant/${encodeURIComponent(tenant.slug)}/dashboard`;
+                    backLink.href = '/tenant-dashboard';
                     backLink.textContent = 'Kembali ke dashboard tenant';
                 } else {
-                    backLink.href = '/tenant/login';
+                    backLink.href = '/tenant-login';
                     backLink.textContent = 'Kembali ke login tenant';
                 }
             } else if (profile.peran === 'admin') {

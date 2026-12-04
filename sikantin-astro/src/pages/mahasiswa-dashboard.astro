@@ -1,5 +1,5 @@
 ---
-import StudentShell from '../../components/StudentShell.astro';
+import StudentShell from '../components/StudentShell.astro';
 ---
 
 <StudentShell title="Dashboard Mahasiswa" profileInSidebar>
@@ -16,7 +16,7 @@ import StudentShell from '../../components/StudentShell.astro';
 				<p class="text-xs font-extrabold uppercase tracking-wide text-blue-700">Aktivitas</p>
 				<h2 id="dashboardRecentOrdersHeading" class="mt-1 text-lg font-black text-slate-900">Riwayat Pesanan Terakhir</h2>
 			</div>
-			<a href="/mahasiswa/riwayat" class="text-sm font-bold text-blue-700 hover:underline">Lihat semua →</a>
+			<a href="/mahasiswa-status-pesanan" class="text-sm font-bold text-blue-700 hover:underline">Lihat semua →</a>
 		</div>
 		<p id="dashboardOrdersMessage" role="status" aria-live="polite" class="mt-3 hidden text-sm text-slate-500"></p>
 		<div id="dashboardRecentOrders" class="mt-3 grid gap-3 md:grid-cols-3">
@@ -41,7 +41,7 @@ import StudentShell from '../../components/StudentShell.astro';
 
 	<script>
 		// @ts-nocheck
-		import { db } from '../../scripts/supabase.js';
+		import { db } from '../scripts/supabase.js';
 
 		const grid = document.getElementById('dashboardTenantGrid');
 		const message = document.getElementById('dashboardTenantMessage');
@@ -67,10 +67,15 @@ import StudentShell from '../../components/StudentShell.astro';
 			if (!link) return;
 			const destination = new URL(link.href, window.location.origin);
 			if (destination.origin !== window.location.origin) return;
+			const isTenantCatalogPath = tenants.some((tenant) => (
+				destination.pathname === `/${encodeURIComponent(tenant.slug)}`
+			));
+			const isStudentCatalogPath = /^\/mahasiswa-katalog\/[^/]+\/?$/.test(destination.pathname);
 			if ((destination.pathname === '/' && destination.hash === '#daftar-tenant')
-				|| /^\/(?:tenant|mahasiswa\/katalog)\/[^/]+\/?$/.test(destination.pathname)) {
+				|| isTenantCatalogPath
+				|| isStudentCatalogPath) {
 				try {
-					sessionStorage.setItem('referrer', '/mahasiswa/dashboard');
+					sessionStorage.setItem('referrer', '/mahasiswa-dashboard');
 				} catch (error) {
 					console.warn('Asal pemesanan dari dashboard tidak dapat disimpan:', error);
 				}
@@ -125,9 +130,9 @@ import StudentShell from '../../components/StudentShell.astro';
 		});
 		const catalogNavLink = document.querySelector('[data-student-nav][href*="#dashboardTenantHeading"]');
 		catalogNavLink?.addEventListener('click', (event) => {
-			if (window.location.pathname !== '/mahasiswa/dashboard') return;
+			if (window.location.pathname !== '/mahasiswa-dashboard') return;
 			event.preventDefault();
-			history.replaceState(null, '', '/mahasiswa/dashboard#dashboardTenantHeading');
+			history.replaceState(null, '', '/mahasiswa-dashboard#dashboardTenantHeading');
 			document.querySelectorAll('[data-student-nav]').forEach((link) => {
 				link.classList.remove('bg-blue-50', 'text-blue-800');
 				link.removeAttribute('aria-current');
@@ -199,7 +204,7 @@ import StudentShell from '../../components/StudentShell.astro';
 			});
 			top.append(details, favoriteButton);
 			const visit = document.createElement('a');
-			visit.href = `/mahasiswa/katalog/${encodeURIComponent(tenant.slug)}`;
+			visit.href = `/mahasiswa-katalog/${encodeURIComponent(tenant.slug)}`;
 			visit.className = 'arrow-action arrow-after mt-5 flex items-center justify-center rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-blue-800';
 			visit.textContent = 'Lihat menu & pesan';
 			card.append(top, visit);
