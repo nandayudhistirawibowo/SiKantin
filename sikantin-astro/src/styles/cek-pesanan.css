@@ -16,6 +16,7 @@
 }
 .order-progress[data-state="cooking"] .order-status-illustration { color: #ea580c; }
 .order-progress[data-state="ready"] .order-status-illustration { color: #0284c7; }
+.order-progress[data-state="ready-delivery"] .order-status-illustration { color: #0284c7; }
 .order-progress[data-state="done"] .order-status-illustration { color: #059669; }
 .status-illustration {
 	width: 6rem;

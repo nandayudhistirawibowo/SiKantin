@@ -383,7 +383,7 @@ import '../styles/cek-pesanan.css';
 						step: 3,
 						illustration: orderType === 'antar' ? 'ready-delivery' : 'ready',
 						percent: 75,
-						message: orderType === 'antar' ? 'Pesanan sedang diantar ke lokasi Anda.' : 'Pesanan siap diambil di tenant.',
+						message: orderType === 'antar' ? 'Pesanan segera diantar ke alamat tujuan.' : 'Pesanan siap diambil di tenant.',
 					}
 					: ['dimasak', 'diproses'].includes(normalizedStatus)
 						? { step: 2, illustration: 'cooking', percent: 50, message: 'Pesanan sedang dimasak.' }
@@ -442,7 +442,10 @@ import '../styles/cek-pesanan.css';
 				}]);
 			}
 			const status = document.getElementById('orderStatus');
-			status.textContent = order.status === 'Siap diambil' && order.tipe_pesanan === 'antar'
+			const normalizedOrderStatus = typeof order.status === 'string'
+				? order.status.trim().toLocaleLowerCase('id-ID')
+				: '';
+			status.textContent = normalizedOrderStatus === 'siap diambil' && isDelivery
 				? 'Segera Diantar'
 				: order.status;
 			status.className = `rounded-full px-3 py-1.5 text-sm font-extrabold ${

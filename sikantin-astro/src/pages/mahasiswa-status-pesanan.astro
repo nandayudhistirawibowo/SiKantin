@@ -103,9 +103,28 @@ import StudentShell from '../components/StudentShell.astro';
 			date.textContent = new Date(order.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 			identity.append(number, tenant, date);
 			const status = document.createElement('span');
-			status.className = 'rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800';
+			status.className = 'inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800';
 			status.dataset.orderStatus = '';
-			status.textContent = order.status || 'Status tidak tersedia';
+			const isReadyForDelivery = order.tipe_pesanan === 'antar'
+				&& typeof order.status === 'string'
+				&& order.status.trim().toLocaleLowerCase('id-ID') === 'siap diambil';
+			if (isReadyForDelivery) {
+				const deliveryIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+				deliveryIcon.setAttribute('viewBox', '0 0 24 24');
+				deliveryIcon.setAttribute('fill', 'none');
+				deliveryIcon.setAttribute('stroke', 'currentColor');
+				deliveryIcon.setAttribute('stroke-width', '1.8');
+				deliveryIcon.setAttribute('stroke-linecap', 'round');
+				deliveryIcon.setAttribute('stroke-linejoin', 'round');
+				deliveryIcon.setAttribute('aria-hidden', 'true');
+				deliveryIcon.setAttribute('class', 'h-4 w-4');
+				deliveryIcon.innerHTML = '<circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h6l3-7h3l2 7M14 17.5l-3-7H8m6 0h3"/><rect x="15" y="4" width="6" height="5" rx="1"/>';
+				const statusText = document.createElement('span');
+				statusText.textContent = 'Segera Diantar';
+				status.append(deliveryIcon, statusText);
+			} else {
+				status.textContent = order.status || 'Status tidak tersedia';
+			}
 			header.append(identity, status);
 
 			const items = document.createElement('ul');
@@ -169,7 +188,7 @@ import StudentShell from '../components/StudentShell.astro';
 		async function refreshOrderHistory() {
 			const { data, error } = await db
 				.from('orders')
-				.select('id, nomor_pesanan, nomor_antrean, token_pesanan, status, total, created_at, tenants(nama_tenant), order_items(nama_menu, jumlah, subtotal)')
+				.select('id, nomor_pesanan, nomor_antrean, token_pesanan, status, tipe_pesanan, total, created_at, tenants(nama_tenant), order_items(nama_menu, jumlah, subtotal)')
 				.eq('mahasiswa_id', studentId)
 				.order('created_at', { ascending: false });
 			if (error) throw new Error(`Riwayat pesanan gagal dimuat: ${error.message}`);
