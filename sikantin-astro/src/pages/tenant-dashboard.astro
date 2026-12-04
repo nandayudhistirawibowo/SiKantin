@@ -100,7 +100,39 @@ import '../styles/tenant-dashboard.css';
             </button>
             <button type="button" class="tenant-tab" data-tenant-panel="menu"><span aria-hidden="true">♨</span> Menu saya</button>
             <button type="button" class="tenant-tab" data-tenant-panel="history"><span aria-hidden="true">◷</span> Riwayat Pesanan</button>
+            <button type="button" class="tenant-tab" data-tenant-panel="profile"><span aria-hidden="true">⚙</span> Profil Toko</button>
         </nav>
+
+        <section id="tenantProfilePanel" class="tenant-panel hidden">
+            <div class="tenant-panel-heading">
+                <div><h2 class="text-lg font-extrabold text-slate-900">Profil Toko</h2><p class="mt-1 text-sm text-slate-500">Informasi kantin dan foto cover yang tampil di katalog publik.</p></div>
+            </div>
+            <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                <dl class="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                    <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Nama Toko</dt><dd id="tenantProfileName" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+                    <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Lokasi</dt><dd id="tenantProfileLocation" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+                    <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:col-span-2 lg:col-span-1"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Jam Operasional</dt><dd id="tenantProfileHours" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+                </dl>
+                <form id="tenantCoverForm" class="space-y-4">
+                    <p id="tenantCoverMessage" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm"></p>
+                    <div class="relative aspect-video overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                        <div id="tenantCoverPlaceholder" class="absolute inset-0 grid place-items-center overflow-hidden bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 text-white">
+                            <span class="absolute -left-5 -top-8 text-8xl opacity-30" aria-hidden="true">🍱</span>
+                            <span class="absolute -bottom-10 -right-4 text-8xl opacity-30" aria-hidden="true">🥤</span>
+                            <span class="relative rounded-2xl border border-white/30 bg-white/15 px-5 py-3 text-center text-lg font-extrabold shadow-lg backdrop-blur">Cover Toko</span>
+                        </div>
+                        <img id="tenantCoverPreview" hidden class="absolute inset-0 h-full w-full object-cover" alt="Pratinjau foto cover toko">
+                    </div>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantCoverFile">Foto Cover Tenant
+                        <input id="tenantCoverFile" name="foto_cover" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-blue-200">
+                        <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">PNG, JPEG, atau WebP, maksimal 5 MB.</span>
+                    </label>
+                    <div class="flex justify-end">
+                        <button id="saveTenantCoverButton" type="submit" disabled class="tenant-order-action min-h-11 px-5 disabled:cursor-wait disabled:opacity-60">Simpan Foto Cover</button>
+                    </div>
+                </form>
+            </div>
+        </section>
 
         <section id="tenantOrdersPanel" class="tenant-panel">
             <div class="tenant-panel-heading">
@@ -214,6 +246,9 @@ import '../styles/tenant-dashboard.css';
         notificationSound.preload = 'auto';
         let notificationSoundEnabled = false;
         let activeTenantId;
+        let activeTenantOwnerId;
+        let activeTenantCoverUrl = null;
+        let tenantCoverPreviewObjectUrl = null;
         let tenantIsOpen = false;
         let tenantMenuItems = [];
         let tenantOrders = [];
@@ -512,11 +547,148 @@ import '../styles/tenant-dashboard.css';
             document.getElementById('tenantOrdersPanel').classList.toggle('hidden', panel !== 'orders');
             document.getElementById('tenantMenuPanel').classList.toggle('hidden', panel !== 'menu');
             document.getElementById('tenantHistoryPanel').classList.toggle('hidden', panel !== 'history');
+            document.getElementById('tenantProfilePanel').classList.toggle('hidden', panel !== 'profile');
             document.querySelectorAll('[data-tenant-panel]').forEach((tab) => {
                 tab.classList.toggle('is-active', tab.dataset.tenantPanel === panel);
             });
             document.getElementById('tenantDashboardTabs').classList.remove('is-open');
             document.getElementById('tenantDashboardMenuButton').setAttribute('aria-expanded', 'false');
+        }
+
+        function setTenantCoverPreview(url) {
+            const preview = document.getElementById('tenantCoverPreview');
+            const placeholder = document.getElementById('tenantCoverPlaceholder');
+            preview.hidden = !url;
+            placeholder.hidden = Boolean(url);
+            if (url) preview.src = url;
+            else preview.removeAttribute('src');
+        }
+
+        function setTenantCoverMessage(text, isError = false) {
+            const coverMessage = document.getElementById('tenantCoverMessage');
+            coverMessage.textContent = text;
+            coverMessage.className = `rounded-xl p-3 text-sm ${isError
+                ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200'
+                : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-200'}`;
+        }
+
+        function clearTenantCoverMessage() {
+            const coverMessage = document.getElementById('tenantCoverMessage');
+            coverMessage.textContent = '';
+            coverMessage.className = 'hidden rounded-xl p-3 text-sm';
+        }
+
+        function validateTenantCoverPhoto(file) {
+            if (!file) throw new Error('Pilih foto cover terlebih dahulu.');
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                throw new Error('Gunakan foto PNG, JPEG, atau WebP.');
+            }
+            if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran foto maksimal 5 MB.');
+        }
+
+        function getOwnedTenantCoverPath(imageUrl) {
+            if (typeof imageUrl !== 'string' || !imageUrl || !activeTenantId) return null;
+            let url;
+            try {
+                url = new URL(imageUrl);
+            } catch {
+                return null;
+            }
+            const marker = '/storage/v1/object/public/tenant-covers/';
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex < 0) return null;
+            let path;
+            try {
+                path = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+            } catch {
+                return null;
+            }
+            return path.startsWith(`${activeTenantId}-`) ? path : null;
+        }
+
+        async function removeTenantCoverPath(path) {
+            const { error } = await db.storage.from('tenant-covers').remove([path]);
+            return error ? `Gagal membersihkan foto cover: ${error.message}` : null;
+        }
+
+        async function saveTenantCover(event) {
+            event.preventDefault();
+            clearTenantCoverMessage();
+            const file = document.getElementById('tenantCoverFile').files?.[0] || null;
+            const submitButton = document.getElementById('saveTenantCoverButton');
+            let uploadedPath = null;
+            submitButton.disabled = true;
+            submitButton.textContent = 'Mengunggah...';
+            try {
+                if (!activeTenantId || !activeTenantOwnerId) {
+                    throw new Error('Data tenant belum siap. Muat ulang dashboard lalu coba lagi.');
+                }
+                validateTenantCoverPhoto(file);
+                const extension = {
+                    'image/png': 'png',
+                    'image/jpeg': 'jpg',
+                    'image/webp': 'webp'
+                }[file.type];
+                const destinationPath = `${activeTenantId}-${Date.now()}.${extension}`;
+
+                const { data: uploadData, error: uploadError } = await db.storage
+                    .from('tenant-covers')
+                    .upload(destinationPath, file, {
+                        cacheControl: '3600',
+                        contentType: file.type,
+                        upsert: false
+                    });
+                if (uploadError) throw new Error(`Foto cover gagal diunggah: ${uploadError.message}`);
+                if (!uploadData?.path) throw new Error('Foto cover berhasil diunggah tetapi lokasinya tidak diterima.');
+                uploadedPath = uploadData.path;
+
+                const { data: publicData } = db.storage.from('tenant-covers').getPublicUrl(uploadData.path);
+                if (!publicData?.publicUrl) throw new Error('URL publik foto cover tidak tersedia.');
+
+                const { data: updatedTenant, error: updateError } = await db
+                    .from('tenants')
+                    .update({ foto_url: publicData.publicUrl })
+                    .eq('id', activeTenantId)
+                    .eq('pemilik_id', activeTenantOwnerId)
+                    .select('id')
+                    .maybeSingle();
+                if (updateError) throw new Error(`Foto cover gagal disimpan: ${updateError.message}`);
+                if (!updatedTenant?.id) throw new Error('Tenant tidak ditemukan atau tidak dapat diperbarui oleh akun ini.');
+
+                const previousPath = getOwnedTenantCoverPath(activeTenantCoverUrl);
+                activeTenantCoverUrl = publicData.publicUrl;
+                setTenantCoverPreview(activeTenantCoverUrl);
+                document.getElementById('tenantCoverFile').value = '';
+                if (tenantCoverPreviewObjectUrl) URL.revokeObjectURL(tenantCoverPreviewObjectUrl);
+                tenantCoverPreviewObjectUrl = null;
+
+                let cleanupMessage = null;
+                if (previousPath && previousPath !== uploadedPath) {
+                    try {
+                        cleanupMessage = await removeTenantCoverPath(previousPath);
+                    } catch (error) {
+                        cleanupMessage = `Foto cover tersimpan, tetapi cover lama gagal dibersihkan: ${error.message || error}`;
+                    }
+                }
+                setTenantCoverMessage(
+                    cleanupMessage ? `Foto cover berhasil diperbarui. ${cleanupMessage}` : 'Foto cover berhasil diperbarui.',
+                    Boolean(cleanupMessage)
+                );
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan foto cover.';
+                let cleanupMessage = null;
+                if (uploadedPath) {
+                    try {
+                        cleanupMessage = await removeTenantCoverPath(uploadedPath);
+                    } catch (cleanupError) {
+                        cleanupMessage = `Foto cover baru gagal dibersihkan: ${cleanupError.message || cleanupError}`;
+                    }
+                }
+                setTenantCoverMessage([errorMessage, cleanupMessage].filter(Boolean).join(' '), true);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Simpan Foto Cover';
+            }
         }
 
         function formatOrderDate(value) {
@@ -1482,7 +1654,7 @@ import '../styles/tenant-dashboard.css';
             }
             const { data: tenant, error: tenantError } = await db
                 .from('tenants')
-                .select('id, nama_tenant, slug, status_buka, jam_buka, jam_tutup, override_until')
+                .select('id, nama_tenant, slug, lokasi, jam_operasional, foto_url, status_buka, jam_buka, jam_tutup, override_until')
                 .eq('pemilik_id', session.user.id)
                 .maybeSingle();
             if (tenantError) {
@@ -1511,8 +1683,15 @@ import '../styles/tenant-dashboard.css';
                 return;
             }
             activeTenantId = tenant.id;
+            activeTenantOwnerId = session.user.id;
+            activeTenantCoverUrl = tenant.foto_url || null;
             document.getElementById('addTenantMenuButton').disabled = false;
             document.getElementById('tenantName').textContent = tenant.nama_tenant;
+            document.getElementById('tenantProfileName').textContent = tenant.nama_tenant || '—';
+            document.getElementById('tenantProfileLocation').textContent = tenant.lokasi || 'Lokasi belum diatur.';
+            document.getElementById('tenantProfileHours').textContent = tenant.jam_operasional || 'Jam operasional belum diatur.';
+            document.getElementById('saveTenantCoverButton').disabled = false;
+            setTenantCoverPreview(activeTenantCoverUrl);
             const tenantCatalogLink = document.getElementById('tenantCatalogLink');
             tenantCatalogLink.href = `/${encodeURIComponent(tenant.slug)}`;
             tenantCatalogLink.hidden = false;
@@ -1585,6 +1764,25 @@ import '../styles/tenant-dashboard.css';
         document.getElementById('tenantStatsPeriod').addEventListener('change', renderTenantStats);
         document.getElementById('addTenantMenuButton').addEventListener('click', () => openTenantMenuDialog());
         document.getElementById('addTenantAddOnBtn').addEventListener('click', () => addTenantAddOnRow());
+        document.getElementById('tenantCoverForm').addEventListener('submit', saveTenantCover);
+        document.getElementById('tenantCoverFile').addEventListener('change', (event) => {
+            clearTenantCoverMessage();
+            if (tenantCoverPreviewObjectUrl) URL.revokeObjectURL(tenantCoverPreviewObjectUrl);
+            tenantCoverPreviewObjectUrl = null;
+            const file = event.currentTarget.files?.[0];
+            if (file && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                tenantCoverPreviewObjectUrl = URL.createObjectURL(file);
+                setTenantCoverPreview(tenantCoverPreviewObjectUrl);
+            } else {
+                setTenantCoverPreview(activeTenantCoverUrl);
+            }
+        });
+        document.getElementById('tenantCoverPreview').addEventListener('error', () => {
+            setTenantCoverPreview(null);
+            if (activeTenantCoverUrl) {
+                setTenantCoverMessage('Pratinjau foto cover tidak dapat dimuat. Pilih foto baru untuk menggantinya.', true);
+            }
+        });
         document.getElementById('tenantMenuForm').addEventListener('submit', saveTenantMenu);
         document.getElementById('closeTenantMenuDialog').addEventListener('click', () => {
             document.getElementById('tenantMenuDialog').close();

@@ -160,9 +160,31 @@ import StudentShell from '../components/StudentShell.astro';
 			grid.replaceChildren(notice);
 		}
 
+		function showDefaultTenantCover(cover) {
+			cover.replaceChildren();
+			const decoration = document.createElement('span');
+			decoration.className = 'absolute inset-0 grid place-items-center text-5xl drop-shadow-lg';
+			decoration.setAttribute('aria-hidden', 'true');
+			decoration.textContent = '🍱　🥤　🍜';
+			cover.append(decoration);
+		}
+
 		function makeTenantCard(tenant) {
 			const card = document.createElement('article');
 			card.className = 'ui-hover-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
+			const cover = document.createElement('div');
+			cover.className = 'relative -mx-5 -mt-5 mb-4 aspect-video overflow-hidden rounded-t-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500';
+			if (tenant.foto_url) {
+				const image = document.createElement('img');
+				image.src = tenant.foto_url;
+				image.alt = `Foto cover ${tenant.nama_tenant}`;
+				image.loading = 'lazy';
+				image.className = 'absolute inset-0 h-full w-full object-cover';
+				image.addEventListener('error', () => showDefaultTenantCover(cover), { once: true });
+				cover.append(image);
+			} else {
+				showDefaultTenantCover(cover);
+			}
 			const top = document.createElement('div');
 			top.className = 'flex items-start justify-between gap-3';
 			const details = document.createElement('div');
@@ -203,6 +225,7 @@ import StudentShell from '../components/StudentShell.astro';
 				}
 			});
 			top.append(details, favoriteButton);
+			card.append(cover);
 			const visit = document.createElement('a');
 			visit.href = `/mahasiswa-katalog/${encodeURIComponent(tenant.slug)}`;
 			visit.className = 'arrow-action arrow-after mt-5 flex items-center justify-center rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-blue-800';
@@ -275,7 +298,7 @@ import StudentShell from '../components/StudentShell.astro';
 
 			const { data: tenantRows, error: tenantError } = await db
 				.from('tenants')
-				.select('id, nama_tenant, slug, lokasi, status_buka')
+				.select('id, nama_tenant, slug, lokasi, status_buka, foto_url')
 				.eq('status_buka', true)
 				.order('nama_tenant');
 			if (tenantError) {
@@ -341,7 +364,7 @@ import StudentShell from '../components/StudentShell.astro';
 			try {
 				const { data, error } = await db
 					.from('tenants')
-					.select('id, nama_tenant, slug, lokasi, status_buka')
+					.select('id, nama_tenant, slug, lokasi, status_buka, foto_url')
 					.eq('status_buka', true)
 					.order('nama_tenant');
 				if (error) {

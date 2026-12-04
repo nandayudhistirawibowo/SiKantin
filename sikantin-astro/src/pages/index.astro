@@ -18,11 +18,11 @@ const [
 ] = await Promise.all([
 	supabaseServer
 		.from('tenants')
-		.select('id, nama_tenant, slug, lokasi, status_buka')
+		.select('id, nama_tenant, slug, lokasi, status_buka, foto_url')
 		.order('nama_tenant'),
 	supabaseServer
 		.from('menu_items')
-		.select('tenant_id, harga, foto_url')
+		.select('tenant_id, harga')
 		.eq('tersedia', true),
 	supabaseServer.rpc('get_public_tenant_ratings', { p_tenant_id: null }),
 ]);
@@ -43,17 +43,12 @@ if (ratingsError) {
 }
 
 const cheapestPriceByTenant = new Map<string, number>();
-const coverImageByTenant = new Map<string, string>();
 const tenantRatingTotals = new Map<string, { total: number; count: number }>();
 tenantMenuPrices?.forEach(({ tenant_id, harga }) => {
 	const price = Number(harga);
 	if (!Number.isFinite(price)) return;
 	const currentPrice = cheapestPriceByTenant.get(tenant_id);
 	if (currentPrice === undefined || price < currentPrice) cheapestPriceByTenant.set(tenant_id, price);
-});
-
-tenantMenuPrices?.forEach(({ tenant_id, foto_url }) => {
-	if (foto_url && !coverImageByTenant.has(tenant_id)) coverImageByTenant.set(tenant_id, foto_url);
 });
 
 tenantRatings?.forEach((rating) => {
@@ -175,8 +170,8 @@ tenantRatings?.forEach((rating) => {
 									class="tenant-card glass ui-enter flex min-h-80 flex-col overflow-hidden rounded-3xl shadow-xl hover:border-sky-200/30"
 								>
 									<a href={`/${encodeURIComponent(tenant.slug)}`} class="tenant-card-cover group relative block aspect-video overflow-hidden" aria-label={`Lihat menu ${tenant.nama_tenant}`}>
-										{coverImageByTenant.get(tenant.id) ? (
-											<img src={coverImageByTenant.get(tenant.id)} alt="" width="640" height="360" loading="lazy" data-fallback-on-error class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+										{tenant.foto_url ? (
+											<img src={tenant.foto_url} alt="" width="640" height="360" loading="lazy" class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
 										) : (
 											<>
 												<span class="tenant-card-cover-art" aria-hidden="true"></span>
