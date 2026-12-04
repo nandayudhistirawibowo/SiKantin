@@ -340,7 +340,7 @@ function updateNewUserRoleFields() {
     const passwordInput = document.getElementById('newUserPassword');
     document.getElementById('userIdentifierLabel').firstChild.textContent = isTenant ? 'Email' : 'NIM';
     document.getElementById('identifierHelp').textContent = isTenant
-        ? 'Pemilik tenant login menggunakan email ini.'
+        ? 'Pemilik tenant login menggunakan email ini. Nama akun dan data tenant awal dibuat otomatis, lalu data tenant dapat dilengkapi dari tabel Kelola Tenant.'
         : 'Akun mahasiswa login menggunakan NIM. Password awal sama dengan NIM dan wajib diganti setelah login.';
     identifier.type = isTenant ? 'email' : 'text';
     identifier.inputMode = isTenant ? 'email' : 'numeric';
@@ -371,20 +371,10 @@ function openUserEdit(profile) {
     openDialog(document.getElementById('userEditModal'), document.getElementById('editUserName'));
 }
 
-function openTenantCreate() {
-    tenantForm.reset();
-    document.getElementById('tenantId').value = '';
-    document.getElementById('tenantModalTitle').textContent = 'Tambah Tenant';
-    document.getElementById('tenantQrisHelp').textContent = 'Format PNG, JPEG, atau WebP, maksimal 5 MB.';
-    clearMessage(document.getElementById('tenantModalMessage'));
-    populateSelect(
-        document.getElementById('tenantOwner'),
-        profiles.filter((profile) => profile.peran === 'pemilik_tenant'),
-        'Pilih pemilik',
-        (profile) => profile.id,
-        (profile) => profile.nama || profile.id
-    );
-    openDialog(document.getElementById('tenantModal'), document.getElementById('tenantName'));
+function formatTenantTimeInput(value) {
+    const time = String(value || '').trim();
+    const match = time.match(/^(([01]\d|2[0-3]):[0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
+    return match ? match[1] : '';
 }
 
 function openTenantEdit(tenant) {
@@ -395,8 +385,8 @@ function openTenantEdit(tenant) {
     document.getElementById('tenantName').value = tenant.nama_tenant || '';
     document.getElementById('tenantLocation').value = tenant.lokasi || '';
     document.getElementById('tenantHours').value = tenant.jam_operasional || '';
-    document.getElementById('tenantOpenTime').value = tenant.jam_buka || '';
-    document.getElementById('tenantCloseTime').value = tenant.jam_tutup || '';
+    document.getElementById('tenantOpenTime').value = formatTenantTimeInput(tenant.jam_buka);
+    document.getElementById('tenantCloseTime').value = formatTenantTimeInput(tenant.jam_tutup);
     document.getElementById('tenantPhone').value = tenant.no_telepon || '';
     document.getElementById('tenantQrisHelp').textContent = tenant.qris_image_url
         ? 'QRIS sudah tersimpan. Pilih file baru jika ingin menggantinya.'
@@ -567,7 +557,6 @@ document.getElementById('addUserButton').addEventListener('click', () => {
 document.getElementById('closeUserModalButton').addEventListener('click', () => closeDialog(userModal));
 document.getElementById('cancelUserButton').addEventListener('click', () => closeDialog(userModal));
 document.getElementById('newUserRole').addEventListener('change', updateNewUserRoleFields);
-document.getElementById('addTenantButton').addEventListener('click', openTenantCreate);
 document.getElementById('addMenuButton').addEventListener('click', openMenuCreate);
 document.getElementById('addMenuAddonButton').addEventListener('click', () => addMenuAddonRow());
 document.querySelectorAll('[data-close-modal]').forEach((button) => {
@@ -680,11 +669,14 @@ tenantForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const values = new FormData(tenantForm);
     const id = String(values.get('id') || '');
+    if (!id || !tenants.some((tenant) => tenant.id === id)) {
+        setMessage(document.getElementById('tenantModalMessage'), 'Tenant tidak ditemukan. Muat ulang halaman dan coba lagi.', true);
+        return;
+    }
     const file = document.getElementById('tenantQris').files[0];
     const submitButton = document.getElementById('tenantSubmit');
     submitButton.disabled = true;
     let uploadedImage = null;
-    let createdTenantId = null;
     try {
         validateImage(file);
         const fields = {
@@ -698,44 +690,30 @@ tenantForm.addEventListener('submit', async (event) => {
         if (Boolean(jamBuka) !== Boolean(jamTutup)) {
             throw new Error('Isi jam buka dan jam tutup, atau kosongkan keduanya.');
         }
+        const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if ((jamBuka && !timePattern.test(jamBuka)) || (jamTutup && !timePattern.test(jamTutup))) {
+            throw new Error('Jam harus menggunakan format 24 jam HH:mm, misalnya 07:00 atau 17:30.');
+        }
         if (jamBuka && jamBuka === jamTutup) {
             throw new Error('Jam buka dan jam tutup tidak boleh sama.');
         }
-        fields.jam_buka = jamBuka || null;
-        fields.jam_tutup = jamTutup || null;
+        fields.jam_buka = jamBuka ? `${jamBuka}:00` : null;
+        fields.jam_tutup = jamTutup ? `${jamTutup}:00` : null;
         fields.jam_operasional = jamBuka ? `${jamBuka} - ${jamTutup}` : '';
         fields.override_until = null;
-        let tenantId = id;
-        if (id) {
-            if (file) {
-                uploadedImage = await uploadImage('qris-images', id, file);
-                fields.qris_image_url = uploadedImage.url;
-            }
-            const { error } = await db.from('tenants').update(fields).eq('id', id);
-            if (error) throw new Error(`Tenant gagal diperbarui: ${error.message}`);
-        } else {
-            const { data, error } = await db.from('tenants').insert({ ...fields, status_buka: false }).select('id').maybeSingle();
-            if (error) throw new Error(`Tenant gagal dibuat: ${error.message}`);
-            if (!data?.id) throw new Error('Tenant gagal dibuat: data tenant tidak ditemukan setelah disimpan.');
-            tenantId = data.id;
-            createdTenantId = tenantId;
-            if (file) {
-                uploadedImage = await uploadImage('qris-images', tenantId, file);
-                const { error: imageError } = await db.from('tenants').update({ qris_image_url: uploadedImage.url }).eq('id', tenantId);
-                if (imageError) throw new Error(`URL QRIS gagal disimpan: ${imageError.message}`);
-            }
+        if (file) {
+            uploadedImage = await uploadImage('qris-images', id, file);
+            fields.qris_image_url = uploadedImage.url;
         }
-        const oldImage = id ? tenants.find((tenant) => tenant.id === id)?.qris_image_url : null;
+        const { error } = await db.from('tenants').update(fields).eq('id', id);
+        if (error) throw new Error(`Tenant gagal diperbarui: ${error.message}`);
+        const oldImage = tenants.find((tenant) => tenant.id === id)?.qris_image_url;
         const cleanupError = uploadedImage && oldImage ? await removeImage('qris-images', oldImage) : null;
         closeDialog(document.getElementById('tenantModal'));
-        setMessage(message, cleanupError ? `Tenant tersimpan, tetapi ${cleanupError.message}` : `Tenant berhasil ${id ? 'diperbarui' : 'ditambahkan'}.`, Boolean(cleanupError));
+        setMessage(message, cleanupError ? `Tenant tersimpan, tetapi ${cleanupError.message}` : 'Tenant berhasil diperbarui.', Boolean(cleanupError));
         await loadAdminData();
     } catch (error) {
         const cleanupMessages = [];
-        if (createdTenantId) {
-            const { error: deleteError } = await db.from('tenants').delete().eq('id', createdTenantId);
-            if (deleteError) cleanupMessages.push(`Tenant baru gagal dibatalkan: ${deleteError.message}`);
-        }
         if (uploadedImage) {
             const { error: cleanupError } = await db.storage.from('qris-images').remove([uploadedImage.path]);
             if (cleanupError) cleanupMessages.push(`Gambar gagal dibersihkan: ${cleanupError.message}`);
