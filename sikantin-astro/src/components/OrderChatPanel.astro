@@ -1,16 +1,16 @@
 <div
 	id="orderChatBackdrop"
-	class="fixed inset-0 z-[100] hidden flex items-end justify-center bg-slate-950/45 sm:justify-end sm:p-4"
+	class="fixed inset-0 z-[100] hidden bg-slate-950/25 md:bg-transparent"
 	aria-hidden="true"
 >
 	<section
 		id="orderChatDialog"
-		class="flex h-[min(85dvh,42rem)] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:h-[min(80dvh,42rem)] sm:max-w-md sm:rounded-2xl"
+		class="order-chat-slide-up fixed inset-x-0 bottom-0 z-[101] flex h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 md:bottom-6 md:left-auto md:right-6 md:h-[500px] md:w-[380px] md:rounded-2xl"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="orderChatTitle"
 	>
-		<header class="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+		<header class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
 			<div class="min-w-0">
 				<h2 id="orderChatTitle" class="font-extrabold text-slate-900 dark:text-white">Chat</h2>
 				<p id="orderChatSubtitle" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"></p>
@@ -18,15 +18,17 @@
 			<button
 				id="orderChatClose"
 				type="button"
-				class="min-h-[44px] shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+				class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
 				aria-label="Tutup chat"
 			>
-				Tutup
+				<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+					<path d="m6 6 12 12M18 6 6 18" />
+				</svg>
 			</button>
 		</header>
-		<p id="orderChatStatus" class="px-4 pt-3 text-xs text-slate-500 dark:text-slate-400" role="status" aria-live="polite"></p>
+		<p id="orderChatStatus" class="shrink-0 px-4 pt-3 text-xs text-slate-500 dark:text-slate-400" role="status" aria-live="polite"></p>
 		<ol id="orderChatMessages" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite"></ol>
-		<form id="orderChatForm" class="flex items-center gap-2 border-t border-slate-200 bg-white px-3 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] dark:border-slate-700 dark:bg-slate-900">
+		<form id="orderChatForm" class="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] dark:border-slate-700 dark:bg-slate-900">
 			<label class="sr-only" for="orderChatInput">Tulis pesan</label>
 			<input
 				id="orderChatInput"
@@ -47,3 +49,20 @@
 		</form>
 	</section>
 </div>
+
+<style>
+	@keyframes order-chat-slide-up {
+		from { opacity: 0; transform: translateY(1rem); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+
+	.order-chat-slide-up {
+		animation: order-chat-slide-up 220ms ease-out;
+	}
+
+	@media (min-width: 768px), (prefers-reduced-motion: reduce) {
+		.order-chat-slide-up {
+			animation: none;
+		}
+	}
+</style>
