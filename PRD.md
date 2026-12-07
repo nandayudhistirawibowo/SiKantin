@@ -66,6 +66,8 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
 - Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime; membuka chat dengan tenant dan membatalkan pesanan yang masih berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
+- Halaman Cek Pesanan menampilkan skeleton saat token diperiksa, penanda sukses di dalam card saat order ditemukan, serta pesan error pada area lookup saat gagal. Token dapat disalin dari ikon di dalam input; ikon berubah menjadi centang hijau sementara setelah berhasil disalin.
+- Melihat judul dan subteks status dinamis sesuai fase dan tipe Ambil/Antar. Pada status `Diproses`, countdown estimasi diperbarui setiap 60 detik tanpa refresh; jika `waktu_diinginkan` tidak tersedia, UI memakai `created_at + 15 menit`.
 - Untuk pesanan Antar berstatus `Siap diambil`, halaman pelacakan menunjukkan instruksi pengantaran, ikon delivery, pesan “Pesanan sedang diantar ke lokasi Anda.”, label stepper “Diantar”, dan status “Segera Diantar”. Tampilan pickup tetap memakai ikon dan teks Ambil.
 - Melihat badge unread pada tombol chat jika tenant mengirim pesan ketika panel chat tertutup. Badge direset saat panel dibuka; hitungan berjalan di browser dan tidak disimpan sebagai status baca di database.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
@@ -82,6 +84,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Menggunakan pilihan pembayaran QRIS/tunai, tipe Ambil/Antar, alamat wajib untuk Antar, dan perkiraan waktu WIB yang sama dengan checkout guest.
 - Melihat maksimal tiga pesanan terbaru di `/mahasiswa-dashboard`, order belum selesai di `/mahasiswa-status-pesanan`, dan order selesai/dibatalkan di `/mahasiswa-riwayat`.
 - Melacak pesanan dengan token, bercakap melalui chat realtime dengan tenant, dan membatalkan pesanan berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
+- Halaman status/riwayat menampilkan skeleton ketika data dimuat, badge sukses jika pesanan ditemukan, teks progres dinamis dan countdown satu-menit tanpa refresh; pembaruan status tetap memakai Supabase Realtime.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan selesai melalui token order.
 
 Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/mahasiswa-dashboard`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat`, dan `/mahasiswa-katalog/[slug]`; tidak menggunakan sub-folder `/mahasiswa/`.
@@ -159,6 +162,8 @@ Status yang dijumpai pada implementasi saat ini:
 
 Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum aksi yang tampak pada dashboard, bukan berarti setiap transisi bebas dilakukan. Di halaman mahasiswa, `/mahasiswa-status-pesanan` menampilkan status aktif; `/mahasiswa-riwayat` khusus status selesai/dibatalkan. Detail tipe dan pengantaran pada pelacakan guest disediakan oleh RPC `lookup_guest_order_with_queue`.
 
+UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan tipe pesanan. Untuk `Diproses`, countdown terhadap `waktu_diinginkan` diperbarui setiap 60 detik tanpa refresh halaman; jika waktu target kosong/tidak valid, target tampilan menggunakan `created_at + 15 menit`. Perubahan status order disinkronkan terpisah melalui Supabase Realtime, dan interval countdown dibersihkan/disinkronkan ulang saat ada update status.
+
 ### 7.4 Pembayaran dan WhatsApp
 
 - QRIS adalah pembayaran manual. Unggah bukti tidak otomatis mengonfirmasi dana diterima.
@@ -184,6 +189,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Tenant dapat membatalkan order miliknya saat status `Menunggu Verifikasi`, `Menunggu`, atau `Diproses`; perubahan status dan alasan ditulis melalui dashboard dengan pembatasan status/tenant, lalu aplikasi mencoba mengirim notifikasi WhatsApp.
 - Kegagalan notifikasi WhatsApp tidak membatalkan perubahan status database. Pembatalan pembeli juga memperbarui tampilan status setelah RPC berhasil.
 - Chat tersedia dari halaman Cek Pesanan untuk pemegang token dan dari dashboard tenant untuk order aktif. Riwayat dan pengiriman pesan menggunakan RPC; pesan baru menggunakan private Supabase Realtime Broadcast, bukan akses publik `SELECT` langsung ke tabel.
+- Panel chat ditampilkan sebagai bottom sheet di mobile dan widget fixed di pojok kanan bawah pada desktop; area header dan input tetap berada di bagian atas/bawah panel.
 - Listener chat tetap aktif untuk order yang ditampilkan walaupun panel tertutup. Pesan dari lawan bicara menambah badge unread pada tombol order terkait; membuka panel mereset hitungan. Hitungan hanya state frontend, tidak persisten dan bukan penanda baca lintas perangkat.
 - `order_messages` membatasi pesan hingga 1000 karakter. Tenant hanya boleh mengirim sebagai tenant jika akun Auth adalah pemilik tenant order tersebut.
 - Token order adalah bearer credential untuk tracking, pembatalan guest, akses riwayat chat, dan langganan channel. Siapa pun yang memperoleh token dapat bertindak sebagai pembeli; jangan membagikannya. Implementasi saat ini belum mengikat token ke identitas pembeli atau membuat tiket guest server-side.
@@ -210,7 +216,7 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 
 ## 9. Kebutuhan Nonfungsional
 
-- **Responsif:** halaman publik dan dashboard telah ditinjau untuk viewport mobile dan desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; panel chat memakai tinggi dinamis viewport dan safe-area bawah; tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
+- **Responsif:** alur Guest Tiket, Guest NIM, dan Mahasiswa memiliki UI pelacakan yang responsif; card status membungkus teks dan menata header secara vertikal di mobile serta berjajar pada desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; Floating Chat Widget menjadi bottom sheet di mobile dan fixed di pojok kanan bawah pada desktop, dengan tinggi `80dvh`/safe-area untuk mobile dan ukuran desktop sekitar 380×500 px. Tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.
 - **Kredensial guest:** tiket 24 jam disimpan di browser dan masa berlakunya hanya diperiksa di frontend; token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat. Keduanya tidak boleh dianggap setara dengan autentikasi pengguna.
@@ -274,6 +280,11 @@ Status disimpan sebagai teks pada baseline yang ada. Urutan di atas merangkum ak
 - Tiket Tamu mengisi nama dan nomor checkout selama belum kedaluwarsa di browser; dokumentasi dan UI tidak boleh menyatakan tiket tersebut diverifikasi server.
 - Detail order menampilkan add-on terpilih dan harga tambahannya di bawah nama menu.
 - Pesanan dapat dicari melalui token dan menunjukkan status yang tersimpan.
+- Saat lookup, skeleton tampil selama pemuatan, card menyertakan penanda hijau “Pesanan berhasil ditemukan” saat berhasil, dan lookup menampilkan error merah saat gagal. Status sukses tidak ditampilkan sebagai banner terpisah.
+- Teks status Guest/Mahasiswa menyesuaikan fase dan tipe pesanan; countdown `Diproses` diperbarui tanpa refresh setiap 60 detik dengan fallback target `created_at + 15 menit`. Timer tidak boleh bertumpuk dengan pembaruan Realtime.
+- Alur pelacakan Guest Tiket, Guest NIM, dan Mahasiswa tetap mudah digunakan pada viewport mobile maupun desktop; teks panjang tidak terpotong.
+- Tombol salin token berada di dalam input, memberikan centang hijau sementara setelah salin berhasil, dan mempertahankan input token yang dapat diedit.
+- Chat order tampil sebagai bottom sheet pada mobile dan widget pojok kanan bawah pada desktop.
 - Pembeli dapat membatalkan order pada status awal yang diizinkan melalui RPC dan alasan wajib; notifikasi WA pembeli bersifat best-effort.
 - Pembeli dapat membuka chat, memuat riwayat melalui RPC, dan menerima pesan baru melalui private Realtime Broadcast.
 - Pesan masuk dari lawan bicara saat chat tertutup menaikkan badge unread yang sesuai; membuka chat mereset badge. Hitungan tidak bertahan setelah halaman dimuat ulang.
