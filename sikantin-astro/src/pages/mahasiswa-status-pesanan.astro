@@ -165,13 +165,13 @@ import StudentShell from '../components/StudentShell.astro';
 			if (!progressText) return null;
 
 			const summary = document.createElement('div');
-			summary.className = 'mt-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3';
+			summary.className = 'mt-4 min-w-0 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3';
 			const title = document.createElement('p');
-			title.className = 'text-sm font-bold text-slate-800';
+			title.className = 'min-w-0 break-words text-sm font-bold text-slate-800';
 			title.dataset.orderProgressTitle = '';
 			title.textContent = progressText.title;
 			const subtitle = document.createElement('p');
-			subtitle.className = 'mt-1 text-xs leading-relaxed text-slate-500';
+			subtitle.className = 'mt-1 min-w-0 break-words text-xs leading-relaxed text-slate-500';
 			subtitle.dataset.orderProgressSubtitle = '';
 			subtitle.textContent = progressText.subtitle;
 			summary.append(title, subtitle);
@@ -207,10 +207,11 @@ import StudentShell from '../components/StudentShell.astro';
 			card.className = 'ui-hover-card ui-enter rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 			card.dataset.orderId = order.id;
 			const header = document.createElement('div');
-			header.className = 'flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4';
+			header.className = 'flex min-w-0 flex-col items-start gap-3 border-b border-slate-100 pb-4 md:flex-row md:justify-between';
 			const identity = document.createElement('div');
+			identity.className = 'min-w-0 w-full md:flex-1';
 			const number = document.createElement('h2');
-			number.className = 'font-extrabold text-slate-900';
+			number.className = 'min-w-0 break-words font-extrabold text-slate-900';
 			number.textContent = `Pesanan ${order.nomor_pesanan}`;
 			const tenant = document.createElement('p');
 			tenant.className = 'mt-1 text-sm text-slate-500';
@@ -220,7 +221,7 @@ import StudentShell from '../components/StudentShell.astro';
 			date.textContent = new Date(order.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 			identity.append(number, tenant, date);
 			const status = document.createElement('span');
-			status.className = 'inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800';
+			status.className = 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800';
 			status.dataset.orderStatus = '';
 			const isReadyForDelivery = order.tipe_pesanan === 'antar'
 				&& typeof order.status === 'string'
@@ -246,7 +247,7 @@ import StudentShell from '../components/StudentShell.astro';
 
 			const progressSummary = createOrderProgressSummary(order);
 			const items = document.createElement('ul');
-			items.className = 'space-y-2 py-4';
+			items.className = 'min-w-0 space-y-2 py-4';
 			(order.order_items || []).forEach((item) => {
 				const row = document.createElement('li');
 				row.className = 'flex justify-between gap-3 text-sm';
@@ -261,7 +262,7 @@ import StudentShell from '../components/StudentShell.astro';
 			});
 
 			const footer = document.createElement('div');
-			footer.className = 'flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4';
+			footer.className = 'flex flex-col items-start gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between';
 			const total = document.createElement('p');
 			total.className = 'font-extrabold text-slate-900';
 			total.textContent = `Total Rp ${Number(order.total).toLocaleString('id-ID')}`;
@@ -282,6 +283,8 @@ import StudentShell from '../components/StudentShell.astro';
 
 		function renderOrders(orders) {
 			clearOrderCountdown();
+			message.classList.add('hidden');
+			message.textContent = '';
 			container.replaceChildren();
 			ordersById.clear();
 			const visibleOrders = orders.filter((order) => !['selesai', 'dibatalkan'].includes(
@@ -295,13 +298,22 @@ import StudentShell from '../components/StudentShell.astro';
 				container.append(empty);
 				return;
 			}
+			const loadedBadge = document.createElement('p');
+			loadedBadge.className = 'inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700';
+			loadedBadge.innerHTML = '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>Pesanan berhasil ditemukan</span>';
+			container.append(loadedBadge);
 			visibleOrders.forEach((order) => container.append(renderOrder(order)));
 			syncOrderCountdown();
 		}
 
 		function applyRealtimeStatus(orderId, nextStatus, updatedAt) {
 			const currentOrder = ordersById.get(orderId);
-			if (!currentOrder || !nextStatus || currentOrder.status === nextStatus) return;
+			if (!currentOrder || !nextStatus) return;
+			clearOrderCountdown();
+			if (currentOrder.status === nextStatus) {
+				syncOrderCountdown();
+				return;
+			}
 			const updatedOrder = { ...currentOrder, status: nextStatus, updated_at: updatedAt || currentOrder.updated_at };
 			ordersById.set(orderId, updatedOrder);
 			renderOrders([...ordersById.values()]);
@@ -347,12 +359,13 @@ import StudentShell from '../components/StudentShell.astro';
 					filter: `mahasiswa_id=eq.${studentId}`,
 				}, ({ new: updatedOrder }) => {
 					if (updatedOrder?.mahasiswa_id !== studentId) return;
+					clearOrderCountdown();
 					if (ordersById.has(updatedOrder.id)) {
 						applyRealtimeStatus(updatedOrder.id, updatedOrder.status, updatedOrder.updated_at);
 					} else {
 						refreshOrderHistory().catch((error) => {
 							showMessage(error.message || String(error));
-						});
+						}).finally(syncOrderCountdown);
 					}
 				})
 				.on('postgres_changes', {
