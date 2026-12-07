@@ -51,12 +51,18 @@ import '../styles/cek-pesanan.css';
 					Cek Pesanan
 				</button>
 			</form>
-			<div id="lookupLoading" class="skeleton-card mt-4 hidden" role="status" aria-label="Memeriksa pesanan">
+			<div id="lookupLoading" class="skeleton-card mt-4 hidden transition-opacity duration-300" role="status" aria-label="Memeriksa pesanan">
 				<span class="skeleton-line w-2/3"></span><span class="skeleton-line w-1/2"></span>
 			</div>
-			<p id="lookupMessage" role="status" aria-live="polite" class="mt-4 hidden rounded-lg p-3 text-sm"></p>
+			<p id="lookupMessage" role="status" aria-live="polite" class="mt-4 hidden rounded-lg p-3 text-sm transition-opacity duration-300"></p>
 		</section>
 		<section id="orderCard" class="ui-hover-card mt-6 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+			<p id="orderLookupSuccess" class="mb-4 hidden inline-flex items-center gap-2 text-sm font-bold text-emerald-700 opacity-0 transition-opacity duration-200" role="status" aria-live="polite">
+				<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="m5 12 4 4L19 6" />
+				</svg>
+				Pesanan berhasil ditemukan
+			</p>
 			<div class="queue-number-hero rounded-2xl px-5 py-7 text-center">
 				<p class="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-800">Nomor antrean</p>
 				<p id="queueNumber" class="mt-2 text-6xl font-black leading-none tracking-tight text-emerald-950 sm:text-8xl"></p>
@@ -200,6 +206,7 @@ import '../styles/cek-pesanan.css';
 		const button = document.getElementById('lookupButton');
 		const message = document.getElementById('lookupMessage');
 		const lookupLoading = document.getElementById('lookupLoading');
+		const lookupSuccess = document.getElementById('orderLookupSuccess');
 		const tenantRatingStars = document.getElementById('tenantRatingStars');
 		const notificationSound = new Audio('https://zafuozcduvijohjnbycw.supabase.co/storage/v1/object/public/sounds/notif.mp3');
 		notificationSound.preload = 'auto';
@@ -383,8 +390,10 @@ import '../styles/cek-pesanan.css';
 		}
 
 		function showMessage(text, isError) {
+			lookupLoading.classList.add('hidden');
 			message.textContent = text;
-			message.className = `mt-4 rounded-lg p-3 text-sm ${isError ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`;
+			message.className = `mt-4 rounded-lg p-3 text-sm opacity-0 transition-opacity duration-300 ${isError ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`;
+			window.requestAnimationFrame(() => message.classList.remove('opacity-0'));
 		}
 
 		function formatRupiah(value) {
@@ -714,22 +723,27 @@ import '../styles/cek-pesanan.css';
 			orderChat.setUnreadTargets([]);
 			clearOrderCountdown();
 			const token = tokenInput.value.trim().toUpperCase();
-			if (statusChannel) {
-				await db.removeChannel(statusChannel);
-				statusChannel = undefined;
-			}
 			activeToken = '';
 			currentOrder = undefined;
 			document.getElementById('orderCard').classList.add('hidden');
+			lookupSuccess.classList.add('hidden', 'opacity-0');
 			button.disabled = true;
 			lookupLoading.classList.remove('hidden');
-			showMessage('Memeriksa token pesanan...', false);
+			message.classList.add('hidden');
+			message.textContent = '';
 			try {
+				if (statusChannel) {
+					await db.removeChannel(statusChannel);
+					statusChannel = undefined;
+				}
 				const order = await lookupOrder(token);
 				activeToken = order.token_pesanan;
 				currentOrder = order;
 				renderOrder(order);
+				lookupLoading.classList.add('hidden');
 				message.classList.add('hidden');
+				lookupSuccess.classList.remove('hidden');
+				window.requestAnimationFrame(() => lookupSuccess.classList.remove('opacity-0'));
 				message.textContent = '';
 				await subscribeToStatus(activeToken, order.id);
 			} catch (error) {
