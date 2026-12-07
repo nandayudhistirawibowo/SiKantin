@@ -27,16 +27,26 @@ import '../styles/cek-pesanan.css';
 			<p class="mt-2 text-sm text-slate-500">Masukkan token yang diberikan setelah checkout atau dikirim melalui WhatsApp.</p>
 			<form id="lookupForm" class="mt-6 flex flex-col gap-3 sm:flex-row">
 				<label class="sr-only" for="orderToken">Token pesanan</label>
-				<input
-					id="orderToken"
-					name="token"
-					autocomplete="off"
-					spellcheck="false"
-					required
-					class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-3 font-mono text-sm uppercase"
-					placeholder="SK-xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
-				/>
-				<button id="copyOrderTokenButton" type="button" class="hidden min-h-[44px] whitespace-nowrap rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" aria-label="Salin token pesanan">Salin Token</button>
+				<div class="relative w-full min-w-0 flex-1">
+					<input
+						id="orderToken"
+						name="token"
+						autocomplete="off"
+						spellcheck="false"
+						required
+						class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-3 pr-12 font-mono text-sm uppercase"
+						placeholder="SK-xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
+					/>
+					<button id="copyOrderTokenButton" type="button" class="absolute right-2 top-1/2 hidden min-h-[44px] min-w-[44px] -translate-y-1/2 inline-flex items-center justify-center rounded-md p-2 text-slate-400 transition hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" aria-label="Salin token">
+						<svg data-copy-token-icon class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+							<rect x="8" y="8" width="13" height="13" rx="2" />
+							<path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+						</svg>
+						<svg data-copy-token-success-icon class="hidden h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6" />
+						</svg>
+					</button>
+				</div>
 				<button id="lookupButton" type="submit" class="rounded-lg bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">
 					Cek Pesanan
 				</button>
@@ -167,17 +177,21 @@ import '../styles/cek-pesanan.css';
 
 		const tokenInput = document.getElementById('orderToken');
 		const copyOrderTokenButton = document.getElementById('copyOrderTokenButton');
+		const copyTokenIcon = copyOrderTokenButton?.querySelector('[data-copy-token-icon]');
+		const copyTokenSuccessIcon = copyOrderTokenButton?.querySelector('[data-copy-token-success-icon]');
 		const cancelOrderButton = document.getElementById('cancelOrderButton');
 		const contactTenantButton = document.getElementById('contactTenantButton');
 		const contactTenantUnreadBadge = document.getElementById('contactTenantUnreadBadge');
 		if (
 			!(tokenInput instanceof HTMLInputElement)
 			|| !(copyOrderTokenButton instanceof HTMLButtonElement)
+			|| !(copyTokenIcon instanceof SVGSVGElement)
+			|| !(copyTokenSuccessIcon instanceof SVGSVGElement)
 			|| !(cancelOrderButton instanceof HTMLButtonElement)
 			|| !(contactTenantButton instanceof HTMLButtonElement)
 			|| !(contactTenantUnreadBadge instanceof HTMLSpanElement)
 		) {
-			throw new Error('Input token atau tombol pesanan tidak ditemukan.');
+			throw new Error('Input token, ikon salin, atau tombol pesanan tidak ditemukan.');
 		}
 		const orderChat = createOrderChat(db);
 
@@ -205,11 +219,18 @@ import '../styles/cek-pesanan.css';
 			copyOrderTokenButton.classList.toggle('hidden', !tokenInput.value.trim());
 		}
 
-		function showCopyTokenFeedback(text) {
+		function showCopyTokenFeedback(isSuccess) {
 			window.clearTimeout(copyTokenFeedbackTimer);
-			copyOrderTokenButton.textContent = text;
+			copyTokenIcon.classList.toggle('hidden', isSuccess);
+			copyTokenSuccessIcon.classList.toggle('hidden', !isSuccess);
+			copyOrderTokenButton.classList.remove('hover:text-slate-700', 'hover:text-emerald-600', 'hover:text-rose-600');
+			copyOrderTokenButton.classList.add(isSuccess ? 'text-emerald-500' : 'text-rose-500');
+			copyOrderTokenButton.classList.add(isSuccess ? 'hover:text-emerald-600' : 'hover:text-rose-600');
 			copyTokenFeedbackTimer = window.setTimeout(() => {
-				copyOrderTokenButton.textContent = 'Salin Token';
+				copyTokenIcon.classList.remove('hidden');
+				copyTokenSuccessIcon.classList.add('hidden');
+				copyOrderTokenButton.classList.remove('text-emerald-500', 'text-rose-500', 'hover:text-emerald-600', 'hover:text-rose-600');
+				copyOrderTokenButton.classList.add('hover:text-slate-700');
 			}, 2000);
 		}
 
@@ -219,10 +240,10 @@ import '../styles/cek-pesanan.css';
 			if (!tokenString) return;
 			try {
 				await navigator.clipboard.writeText(tokenString);
-				showCopyTokenFeedback('Tersalin!');
+				showCopyTokenFeedback(true);
 			} catch (error) {
 				console.error('Token pesanan tidak dapat disalin ke clipboard:', error);
-				showCopyTokenFeedback('Gagal menyalin');
+				showCopyTokenFeedback(false);
 			}
 		});
 
