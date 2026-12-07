@@ -29,6 +29,7 @@ import StudentShell from '../components/StudentShell.astro';
 		const channels = [];
 		let notificationSoundUnlocked = false;
 		let studentId = '';
+		let orderCountdownInterval;
 
 		notificationSound.addEventListener('error', () => {
 			console.error('Notification audio could not be loaded.', notificationSound.error);
@@ -85,6 +86,128 @@ import StudentShell from '../components/StudentShell.astro';
 			message.className = `mb-4 rounded-xl p-4 text-sm ${isError ? 'border border-rose-200 bg-rose-50 text-rose-700' : 'border border-emerald-200 bg-emerald-50 text-emerald-700'}`;
 		}
 
+		const wibTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+			timeZone: 'Asia/Jakarta',
+			hour: '2-digit',
+			minute: '2-digit',
+			hourCycle: 'h23',
+		});
+
+		function formatWIBTime(value) {
+			const date = value ? new Date(value) : null;
+			if (!date || Number.isNaN(date.getTime())) return 'Waktu belum tersedia';
+			const parts = wibTimeFormatter.formatToParts(date);
+			const hour = parts.find((part) => part.type === 'hour')?.value;
+			const minute = parts.find((part) => part.type === 'minute')?.value;
+			return hour && minute ? `${hour}.${minute} WIB` : 'Waktu belum tersedia';
+		}
+
+		function getOrderTargetTime(order) {
+			const desiredTime = order.waktu_diinginkan ? new Date(order.waktu_diinginkan) : null;
+			if (desiredTime && !Number.isNaN(desiredTime.getTime())) return desiredTime;
+
+			const createdAt = order.created_at ? new Date(order.created_at) : null;
+			return createdAt && !Number.isNaN(createdAt.getTime())
+				? new Date(createdAt.getTime() + 15 * 60 * 1000)
+				: null;
+		}
+
+		function isOrderProcessing(order) {
+			const normalizedStatus = typeof order?.status === 'string'
+				? order.status.trim().toLocaleLowerCase('id-ID')
+				: '';
+			return ['diproses', 'dimasak'].includes(normalizedStatus);
+		}
+
+		function getOrderProgressText(order) {
+			const status = typeof order.status === 'string'
+				? order.status.trim().toLocaleLowerCase('id-ID')
+				: '';
+			const isDelivery = typeof order.tipe_pesanan === 'string'
+				&& order.tipe_pesanan.trim().toLocaleLowerCase('id-ID') === 'antar';
+			const targetTime = getOrderTargetTime(order);
+
+			if (['menunggu verifikasi', 'menunggu'].includes(status)) {
+				return {
+					title: 'Menunggu konfirmasi tenant',
+					subtitle: `Dipesan ${formatWIBTime(order.created_at)} · Perkiraan siap ${formatWIBTime(targetTime)}`,
+				};
+			}
+			if (isOrderProcessing(order)) {
+				const remainingMinutes = targetTime
+					? Math.ceil((targetTime.getTime() - Date.now()) / 60_000)
+					: null;
+				const estimate = remainingMinutes === null
+					? 'Estimasi belum tersedia'
+					: remainingMinutes <= 0
+						? 'Segera siap'
+						: `±${remainingMinutes} mnt`;
+				return {
+					title: isDelivery
+						? `Sedang disiapkan · ${remainingMinutes !== null && remainingMinutes > 0 ? `Estimasi tiba ${estimate}` : estimate}`
+						: `Sedang disiapkan · ${remainingMinutes !== null && remainingMinutes > 0 ? `Sisa ${estimate}` : estimate}`,
+					subtitle: `Target selesai ${formatWIBTime(targetTime)}`,
+				};
+			}
+			if (status === 'siap diambil') {
+				return {
+					title: isDelivery ? 'Pesanan segera diantar!' : 'Pesanan siap diambil!',
+					subtitle: isDelivery
+						? `Siap sejak ${formatWIBTime(order.updated_at)} · Kurir sedang menuju lokasi`
+						: `Siap sejak ${formatWIBTime(order.updated_at)} · Segera ke kantin ya`,
+				};
+			}
+			if (status === 'selesai') {
+				return {
+					title: 'Pesanan Selesai',
+					subtitle: `Diselesaikan pada ${formatWIBTime(order.updated_at)}`,
+				};
+			}
+			return null;
+		}
+
+		function createOrderProgressSummary(order) {
+			const progressText = getOrderProgressText(order);
+			if (!progressText) return null;
+
+			const summary = document.createElement('div');
+			summary.className = 'mt-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3';
+			const title = document.createElement('p');
+			title.className = 'text-sm font-bold text-slate-800';
+			title.dataset.orderProgressTitle = '';
+			title.textContent = progressText.title;
+			const subtitle = document.createElement('p');
+			subtitle.className = 'mt-1 text-xs leading-relaxed text-slate-500';
+			subtitle.dataset.orderProgressSubtitle = '';
+			subtitle.textContent = progressText.subtitle;
+			summary.append(title, subtitle);
+			return summary;
+		}
+
+		function updateProcessingOrderCountdowns() {
+			container.querySelectorAll('[data-order-progress-title]').forEach((title) => {
+				const card = title.closest('[data-order-id]');
+				const order = card ? ordersById.get(card.dataset.orderId) : null;
+				if (!order || !isOrderProcessing(order)) return;
+				const progressText = getOrderProgressText(order);
+				title.textContent = progressText.title;
+				card.querySelector('[data-order-progress-subtitle]').textContent = progressText.subtitle;
+			});
+		}
+
+		function clearOrderCountdown() {
+			if (orderCountdownInterval !== undefined) {
+				window.clearInterval(orderCountdownInterval);
+				orderCountdownInterval = undefined;
+			}
+		}
+
+		function syncOrderCountdown() {
+			clearOrderCountdown();
+			if (![...ordersById.values()].some(isOrderProcessing)) return;
+			orderCountdownInterval = window.setInterval(updateProcessingOrderCountdowns, 60_000);
+		}
+
 		function renderOrder(order) {
 			const card = document.createElement('article');
 			card.className = 'ui-hover-card ui-enter rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
@@ -108,6 +231,7 @@ import StudentShell from '../components/StudentShell.astro';
 			status.textContent = order.status || 'Status tidak tersedia';
 			header.append(identity, status);
 
+			const progressSummary = createOrderProgressSummary(order);
 			const items = document.createElement('ul');
 			items.className = 'space-y-2 py-4';
 			(order.order_items || []).forEach((item) => {
@@ -136,11 +260,15 @@ import StudentShell from '../components/StudentShell.astro';
 				track.textContent = 'Pantau pesanan →';
 				footer.append(track);
 			}
-			card.append(header, items, footer);
+			const cardContents = [header];
+			if (progressSummary) cardContents.push(progressSummary);
+			cardContents.push(items, footer);
+			card.append(...cardContents);
 			return card;
 		}
 
 		function renderOrders(orders) {
+			clearOrderCountdown();
 			container.replaceChildren();
 			ordersById.clear();
 			const visibleOrders = orders.filter((order) => ['selesai', 'dibatalkan'].includes(
@@ -155,6 +283,7 @@ import StudentShell from '../components/StudentShell.astro';
 				return;
 			}
 			visibleOrders.forEach((order) => container.append(renderOrder(order)));
+			syncOrderCountdown();
 		}
 
 		function applyRealtimeStatus(orderId, nextStatus, updatedAt) {
@@ -169,7 +298,7 @@ import StudentShell from '../components/StudentShell.astro';
 		async function refreshOrderHistory() {
 			const { data, error } = await db
 				.from('orders')
-				.select('id, nomor_pesanan, nomor_antrean, token_pesanan, status, total, created_at, tenants(nama_tenant), order_items(nama_menu, jumlah, subtotal)')
+				.select('id, nomor_pesanan, nomor_antrean, token_pesanan, status, total, created_at, updated_at, waktu_diinginkan, tipe_pesanan, tenants(nama_tenant), order_items(nama_menu, jumlah, subtotal)')
 				.eq('mahasiswa_id', studentId)
 				.order('created_at', { ascending: false });
 			if (error) throw new Error(`Riwayat pesanan gagal dimuat: ${error.message}`);
@@ -254,9 +383,11 @@ import StudentShell from '../components/StudentShell.astro';
 		});
 
 		window.addEventListener('pagehide', () => {
+			clearOrderCountdown();
 			channels.forEach((channel) => {
 				db.removeChannel(channel);
 			});
 		}, { once: true });
+		window.addEventListener('pageshow', syncOrderCountdown);
 	</script>
 </StudentShell>
