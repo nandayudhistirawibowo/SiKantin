@@ -111,7 +111,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 - Mendaftarkan mahasiswa dengan NIM dan nama; password awal diatur sama dengan NIM.
 - Mengelola tenant, pemilik, kontak, QRIS, serta jam buka/tutup.
 - Mengelola menu, harga, ketersediaan, gambar, dan add-on.
-- Memantau jumlah pesanan berdasarkan status di dashboard dan membuka daftar terpisah untuk pesanan masuk (`Menunggu Verifikasi`/`Menunggu`), diproses, selesai, atau dibatalkan.
+- Memantau jumlah pesanan berdasarkan status di dashboard dan membuka satu halaman Pantau Pesanan dengan filter status (semua, masuk, diproses, selesai, dibatalkan), filter tenant, serta pembaruan daftar melalui Supabase Realtime.
 - Melihat laporan pendapatan dari order `Selesai`, dengan filter periode (`Semua`, hari ini, kemarin, minggu kalender sebelumnya, bulan kalender sebelumnya, dan tahun kalender sebelumnya) serta tenant; tanggal dihitung dalam zona `Asia/Jakarta` dan laporan dapat diunduh sebagai CSV.
 - Memicu reset password mahasiswa melalui Edge Function `admin-reset-password`; endpoint memverifikasi role admin dan hanya menerima target ber-role mahasiswa.
 - Reset admin menetapkan password menjadi NIM dan mengembalikan nilainya di respons; NIM mudah diketahui, sehingga kredensial ini berisiko dan mahasiswa harus segera menggantinya.
@@ -313,7 +313,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Reset password hanya dapat dipanggil oleh admin dan targetnya hanya mahasiswa.
 - Reset menetapkan password menjadi NIM dan mengaktifkan metadata agar mahasiswa diarahkan menggantinya melalui Profil.
 - Panel admin menyediakan CRUD tenant/menu dan field jadwal; verifikasi pembayaran dicatat sebagai tindakan tenant saat ini.
-- Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; tiap hitungan menautkan ke halaman daftar status terkait.
+- Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; setiap kartu menaut ke `/admin/pantau-pesanan`. Halaman Pantau Pesanan menampilkan tabel order dengan filter status/tenant dan memperbarui daftar saat event Realtime `orders` diterima.
 - Laporan keuangan hanya menghitung pesanan berstatus `Selesai`, menampilkan jumlah order serta pendapatan per tanggal WIB/tenant dan rincian antrean per order, dengan filter tenant/periode dan ekspor CSV.
 - Rentang laporan memakai WIB: hari ini/kemarin adalah hari kalender, “Minggu Lalu” adalah Senin–Minggu sebelumnya, “Bulan Lalu” adalah tanggal 1 hingga akhir bulan sebelumnya, dan “1 Tahun Lalu” adalah 1 Januari–31 Desember tahun kalender sebelumnya.
 

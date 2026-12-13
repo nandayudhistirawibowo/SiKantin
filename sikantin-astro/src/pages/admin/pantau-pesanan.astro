@@ -1,0 +1,56 @@
+---
+import AdminShell from '../../layouts/AdminShell.astro';
+---
+
+<AdminShell title="Pantau Pesanan" activePage="pantau-pesanan">
+	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+		<div class="grid gap-4 md:grid-cols-2">
+			<label class="block text-sm font-bold text-slate-700" for="orderStatusFilter">
+				Filter Status
+				<select id="orderStatusFilter" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+					<option value="all">Semua Pesanan</option>
+					<option value="incoming">Masuk (Menunggu)</option>
+					<option value="processing">Diproses</option>
+					<option value="completed">Selesai</option>
+					<option value="cancelled">Dibatalkan</option>
+				</select>
+			</label>
+			<label class="block text-sm font-bold text-slate-700" for="orderTenantFilter">
+				Filter Tenant
+				<input
+					id="orderTenantFilter"
+					type="text"
+					list="orderTenantList"
+					value="Semua Tenant"
+					autocomplete="off"
+					placeholder="Semua Tenant atau cari nama tenant"
+					class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+				>
+				<datalist id="orderTenantList">
+					<option value="Semua Tenant"></option>
+				</datalist>
+				<span class="mt-1 block text-xs font-normal text-slate-500">Pilih tenant dari saran, atau gunakan “Semua Tenant”.</span>
+			</label>
+		</div>
+		<p id="ordersRealtimeStatus" role="status" aria-live="polite" class="mt-4 text-xs text-slate-500">Menghubungkan pembaruan langsung...</p>
+	</section>
+
+	<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+		<div class="border-b border-slate-100 p-5">
+			<h2 class="font-extrabold text-slate-900">Daftar Pesanan</h2>
+			<p class="mt-1 text-xs text-slate-500">Pembaruan status dan pesanan baru disinkronkan secara realtime.</p>
+		</div>
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[950px] text-left text-sm">
+				<thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+					<tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Nomor Pesanan (Antrean)</th><th class="px-5 py-3">Pemesan</th><th class="px-5 py-3">Tenant</th><th class="px-5 py-3">Total</th><th class="px-5 py-3">Status</th></tr>
+				</thead>
+				<tbody id="adminOrdersTable" class="divide-y divide-slate-100">
+					<tr><td colspan="6" class="px-5 py-5"><span class="skeleton-line block w-1/3" role="status" aria-label="Memuat pesanan"></span></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+</AdminShell>
+
+<script src="../../scripts/admin-orders.js"></script>
