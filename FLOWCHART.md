@@ -11,8 +11,9 @@ Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal ya
 | Portal mahasiswa | `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat` |
 | Katalog dari portal mahasiswa | `/mahasiswa-katalog/[slug]` |
 | Status aktif dan riwayat | `/mahasiswa-status-pesanan` untuk order belum selesai; `/mahasiswa-riwayat` untuk selesai/dibatalkan |
-| Dashboard admin | `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/laporan-keuangan`, `/admin/laporan-keluhan` |
-| Manajemen pesanan admin | `/admin/pantau-pesanan` dengan filter status dan tenant serta pembaruan Supabase Realtime |
+| Dashboard admin | Route multi-page dengan layout `AdminShell.astro`: `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/pantau-pesanan`, `/admin/laporan-keuangan`, `/admin/laporan-keluhan` |
+| Manajemen pesanan admin | `/admin/pantau-pesanan` menyatukan status masuk/diproses/selesai/dibatalkan, dengan filter status dan tenant serta pembaruan Supabase Realtime |
+| Laporan keluhan | Guest mengirim one-way dari `/bantuan`; mahasiswa login membuat/membaca tiket sendiri di `/mahasiswa-pusat-bantuan`; Admin menangani inbox di `/admin/laporan-keluhan` |
 
 Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada direktori route `mahasiswa/` atau `tenant/`. Route statis, misalnya `/checkout` dan `/mahasiswa-login`, berdampingan dengan fallback katalog tenant dinamis `/<tenantSlug>`.
 
@@ -207,7 +208,32 @@ flowchart TD
     J -- Ya --> L[Set password menjadi NIM dan aktifkan is_temp_password]
     L --> M[Mahasiswa login dan mengganti password melalui Profil]
     B1 -. Verifikasi pembayaran tidak tersedia di dashboard admin .-> N[Verifikasi dilakukan pemilik tenant]
+    B1 --> O[Pantau Pesanan: filter status/tenant; data berubah melalui Realtime]
+    B1 --> P[Laporan Keuangan: filter waktu WIB/tenant; unduh CSV]
+    B1 --> Q[Inbox Keluhan: pilih tiket dan baca detail]
+    Q --> R[Admin menulis balasan ke complaint_replies]
+    R --> S[Event Realtime menyegarkan inbox mahasiswa pemilik tiket]
 ```
+
+## 4.1 Laporan Keluhan / Support Ticket
+
+```mermaid
+flowchart TD
+    G[Guest membuka /bantuan] --> GF[Isi nama, kategori, subjek, dan pesan]
+    GF --> GI[INSERT complaints sebagai anon; user_id NULL dan status Baru]
+    GI --> GS[Form diganti pesan sukses; Guest tidak menerima balasan]
+    S[Mahasiswa login membuka /mahasiswa-pusat-bantuan] --> SF[Buat tiket dengan user_id sesi mahasiswa]
+    SF --> SI[INSERT complaints; RLS membatasi tiket ke pemiliknya]
+    SI --> SL[Riwayat hanya menampilkan tiket milik mahasiswa]
+    A[Admin membuka /admin/laporan-keluhan] --> AL[Fetch inbox dan pilih tiket]
+    GI -->|INSERT / Realtime| AL
+    SI -->|INSERT / Realtime| AL
+    AL --> AR[Admin menyimpan balasan pada complaint_replies]
+    AR -->|Realtime; RLS membatasi SELECT ke mahasiswa pemilik tiket| SD[Mahasiswa melihat balasan pada tiket terpilih]
+    SL --> SD
+```
+
+Balasan tersimpan di database; Realtime hanya menyegarkan UI. Akses database tetap dibatasi RLS. Migration kedua harus diterapkan pada Supabase target agar mahasiswa dapat membaca balasan dan publikasi Realtime aktif.
 
 ## 5. Checkout Terpisah dan Navigasi Sesi
 

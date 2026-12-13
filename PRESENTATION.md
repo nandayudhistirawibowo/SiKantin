@@ -63,8 +63,8 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 | 4:40–5:25 | Chat Realtime dan Unread Badge | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi. Tunjukkan widget chat sebagai bottom sheet di mobile atau pojok kanan bawah di desktop. Kirim pesan; tunjukkan pesan muncul langsung dan badge unread bertambah saat panel penerima tertutup. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Unread Badge direset saat panel dibuka dan hitungannya hanya state frontend.” |
 | 5:25–5:55 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
 | 5:55–6:35 | Login mahasiswa | Tunjukkan profil, data checkout auto-fill, favorit, atau riwayat. | “Mahasiswa login memperoleh pengalaman personal; checkout guest tetap tersedia.” |
-| 6:35–7:15 | Admin dan jadwal | Tunjukkan pengelolaan tenant/menu/jadwal. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin mengelola konfigurasi; verifikasi transaksi QRIS tetap dilakukan tenant.” |
-| 7:15–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “SiKantin menyatukan katalog, pembayaran, antrean, status, dan komunikasi. Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
+| 6:35–7:35 | Admin operasional | Tunjukkan AdminShell dan route multi-page. Buka Laporan Keuangan untuk filter waktu WIB/tenant dan CSV; Pantau Pesanan untuk filter status/tenant serta update realtime; lalu demo inbox keluhan dengan dua sesi bila tersedia. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin kini memiliki kontrol penuh atas operasional melalui laporan keuangan, pantau pesanan, dan customer support realtime, selain pengelolaan user/tenant/menu. Verifikasi transaksi QRIS tetap dilakukan tenant.” |
+| 7:35–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “SiKantin menyatukan katalog, pembayaran, antrean, status, dan komunikasi. Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
 
 ### Jalur demo singkat (3–4 menit)
 
@@ -113,6 +113,8 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - QRIS manual; pembayaran diverifikasi visual oleh tenant.
 - Tunai dibayar di kasir dan tidak diverifikasi oleh payment gateway di aplikasi.
 - Dashboard admin belum memiliki aksi verifikasi pembayaran.
+- Laporan keluhan Guest bersifat one-way; Guest tidak memiliki inbox atau akses ke balasan Admin.
+- Inbox dan balasan mahasiswa bergantung pada migration complaints/replies dan Realtime yang telah diterapkan serta diverifikasi pada project Supabase demo.
 - Jadwal buka/tutup berulang setiap hari tanpa kalender libur.
 - Job jadwal berjalan per menit dan membutuhkan konfigurasi `pg_cron`.
 - Password awal dan reset admin ditetapkan sama dengan NIM. Ini berisiko karena NIM bukan rahasia; ganti password setelah login dan gunakan hanya akun demo sintetis.

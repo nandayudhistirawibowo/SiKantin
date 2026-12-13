@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, serta inbox keluhan dan balasan admin melalui `20261213000000_admin_complaints_inbox.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
+Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, inbox keluhan melalui `20261213000000_admin_complaints_inbox.sql`, dan akses balasan mahasiswa serta Realtime melalui `20261213000001_student_complaint_replies.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -230,7 +230,7 @@ RLS aktif; SELECT hanya diizinkan bagi admin melalui policy. Insert dilakukan tr
 
 ### 3.7 `complaints`
 
-Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk inbox keluhan Guest/Mahasiswa.
+Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk menerima laporan Guest/Mahasiswa, lalu diperketat oleh `20261213000001_student_complaint_replies.sql` agar hanya tiket baru berstatus `Baru` yang dapat dibuat langsung dari client.
 
 | Kolom | Tipe | Constraint / fungsi |
 |---|---|---|
@@ -243,7 +243,7 @@ Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk inbox ke
 | `status` | `text NOT NULL` | Default `Baru`; check membatasi `Baru`, `Diproses`, atau `Selesai`. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-RLS mengizinkan anon hanya INSERT keluhan guest tanpa SELECT. Mahasiswa dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Kedua jenis pengirim hanya dapat membuat laporan berstatus `Baru`. Admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Migration awal memberi privilege tabel dan policy secara terpisah serta menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus.
+RLS mengizinkan anon hanya INSERT keluhan guest tanpa SELECT. Mahasiswa dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Kedua jenis pengirim hanya dapat membuat laporan berstatus `Baru`. Admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Migration awal memberi privilege tabel dan policy secara terpisah serta menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus. Form Guest di `/bantuan` adalah one-way; Guest tidak mendapat SELECT atau akses balasan.
 
 ### 3.8 `complaint_replies`
 
@@ -257,7 +257,7 @@ Dibuat bersama `complaints` untuk menyimpan balasan admin sebagai baris terpisah
 | `pesan` | `text NOT NULL` | Tidak kosong, maksimal 5000 karakter. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-SELECT/INSERT balasan tersedia untuk admin; migration `20261213000001_student_complaint_replies.sql` menambahkan SELECT bagi mahasiswa hanya pada balasan tiket miliknya dan mendaftarkan tabel ini ke `supabase_realtime`. Hapus keluhan oleh admin menghapus balasan terkait melalui FK cascade. Guest tetap tidak dapat membaca balasan.
+Admin authenticated dapat SELECT dan INSERT balasan. Migration `20261213000001_student_complaint_replies.sql` menambahkan SELECT bagi mahasiswa hanya pada balasan tiket miliknya, dengan policy memeriksa pemilik tiket dan role mahasiswa, serta mendaftarkan tabel ini ke `supabase_realtime`. Guest tetap tidak dapat membaca balasan. Hapus keluhan oleh admin menghapus balasan terkait melalui FK cascade.
 
 ## 4. ERD
 

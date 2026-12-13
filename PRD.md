@@ -10,7 +10,7 @@
 
 ## 1. Ringkasan Produk
 
-SiKantin UYM adalah aplikasi web untuk menemukan tenant kantin kampus, melihat katalog menu, membuat pesanan, dan mengikuti status pesanan. Pengunjung dapat memilih menu di katalog lalu melanjutkan ke halaman Checkout terpisah sebagai guest; mahasiswa yang login memperoleh checkout dengan data profil, favorit, riwayat, dan akses untuk memberi rating serta saran opsional setelah pesanan selesai. Tenant menangani pesanan dan operasional kantinnya. Admin mengelola akun, tenant, menu, dan jadwal.
+SiKantin UYM adalah aplikasi web untuk menemukan tenant kantin kampus, melihat katalog menu, membuat pesanan, dan mengikuti status pesanan. Pengunjung dapat memilih menu di katalog lalu melanjutkan ke halaman Checkout terpisah sebagai guest; mahasiswa yang login memperoleh checkout dengan data profil, favorit, riwayat, dan akses untuk memberi rating serta saran opsional setelah pesanan selesai. Tenant menangani pesanan dan operasional kantinnya. Admin mengelola akun, tenant, menu, jadwal, laporan, pemantauan pesanan, dan customer support melalui dashboard multi-page.
 
 Transaksi disimpan pada Supabase. Bukti QRIS diperiksa manusia; aplikasi tidak mengonfirmasi pembayaran dari jaringan pembayaran. Tenant dapat melihat rating dan saran/masukan pada riwayat order selesai. WhatsApp digunakan sebagai kanal notifikasi tambahan melalui gateway terpisah yang menggunakan Baileys. Status pesanan dan token pelacakan tetap bersumber dari database.
 
@@ -48,7 +48,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 | Mahasiswa guest | Cepat memesan tanpa registrasi dan tidak kehilangan cara melacak order. | Checkout dengan NIM/nomor HP, nomor antrean, token, dan halaman cek pesanan. |
 | Mahasiswa login | Tidak berulang kali mengisi informasi; ingin mengakses pesanan dan kantin favorit. | Profil, auto-fill checkout, riwayat, favorit, dan rating. |
 | Pemilik tenant | Mengetahui pesanan baru, memeriksa bukti QRIS, mengelola status, dan mengatur jam operasional. | Dashboard tenant dengan order, antrean, tombol status, menu, dan override buka/tutup. |
-| Admin | Mengelola data platform dan membantu pemulihan akun mahasiswa. | Dashboard CRUD pengguna/tenant/menu, konfigurasi jadwal, dan Edge Function reset password. |
+| Admin | Mengelola data platform, memantau operasional, dan membantu pengguna. | Dashboard multi-page untuk CRUD pengguna/tenant/menu, jadwal, laporan keuangan, pantau pesanan, inbox keluhan, dan reset password. |
 
 ## 6. Ruang Lingkup Fitur per Role
 
@@ -71,6 +71,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Untuk pesanan Antar berstatus `Siap diambil`, halaman pelacakan menunjukkan instruksi pengantaran, ikon delivery, pesan “Pesanan sedang diantar ke lokasi Anda.”, label stepper “Diantar”, dan status “Segera Diantar”. Tampilan pickup tetap memakai ikon dan teks Ambil.
 - Melihat badge unread pada tombol chat jika tenant mengirim pesan ketika panel chat tertutup. Badge direset saat panel dibuka; hitungan berjalan di browser dan tidak disimpan sebagai status baca di database.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
+- Mengirim keluhan melalui form Guest di `/bantuan`; laporan bersifat one-way dan Guest tidak dapat melihat atau menerima balasan.
 
 ### 6.2 Mahasiswa Login
 
@@ -86,6 +87,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Melacak pesanan dengan token, bercakap melalui chat realtime dengan tenant, dan membatalkan pesanan berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
 - Halaman status/riwayat menampilkan skeleton ketika data dimuat, badge sukses jika pesanan ditemukan, teks progres dinamis dan countdown satu-menit tanpa refresh; pembaruan status tetap memakai Supabase Realtime.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan selesai melalui token order.
+- Membuat tiket keluhan pada `/mahasiswa-pusat-bantuan`, melihat riwayat dan detail tiket sendiri, serta menerima balasan Admin secara realtime.
 
 Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/mahasiswa-dashboard`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat`, dan `/mahasiswa-katalog/[slug]`; tidak menggunakan sub-folder `/mahasiswa/`.
 
@@ -107,17 +109,17 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 
 ### 6.4 Admin
 
+- Dashboard admin memakai layout bersama `AdminShell.astro` dengan sidebar dan header responsif. Halaman Admin dipisah ke route `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/pantau-pesanan`, `/admin/laporan-keuangan`, dan `/admin/laporan-keluhan`.
 - Mengelola data pengguna, termasuk mahasiswa dan pemilik tenant.
 - Mendaftarkan mahasiswa dengan NIM dan nama; password awal diatur sama dengan NIM.
 - Mengelola tenant, pemilik, kontak, QRIS, serta jam buka/tutup.
 - Mengelola menu, harga, ketersediaan, gambar, dan add-on.
 - Memantau jumlah pesanan berdasarkan status di dashboard dan membuka satu halaman Pantau Pesanan dengan filter status (semua, masuk, diproses, selesai, dibatalkan), filter tenant, serta pembaruan daftar melalui Supabase Realtime.
 - Melihat laporan pendapatan dari order `Selesai`, dengan filter periode (`Semua`, hari ini, kemarin, minggu kalender sebelumnya, bulan kalender sebelumnya, dan tahun kalender sebelumnya) serta tenant; tanggal dihitung dalam zona `Asia/Jakarta` dan laporan dapat diunduh sebagai CSV.
-- Melihat inbox keluhan Guest/Mahasiswa di dashboard admin, memfilter kategori, menerima keluhan baru melalui Realtime, dan menyimpan balasan admin.
+- Mengelola inbox keluhan Guest/Mahasiswa di `/admin/laporan-keluhan`: daftar dan detail dua kolom, filter kategori, notifikasi Realtime untuk keluhan baru, serta balasan tersimpan pada `complaint_replies`.
 - Memicu reset password mahasiswa melalui Edge Function `admin-reset-password`; endpoint memverifikasi role admin dan hanya menerima target ber-role mahasiswa.
 - Reset admin menetapkan password menjadi NIM dan mengembalikan nilainya di respons; NIM mudah diketahui, sehingga kredensial ini berisiko dan mahasiswa harus segera menggantinya.
 - **Batasan verifikasi pembayaran:** implementasi yang tersedia menempatkan tindakan verifikasi bukti QRIS di dashboard tenant. Dashboard admin belum menyediakan tindakan verifikasi pembayaran. Jangan mempresentasikan verifikasi pembayaran sebagai fitur admin yang sudah tersedia.
-- Melihat ringkasan data yang tersedia pada dashboard.
 
 ### 6.5 Routing Publik dan Tenant
 
@@ -293,6 +295,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Pesan masuk dari lawan bicara saat chat tertutup menaikkan badge unread yang sesuai; membuka chat mereset badge. Hitungan tidak bertahan setelah halaman dimuat ulang.
 - Halaman utama, dashboard, tabel, sidebar, dan panel chat telah diuji untuk penggunaan mobile dan desktop; target pengujian harus mencakup viewport sempit dan breakpoint sidebar 768 px.
 - Mahasiswa login dapat auto-fill profil, melihat favorit/riwayat, dan memberi rating serta saran opsional setelah selesai.
+- Mahasiswa login dapat membuat tiket, membaca hanya tiket dan balasan miliknya, serta melihat balasan Admin baru tanpa refresh melalui Supabase Realtime. Guest dapat mengirim laporan melalui `/bantuan`, tetapi tidak mendapat inbox atau balasan langsung.
 
 ### Tenant
 
@@ -314,10 +317,11 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Reset password hanya dapat dipanggil oleh admin dan targetnya hanya mahasiswa.
 - Reset menetapkan password menjadi NIM dan mengaktifkan metadata agar mahasiswa diarahkan menggantinya melalui Profil.
 - Panel admin menyediakan CRUD tenant/menu dan field jadwal; verifikasi pembayaran dicatat sebagai tindakan tenant saat ini.
+- Route Admin berbagi `AdminShell.astro`; halaman Dashboard, User, Tenant, Menu, Pantau Pesanan, Laporan Keuangan, dan Laporan Keluhan dapat diakses melalui route terpisah.
 - Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; setiap kartu menaut ke `/admin/pantau-pesanan`. Halaman Pantau Pesanan menampilkan tabel order dengan filter status/tenant dan memperbarui daftar saat event Realtime `orders` diterima.
 - Laporan keuangan hanya menghitung pesanan berstatus `Selesai`, menampilkan jumlah order serta pendapatan per tanggal WIB/tenant dan rincian antrean per order, dengan filter tenant/periode dan ekspor CSV.
 - Rentang laporan memakai WIB: hari ini/kemarin adalah hari kalender, “Minggu Lalu” adalah Senin–Minggu sebelumnya, “Bulan Lalu” adalah tanggal 1 hingga akhir bulan sebelumnya, dan “1 Tahun Lalu” adalah 1 Januari–31 Desember tahun kalender sebelumnya.
-- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; `20261213000001_student_complaint_replies.sql` membatasi insert tiket Guest/mahasiswa ke status `Baru`, memberi mahasiswa akses baca hanya ke balasan tiketnya, dan mengaktifkan Realtime pada balasan. Halaman publik menyediakan form keluhan Guest tanpa inbox/balasan, sedangkan halaman Pusat Bantuan mahasiswa menyediakan form tiket, riwayat, detail, dan balasan Admin yang diperbarui melalui Realtime.
+- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; `20261213000001_student_complaint_replies.sql` membatasi insert tiket Guest/mahasiswa ke status `Baru`, memberi mahasiswa akses baca hanya ke balasan tiketnya, dan mengaktifkan Realtime pada balasan. Halaman `/bantuan` menerima laporan Guest one-way, sedangkan `/mahasiswa-pusat-bantuan` menyediakan form tiket, riwayat, detail, dan balasan Admin yang diperbarui melalui Realtime. Admin mengelola inbox pada `/admin/laporan-keluhan`.
 
 ### Teknis
 

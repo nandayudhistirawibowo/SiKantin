@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/af8e8b6e-e5f0-42ce-8b94-2fe616f455d2
 
 # SiKantin UYM
 
-SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli dapat melihat tenant dan menu, membuat pesanan sebagai guest atau mahasiswa login, lalu memantau status dan berkomunikasi dengan tenant. Tenant mengelola order, menu, jam operasional, dan riwayat; admin mengelola akun serta data tenant/menu.
+SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli dapat melihat tenant dan menu, membuat pesanan sebagai guest atau mahasiswa login, lalu memantau status dan berkomunikasi dengan tenant. Tenant mengelola order, menu, jam operasional, dan riwayat; Admin menggunakan dashboard multi-page untuk mengelola data, memantau pesanan, melihat laporan keuangan, dan menangani customer support.
 
 ## Fitur Utama
 
@@ -20,6 +20,9 @@ SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli 
 - Perhitungan harga di Supabase Edge Function dan nomor antrean harian per tenant.
 - Pelacakan status realtime, termasuk status delivery `Segera Diantar`, pembatalan sesuai status, rating/feedback setelah pesanan selesai, dan notifikasi WhatsApp best-effort.
 - Portal mahasiswa memakai flat routes (`/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat`, dan lainnya); autentikasi tenant memakai `/tenant-login` dan `/tenant-dashboard`.
+- Admin memakai layout bersama `AdminShell.astro` dan route `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/pantau-pesanan`, `/admin/laporan-keuangan`, dan `/admin/laporan-keluhan`.
+- `/admin/laporan-keuangan` menyediakan filter waktu berbasis WIB, filter tenant, ringkasan order selesai, dan ekspor CSV. `/admin/pantau-pesanan` menyatukan status order dengan filter status/tenant dan pembaruan Supabase Realtime.
+- Customer support menggunakan tabel `complaints` dan `complaint_replies`: Admin mengelola inbox realtime, mahasiswa login membuat tiket serta membaca balasan miliknya, sedangkan form Guest di `/bantuan` bersifat one-way tanpa akses balasan.
 - Chat pembeli–tenant melalui RPC dan private Realtime Broadcast. Unread Badge merah bertambah untuk pesan lawan bicara yang masuk ketika panel tertutup, lalu direset saat panel dibuka. Hitungan badge hanya di memori frontend.
 - Migration hardening mendefinisikan pembatasan laju order/chat dan audit keamanan terbatas; penerapan serta efektivitasnya harus diverifikasi pada Supabase target.
 - Aplikasi **fully responsive** pada mobile dan desktop, termasuk drawer sidebar mahasiswa, panel chat mobile, target sentuh yang lebih besar, dan tabel tenant dengan scroll horizontal lokal.
@@ -50,6 +53,8 @@ Konfigurasi Supabase dan gateway hanya melalui environment server yang sesuai. J
 - [codebase_summary.md](./codebase_summary.md) — arsitektur, peta folder, dan panduan modifikasi.
 
 RPC pelacakan `lookup_guest_order_with_queue` mengembalikan tipe order dan detail delivery (`tipe_pesanan`, `alamat_antar`, `waktu_diinginkan`) bersama ringkasan order. Kontrak tersebut diperbarui oleh migration `20261204000001_guest_order_delivery_details.sql`. Migration `20261204000002_public_menu_stock_visibility.sql` membuka pembacaan kedua status stok bila tenant terkait ada. Migration `20261204000003_tenant_menu_crud.sql` menambahkan `menu_items.deskripsi` dan memberi pemilik tenant akses Storage pada folder fotonya. Migration harus diterapkan terpisah pada Supabase target.
+
+Migration keluhan `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints`/`complaint_replies`, sedangkan `20261213000001_student_complaint_replies.sql` menambahkan akses baca balasan yang dibatasi ke tiket mahasiswa dan Realtime pada balasan. Terapkan dan verifikasi kedua migration pada Supabase target sebelum mengandalkan fitur ticket di deployment.
 
 ## Batasan dan Status Deployment
 
