@@ -96,4 +96,6 @@ WhatsApp session files stay in the existing `auth_info_baileys` directory outsid
 - `/robots.txt` — crawler directives and sitemap location
 - `/tenant-dashboard` — tenant dashboard
 - `/admin/login` — administrator login
-- `/admin/dashboard` — existing administrator CRUD dashboard
+- `/admin/dashboard` — administrator overview
+- `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu` — administrator CRUD pages
+- `/admin/laporan-keuangan`, `/admin/laporan-keluhan` — report placeholders

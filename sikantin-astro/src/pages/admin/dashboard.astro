@@ -1,3 +1,46 @@
 ---
-return Astro.rewrite('/admin-dashboard');
+import AdminShell from '../../layouts/AdminShell.astro';
 ---
+
+<AdminShell title="Dashboard" activePage="dashboard">
+	<section class="grid gap-4 sm:grid-cols-3" aria-label="Ringkasan admin">
+		<article class="ui-hover-card ui-enter rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-slate-500">Mahasiswa terdaftar</p><p id="studentCount" class="mt-2 text-3xl font-extrabold text-blue-700">—</p></article>
+		<article class="ui-hover-card ui-enter rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-slate-500">Tenant terdaftar</p><p id="tenantCount" class="mt-2 text-3xl font-extrabold text-emerald-700">—</p></article>
+		<article class="ui-hover-card ui-enter rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-slate-500">Tenant buka</p><p id="openTenantCount" class="mt-2 text-3xl font-extrabold text-amber-600">—</p></article>
+	</section>
+	<section class="ui-hover-card ui-enter rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+		<h2 class="font-extrabold text-slate-900">Ringkasan Aktivitas</h2>
+		<p class="mt-2 text-sm text-slate-600">Ringkasan akun dan tenant ditampilkan di panel ini. Rincian transaksi tetap mengikuti hak akses database.</p>
+	</section>
+</AdminShell>
+
+<script>
+	import { db, requireAdmin } from '../../scripts/admin-common.js';
+
+	const message = document.getElementById('message');
+	const adminUser = await requireAdmin(message);
+	if (adminUser) {
+		const [profilesResult, tenantsResult] = await Promise.all([
+			db.from('profiles').select('peran'),
+			db.from('tenants').select('status_buka'),
+		]);
+
+		const errors = [];
+		if (profilesResult.error) errors.push(`Gagal memuat user: ${profilesResult.error.message}`);
+		else document.getElementById('studentCount').textContent = String(
+			profilesResult.data.filter((profile) => profile.peran === 'mahasiswa').length,
+		);
+		if (tenantsResult.error) {
+			errors.push(`Gagal memuat tenant: ${tenantsResult.error.message}`);
+		} else {
+			document.getElementById('tenantCount').textContent = String(tenantsResult.data.length);
+			document.getElementById('openTenantCount').textContent = String(
+				tenantsResult.data.filter((tenant) => tenant.status_buka).length,
+			);
+		}
+		if (errors.length) {
+			message.textContent = errors.join(' ');
+			message.className = 'rounded-lg bg-rose-50 p-3 text-sm text-rose-700';
+		}
+	}
+</script>

@@ -12,7 +12,7 @@ export default defineConfig({
 		'/login.html': '/login',
 		'/dashboard.html': '/dashboard',
 		'/profile.html': '/profile',
-		'/admin-dashboard.html': '/admin-dashboard',
+		'/admin-dashboard.html': '/admin/dashboard',
 		'/tenant-dashboard.html': '/tenant-dashboard',
 		'/tenant-login.html': '/tenant-login',
 	},

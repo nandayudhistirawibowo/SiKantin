@@ -1,0 +1,123 @@
+---
+import Layout from './Layout.astro';
+import { Image } from 'astro:assets';
+import logo from '../assets/logo-uym.png';
+import '../styles/admin-dashboard.css';
+
+type AdminPage =
+	| 'dashboard'
+	| 'kelola-user'
+	| 'kelola-tenant'
+	| 'kelola-menu'
+	| 'laporan-keuangan'
+	| 'laporan-keluhan';
+
+interface Props {
+	title: string;
+	activePage: AdminPage;
+}
+
+const { title, activePage } = Astro.props;
+const navigation: { id: AdminPage; label: string; href: string }[] = [
+	{ id: 'dashboard', label: 'Dashboard', href: '/admin/dashboard' },
+	{ id: 'kelola-user', label: 'Kelola User', href: '/admin/kelola-user' },
+	{ id: 'kelola-tenant', label: 'Kelola Tenant', href: '/admin/kelola-tenant' },
+	{ id: 'kelola-menu', label: 'Kelola Menu', href: '/admin/kelola-menu' },
+	{ id: 'laporan-keuangan', label: 'Laporan Keuangan', href: '/admin/laporan-keuangan' },
+	{ id: 'laporan-keluhan', label: 'Laporan Keluhan', href: '/admin/laporan-keluhan' },
+];
+---
+
+<Layout title={`${title} Admin`} themeColor="#ffffff" bodyClass="admin-dashboard min-h-screen bg-slate-50 text-slate-800" noIndex>
+	<div class="min-h-screen lg:flex">
+		<aside
+			id="adminSidebar"
+			class="fixed inset-y-0 left-0 z-30 w-64 -translate-x-full border-r border-slate-200 bg-white p-5 transition-transform lg:static lg:min-h-screen lg:translate-x-0"
+			aria-label="Navigasi admin"
+		>
+			<a href="/admin/dashboard" class="flex items-center gap-3">
+				<Image src={logo} alt="Logo Universitas Yatsi Madani" width={44} height={44} format="webp" loading="eager" class="h-11 w-11 rounded-full border border-slate-200 bg-white object-cover dark:border-slate-700" />
+				<span><span class="block font-extrabold text-slate-900">SiKantin</span><span class="text-xs text-slate-500">Administrator</span></span>
+			</a>
+			<nav class="mt-8 space-y-1">
+				{navigation.map((item) => (
+					<a
+						href={item.href}
+						class:list={[
+							'admin-nav-link block rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-100',
+							{ 'is-active': activePage === item.id },
+						]}
+						aria-current={activePage === item.id ? 'page' : undefined}
+						data-admin-nav
+					>
+						{item.label}
+					</a>
+				))}
+			</nav>
+		</aside>
+		<div id="adminOverlay" class="fixed inset-0 z-20 hidden bg-slate-900/50 lg:hidden"></div>
+		<div class="min-w-0 flex-1">
+			<header class="site-header sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+				<div class="flex items-center justify-between gap-3 px-4 py-4 sm:px-7">
+					<div class="flex items-center gap-3">
+						<button
+							id="adminMenuButton"
+							type="button"
+							aria-label="Buka navigasi admin"
+							aria-expanded="false"
+							aria-controls="adminSidebar"
+							class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 lg:hidden"
+						>☰</button>
+						<div><p class="text-xs font-bold uppercase tracking-wider text-blue-700">Panel Admin</p><h1 class="font-extrabold text-slate-900">{title}</h1></div>
+					</div>
+					<div class="flex items-center gap-2">
+						<span data-theme-toggle-slot class="contents"></span>
+						<a href="/profile" class="hidden rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:inline-flex">Edit Profil</a>
+						<button id="logoutButton" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Keluar</button>
+					</div>
+				</div>
+			</header>
+			<main class="mx-auto max-w-7xl space-y-7 p-4 sm:p-7">
+				<p id="message" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm"></p>
+				<slot />
+			</main>
+		</div>
+	</div>
+
+	<script>
+		import { db } from '../scripts/supabase.js';
+
+		const sidebar = document.getElementById('adminSidebar');
+		const overlay = document.getElementById('adminOverlay');
+		const menuButton = document.getElementById('adminMenuButton');
+
+		function closeSidebar() {
+			sidebar.classList.add('-translate-x-full');
+			overlay.classList.add('hidden');
+			menuButton.setAttribute('aria-expanded', 'false');
+		}
+
+		menuButton.addEventListener('click', () => {
+			const isOpen = sidebar.classList.toggle('-translate-x-full') === false;
+			overlay.classList.toggle('hidden', !isOpen);
+			menuButton.setAttribute('aria-expanded', String(isOpen));
+		});
+		overlay.addEventListener('click', closeSidebar);
+		sidebar.querySelectorAll('[data-admin-nav]').forEach((link) => {
+			link.addEventListener('click', closeSidebar);
+		});
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape') closeSidebar();
+		});
+		document.getElementById('logoutButton').addEventListener('click', async () => {
+			const { error } = await db.auth.signOut();
+			if (error) {
+				const message = document.getElementById('message');
+				message.textContent = `Gagal logout: ${error.message}`;
+				message.className = 'rounded-lg bg-rose-50 p-3 text-sm text-rose-700';
+				return;
+			}
+			window.location.replace('/');
+		});
+	</script>
+</Layout>
