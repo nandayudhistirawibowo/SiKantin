@@ -9,6 +9,10 @@ type AdminPage =
 	| 'kelola-user'
 	| 'kelola-tenant'
 	| 'kelola-menu'
+	| 'pesanan-masuk'
+	| 'pesanan-diproses'
+	| 'pesanan-selesai'
+	| 'pesanan-dibatalkan'
 	| 'laporan-keuangan'
 	| 'laporan-keluhan';
 
@@ -23,6 +27,10 @@ const navigation: { id: AdminPage; label: string; href: string }[] = [
 	{ id: 'kelola-user', label: 'Kelola User', href: '/admin/kelola-user' },
 	{ id: 'kelola-tenant', label: 'Kelola Tenant', href: '/admin/kelola-tenant' },
 	{ id: 'kelola-menu', label: 'Kelola Menu', href: '/admin/kelola-menu' },
+	{ id: 'pesanan-masuk', label: 'Pesanan Masuk', href: '/admin/pesanan-masuk' },
+	{ id: 'pesanan-diproses', label: 'Pesanan Diproses', href: '/admin/pesanan-diproses' },
+	{ id: 'pesanan-selesai', label: 'Pesanan Selesai', href: '/admin/pesanan-selesai' },
+	{ id: 'pesanan-dibatalkan', label: 'Pesanan Dibatalkan', href: '/admin/pesanan-dibatalkan' },
 	{ id: 'laporan-keuangan', label: 'Laporan Keuangan', href: '/admin/laporan-keuangan' },
 	{ id: 'laporan-keluhan', label: 'Laporan Keluhan', href: '/admin/laporan-keluhan' },
 ];

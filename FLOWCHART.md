@@ -12,6 +12,7 @@ Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal ya
 | Katalog dari portal mahasiswa | `/mahasiswa-katalog/[slug]` |
 | Status aktif dan riwayat | `/mahasiswa-status-pesanan` untuk order belum selesai; `/mahasiswa-riwayat` untuk selesai/dibatalkan |
 | Dashboard admin | `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/laporan-keuangan`, `/admin/laporan-keluhan` |
+| Manajemen pesanan admin | `/admin/pesanan-masuk`, `/admin/pesanan-diproses`, `/admin/pesanan-selesai`, `/admin/pesanan-dibatalkan` |
 
 Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada direktori route `mahasiswa/` atau `tenant/`. Route statis, misalnya `/checkout` dan `/mahasiswa-login`, berdampingan dengan fallback katalog tenant dinamis `/<tenantSlug>`.
 
