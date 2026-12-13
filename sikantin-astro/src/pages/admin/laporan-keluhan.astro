@@ -3,8 +3,64 @@ import AdminShell from '../../layouts/AdminShell.astro';
 ---
 
 <AdminShell title="Laporan Keluhan" activePage="laporan-keluhan">
-	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-		<h2 class="font-extrabold text-slate-900">Laporan Keluhan</h2>
-		<p class="mt-2 text-sm text-slate-600">Halaman laporan keluhan akan tersedia di sini.</p>
+	<section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<h2 class="font-extrabold text-slate-900">Inbox Keluhan</h2>
+				<p class="mt-1 text-xs text-slate-500">Pilih keluhan untuk membaca detail dan menyimpan balasan admin.</p>
+			</div>
+			<span id="newComplaintBadge" class="hidden rounded-full bg-rose-100 px-3 py-1 text-xs font-extrabold text-rose-700" aria-live="polite"></span>
+		</div>
+		<label class="mt-4 block max-w-sm text-sm font-bold text-slate-700" for="complaintCategoryFilter">
+			Filter Kategori
+			<select id="complaintCategoryFilter" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+				<option value="">Semua Kategori</option>
+				<option value="Website">Website</option>
+				<option value="Antrean">Antrean</option>
+				<option value="Lainnya">Lainnya</option>
+			</select>
+		</label>
+		<p id="complaintsRealtimeStatus" role="status" aria-live="polite" class="mt-4 text-xs text-slate-500">Menghubungkan pembaruan inbox...</p>
 	</section>
+
+	<div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+		<section id="complaintListPanel" class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block" aria-labelledby="complaintListTitle">
+			<div class="border-b border-slate-100 p-4 sm:p-5">
+				<h2 id="complaintListTitle" class="font-extrabold text-slate-900">Daftar Keluhan</h2>
+			</div>
+			<div id="complaintList" class="max-h-[70vh] space-y-2 overflow-y-auto p-3" aria-live="polite">
+				<p class="rounded-lg px-3 py-5 text-sm text-slate-500">Memuat keluhan...</p>
+			</div>
+		</section>
+
+		<section id="complaintDetailPanel" class="hidden min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm lg:block" aria-labelledby="complaintDetailTitle">
+			<div class="flex items-start gap-3 border-b border-slate-100 p-4 sm:p-5">
+				<button id="backToComplaintList" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 lg:hidden">← Daftar</button>
+				<div class="min-w-0 flex-1">
+					<h2 id="complaintDetailTitle" class="font-extrabold text-slate-900">Detail Keluhan</h2>
+					<p id="complaintDetailMeta" class="mt-1 text-xs text-slate-500">Pilih keluhan dari daftar.</p>
+				</div>
+				<span id="complaintStatusBadge" class="hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"></span>
+			</div>
+			<div id="complaintDetailContent" class="space-y-5 p-4 sm:p-5">
+				<p class="text-sm text-slate-500">Detail keluhan akan ditampilkan di sini.</p>
+			</div>
+			<div id="complaintReplySection" class="hidden border-t border-slate-100 p-4 sm:p-5">
+				<h3 class="font-extrabold text-slate-900">Balasan Admin</h3>
+				<div id="complaintReplies" class="mt-3 space-y-3"></div>
+				<form id="complaintReplyForm" class="mt-4 space-y-3">
+					<label class="block text-sm font-bold text-slate-700" for="complaintReplyInput">
+						Tulis balasan
+						<textarea id="complaintReplyInput" name="pesan" rows="4" maxlength="5000" required class="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal" placeholder="Tulis balasan untuk keluhan ini..."></textarea>
+					</label>
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<p class="text-xs text-slate-500">Balasan disimpan di inbox. Notifikasi kepada pengirim belum termasuk tahap ini.</p>
+						<button id="sendComplaintReplyButton" type="submit" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">Kirim Balasan</button>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
 </AdminShell>
+
+<script src="../../scripts/admin-complaints.js"></script>

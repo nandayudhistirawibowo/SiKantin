@@ -100,4 +100,4 @@ WhatsApp session files stay in the existing `auth_info_baileys` directory outsid
 - `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu` — administrator CRUD pages
 - `/admin/pantau-pesanan` — administrator order monitoring with status/tenant filters and Realtime updates
 - `/admin/laporan-keuangan` — completed-order revenue report with WIB time/tenant filters and CSV export
-- `/admin/laporan-keluhan` — report placeholder
+- `/admin/laporan-keluhan` — administrator complaint inbox with category filter, Realtime updates, and stored replies

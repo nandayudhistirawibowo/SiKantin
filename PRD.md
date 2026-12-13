@@ -113,6 +113,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 - Mengelola menu, harga, ketersediaan, gambar, dan add-on.
 - Memantau jumlah pesanan berdasarkan status di dashboard dan membuka satu halaman Pantau Pesanan dengan filter status (semua, masuk, diproses, selesai, dibatalkan), filter tenant, serta pembaruan daftar melalui Supabase Realtime.
 - Melihat laporan pendapatan dari order `Selesai`, dengan filter periode (`Semua`, hari ini, kemarin, minggu kalender sebelumnya, bulan kalender sebelumnya, dan tahun kalender sebelumnya) serta tenant; tanggal dihitung dalam zona `Asia/Jakarta` dan laporan dapat diunduh sebagai CSV.
+- Melihat inbox keluhan Guest/Mahasiswa di dashboard admin, memfilter kategori, menerima keluhan baru melalui Realtime, dan menyimpan balasan admin.
 - Memicu reset password mahasiswa melalui Edge Function `admin-reset-password`; endpoint memverifikasi role admin dan hanya menerima target ber-role mahasiswa.
 - Reset admin menetapkan password menjadi NIM dan mengembalikan nilainya di respons; NIM mudah diketahui, sehingga kredensial ini berisiko dan mahasiswa harus segera menggantinya.
 - **Batasan verifikasi pembayaran:** implementasi yang tersedia menempatkan tindakan verifikasi bukti QRIS di dashboard tenant. Dashboard admin belum menyediakan tindakan verifikasi pembayaran. Jangan mempresentasikan verifikasi pembayaran sebagai fitur admin yang sudah tersedia.
@@ -316,6 +317,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; setiap kartu menaut ke `/admin/pantau-pesanan`. Halaman Pantau Pesanan menampilkan tabel order dengan filter status/tenant dan memperbarui daftar saat event Realtime `orders` diterima.
 - Laporan keuangan hanya menghitung pesanan berstatus `Selesai`, menampilkan jumlah order serta pendapatan per tanggal WIB/tenant dan rincian antrean per order, dengan filter tenant/periode dan ekspor CSV.
 - Rentang laporan memakai WIB: hari ini/kemarin adalah hari kalender, “Minggu Lalu” adalah Senin–Minggu sebelumnya, “Bulan Lalu” adalah tanggal 1 hingga akhir bulan sebelumnya, dan “1 Tahun Lalu” adalah 1 Januari–31 Desember tahun kalender sebelumnya.
+- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; Guest hanya dapat INSERT keluhan, mahasiswa dapat INSERT dan membaca keluhannya sendiri, dan admin dapat mengelola inbox. Pada tahap awal, balasan disimpan tetapi belum dinotifikasikan atau ditampilkan kepada pengirim.
 
 ### Teknis
 
