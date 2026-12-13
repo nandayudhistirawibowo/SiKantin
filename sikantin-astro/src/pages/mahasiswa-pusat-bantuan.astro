@@ -5,4 +5,57 @@ import HelpContent from '../components/HelpContent.astro';
 
 <StudentShell title="Pusat Bantuan">
 	<HelpContent student />
+	<section class="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="studentComplaintFormTitle">
+		<h2 id="studentComplaintFormTitle" class="text-xl font-extrabold text-slate-900">Buat Tiket Baru</h2>
+		<p class="mt-2 text-sm text-slate-600">Kirim laporan ke Admin dan pantau balasannya di halaman ini.</p>
+		<form id="studentComplaintForm" class="mt-5 grid gap-4 sm:grid-cols-2">
+			<label class="block text-sm font-bold text-slate-700" for="studentComplaintCategory">
+				Kategori
+				<select id="studentComplaintCategory" name="kategori" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+					<option value="">Pilih kategori</option>
+					<option value="Website">Website</option>
+					<option value="Antrean">Antrean</option>
+					<option value="Lainnya">Lainnya</option>
+				</select>
+			</label>
+			<label class="block text-sm font-bold text-slate-700 sm:col-span-2" for="studentComplaintSubject">
+				Subjek
+				<input id="studentComplaintSubject" name="subjek" type="text" maxlength="200" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal">
+			</label>
+			<label class="block text-sm font-bold text-slate-700 sm:col-span-2" for="studentComplaintMessage">
+				Pesan
+				<textarea id="studentComplaintMessage" name="pesan" rows="5" maxlength="5000" required class="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"></textarea>
+			</label>
+			<p id="studentComplaintFormMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm sm:col-span-2"></p>
+			<div class="sm:col-span-2">
+				<button id="studentComplaintSubmit" type="submit" class="rounded-lg bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">Kirim Tiket</button>
+			</div>
+		</form>
+	</section>
+
+	<section class="mt-8 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" aria-label="Riwayat laporan mahasiswa">
+		<div class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+			<div class="border-b border-slate-100 p-5">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div><h2 class="font-extrabold text-slate-900">Riwayat Laporan Anda</h2><p class="mt-1 text-xs text-slate-500">Pilih tiket untuk melihat isi dan balasan Admin.</p></div>
+					<span id="studentComplaintUnreadBadge" class="hidden rounded-full bg-rose-100 px-3 py-1 text-xs font-extrabold text-rose-700" aria-live="polite"></span>
+				</div>
+			</div>
+			<div id="studentComplaintList" class="max-h-[65vh] space-y-2 overflow-y-auto p-3" aria-live="polite">
+				<p class="rounded-lg px-3 py-5 text-sm text-slate-500">Memuat laporan...</p>
+			</div>
+			<p id="studentComplaintRealtimeStatus" class="px-5 pb-4 text-xs text-slate-500" role="status" aria-live="polite">Menghubungkan realtime...</p>
+		</div>
+		<div class="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm">
+			<div class="border-b border-slate-100 p-5">
+				<h2 id="studentComplaintDetailTitle" class="font-extrabold text-slate-900">Detail Laporan</h2>
+				<p id="studentComplaintDetailMeta" class="mt-1 text-xs text-slate-500">Pilih tiket dari riwayat.</p>
+			</div>
+			<div id="studentComplaintDetail" class="space-y-5 p-5">
+				<p class="text-sm text-slate-500">Isi laporan dan balasan Admin akan muncul di sini.</p>
+			</div>
+		</div>
+	</section>
 </StudentShell>
+
+<script src="../scripts/student-complaints.js"></script>

@@ -243,7 +243,7 @@ Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk inbox ke
 | `status` | `text NOT NULL` | Default `Baru`; check membatasi `Baru`, `Diproses`, atau `Selesai`. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-RLS mengizinkan anon hanya INSERT keluhan guest tanpa SELECT. Mahasiswa dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Migration memberi privilege tabel dan policy secara terpisah serta menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus.
+RLS mengizinkan anon hanya INSERT keluhan guest tanpa SELECT. Mahasiswa dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Kedua jenis pengirim hanya dapat membuat laporan berstatus `Baru`. Admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Migration awal memberi privilege tabel dan policy secara terpisah serta menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus.
 
 ### 3.8 `complaint_replies`
 
@@ -257,7 +257,7 @@ Dibuat bersama `complaints` untuk menyimpan balasan admin sebagai baris terpisah
 | `pesan` | `text NOT NULL` | Tidak kosong, maksimal 5000 karakter. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-Pada tahap awal, SELECT/INSERT balasan hanya diberikan kepada admin; user belum memperoleh tampilan/pemberitahuan balasan. Hapus keluhan oleh admin menghapus balasan terkait melalui FK cascade.
+SELECT/INSERT balasan tersedia untuk admin; migration `20261213000001_student_complaint_replies.sql` menambahkan SELECT bagi mahasiswa hanya pada balasan tiket miliknya dan mendaftarkan tabel ini ke `supabase_realtime`. Hapus keluhan oleh admin menghapus balasan terkait melalui FK cascade. Guest tetap tidak dapat membaca balasan.
 
 ## 4. ERD
 
@@ -301,8 +301,8 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 | `tenant_daily_order_counters` | RLS aktif; akses table dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Alokasi nomor via RPC yang diberikan kepada service role. |
 | `messages` | RLS aktif; tidak ada akses `PUBLIC`/`anon`/`authenticated`; service role mendapat select/insert/update. | Digunakan integrasi server/gateway. |
 | `security_audit_logs` | RLS aktif; table privilege dicabut dari `PUBLIC`, `anon`, dan `authenticated`, lalu SELECT diberikan kepada authenticated dengan policy khusus admin. | Penulisan dilakukan melalui trigger/RPC berhak istimewa. Audit tidak meliputi seluruh kegagalan RLS. |
-| `complaints` | `anon` hanya INSERT; mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. | Guest tidak dapat SELECT. Admin Inbox menggunakan Realtime; nama mahasiswa dibaca dari `profiles`, sedangkan guest memakai `nama_guest`. |
-| `complaint_replies` | SELECT/INSERT hanya admin authenticated. | Balasan disimpan terpisah; akses balasan bagi user belum termasuk tahap ini. |
+| `complaints` | `anon` hanya INSERT guest; mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. Guest dan mahasiswa hanya dapat membuat status `Baru`. | Guest tidak dapat SELECT. Admin Inbox menggunakan Realtime; nama mahasiswa dibaca dari `profiles`, sedangkan guest memakai `nama_guest`. |
+| `complaint_replies` | Admin authenticated dapat SELECT/INSERT; mahasiswa authenticated dapat SELECT balasan jika tiket induk dimiliki sendiri. | Guest tidak dapat SELECT. Admin dan mahasiswa menerima event Realtime `INSERT`; akses mahasiswa dibatasi RLS. |
 
 ### 5.1 Hardening, Audit, dan Rate Limit
 

@@ -317,7 +317,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; setiap kartu menaut ke `/admin/pantau-pesanan`. Halaman Pantau Pesanan menampilkan tabel order dengan filter status/tenant dan memperbarui daftar saat event Realtime `orders` diterima.
 - Laporan keuangan hanya menghitung pesanan berstatus `Selesai`, menampilkan jumlah order serta pendapatan per tanggal WIB/tenant dan rincian antrean per order, dengan filter tenant/periode dan ekspor CSV.
 - Rentang laporan memakai WIB: hari ini/kemarin adalah hari kalender, “Minggu Lalu” adalah Senin–Minggu sebelumnya, “Bulan Lalu” adalah tanggal 1 hingga akhir bulan sebelumnya, dan “1 Tahun Lalu” adalah 1 Januari–31 Desember tahun kalender sebelumnya.
-- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; Guest hanya dapat INSERT keluhan, mahasiswa dapat INSERT dan membaca keluhannya sendiri, dan admin dapat mengelola inbox. Pada tahap awal, balasan disimpan tetapi belum dinotifikasikan atau ditampilkan kepada pengirim.
+- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; `20261213000001_student_complaint_replies.sql` membatasi insert tiket Guest/mahasiswa ke status `Baru`, memberi mahasiswa akses baca hanya ke balasan tiketnya, dan mengaktifkan Realtime pada balasan. Halaman publik menyediakan form keluhan Guest tanpa inbox/balasan, sedangkan halaman Pusat Bantuan mahasiswa menyediakan form tiket, riwayat, detail, dan balasan Admin yang diperbarui melalui Realtime.
 
 ### Teknis
 

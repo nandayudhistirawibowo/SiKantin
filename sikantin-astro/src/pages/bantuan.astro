@@ -20,5 +20,43 @@ import HelpContent from '../components/HelpContent.astro';
 	</header>
 	<main class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
 		<HelpContent />
+		<section class="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="guestComplaintTitle">
+			<div id="guestComplaintFormSection">
+				<h2 id="guestComplaintTitle" class="text-xl font-extrabold text-slate-900">Kirim Laporan Keluhan</h2>
+				<p class="mt-2 text-sm leading-6 text-slate-600">Sampaikan kendala atau saran kepada tim SiKantin. Guest tidak dapat menerima balasan langsung melalui website.</p>
+				<form id="guestComplaintForm" class="mt-5 grid gap-4 sm:grid-cols-2">
+					<label class="block text-sm font-bold text-slate-700" for="guestComplaintName">
+						Nama Lengkap
+						<input id="guestComplaintName" name="nama_guest" type="text" maxlength="120" autocomplete="name" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal">
+					</label>
+					<label class="block text-sm font-bold text-slate-700" for="guestComplaintCategory">
+						Kategori
+						<select id="guestComplaintCategory" name="kategori" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+							<option value="">Pilih kategori</option>
+							<option value="Website">Website</option>
+							<option value="Antrean">Antrean</option>
+							<option value="Lainnya">Lainnya</option>
+						</select>
+					</label>
+					<label class="block text-sm font-bold text-slate-700 sm:col-span-2" for="guestComplaintSubject">
+						Subjek
+						<input id="guestComplaintSubject" name="subjek" type="text" maxlength="200" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal">
+					</label>
+					<label class="block text-sm font-bold text-slate-700 sm:col-span-2" for="guestComplaintMessage">
+						Pesan
+						<textarea id="guestComplaintMessage" name="pesan" rows="5" maxlength="5000" required class="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"></textarea>
+					</label>
+					<p id="guestComplaintFormMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm sm:col-span-2"></p>
+					<div class="sm:col-span-2">
+						<button id="guestComplaintSubmit" type="submit" class="rounded-lg bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">Kirim Laporan</button>
+					</div>
+				</form>
+			</div>
+			<div id="guestComplaintSuccess" class="hidden" role="status" aria-live="polite">
+				<h2 class="text-xl font-extrabold text-emerald-800">Laporan berhasil dikirim.</h2>
+				<p class="mt-2 text-sm text-slate-600">Guest tidak dapat menerima balasan langsung.</p>
+			</div>
+		</section>
 	</main>
 </Layout>
+<script src="../scripts/guest-complaints.js"></script>
