@@ -4,7 +4,87 @@ import AdminShell from '../../layouts/AdminShell.astro';
 
 <AdminShell title="Laporan Keuangan" activePage="laporan-keuangan">
 	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-		<h2 class="font-extrabold text-slate-900">Laporan Keuangan</h2>
-		<p class="mt-2 text-sm text-slate-600">Halaman laporan keuangan akan tersedia di sini.</p>
+		<div class="grid gap-4 md:grid-cols-2">
+			<label class="block text-sm font-bold text-slate-700" for="filterTime">
+				Filter Waktu
+				<select id="filterTime" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+					<option value="all">Semua</option>
+					<option value="today">Hari Ini</option>
+					<option value="yesterday">Kemarin</option>
+					<option value="last-week">Minggu Lalu</option>
+					<option value="last-month">Bulan Lalu</option>
+					<option value="last-year">1 Tahun Lalu</option>
+				</select>
+			</label>
+			<label class="block text-sm font-bold text-slate-700" for="filterTenant">
+				Filter Tenant
+				<input
+					id="filterTenant"
+					type="text"
+					list="tenantList"
+					value="Semua Tenant"
+					autocomplete="off"
+					placeholder="Semua Tenant atau cari nama tenant"
+					class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+				>
+				<datalist id="tenantList">
+					<option value="Semua Tenant"></option>
+				</datalist>
+				<span class="mt-1 block text-xs font-normal text-slate-500">Pilih tenant dari saran, atau ketik “Semua Tenant”.</span>
+			</label>
+		</div>
+		<div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+			<p class="text-xs text-slate-500">Laporan hanya mencakup pesanan berstatus Selesai. Rentang tanggal mengikuti WIB.</p>
+			<button id="downloadReportBtn" type="button" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">
+				Download CSV
+			</button>
+		</div>
+	</section>
+
+	<section class="grid gap-4 sm:grid-cols-2" aria-label="Ringkasan keuangan">
+		<article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<p class="text-sm font-semibold text-slate-500">Jumlah pesanan selesai</p>
+			<p id="orderCount" class="mt-2 text-3xl font-extrabold text-blue-700">—</p>
+		</article>
+		<article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<p class="text-sm font-semibold text-slate-500">Total pendapatan</p>
+			<p id="totalRevenue" class="mt-2 text-3xl font-extrabold text-emerald-700">—</p>
+		</article>
+	</section>
+
+	<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+		<div class="border-b border-slate-100 p-5">
+			<h2 class="font-extrabold text-slate-900">Ringkasan per Tanggal dan Tenant</h2>
+			<p class="mt-1 text-xs text-slate-500">Jumlah order dan pendapatan dikelompokkan berdasarkan tanggal WIB dan tenant.</p>
+		</div>
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[700px] text-left text-sm">
+				<thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+					<tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Tenant</th><th class="px-5 py-3">Jumlah Pesanan</th><th class="px-5 py-3">Total Pendapatan</th></tr>
+				</thead>
+				<tbody id="reportSummaryTable" class="divide-y divide-slate-100">
+					<tr><td colspan="4" class="px-5 py-5"><span class="skeleton-line block w-1/3" role="status" aria-label="Memuat ringkasan laporan"></span></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+		<div class="border-b border-slate-100 p-5">
+			<h2 class="font-extrabold text-slate-900">Rincian Pesanan Selesai</h2>
+			<p class="mt-1 text-xs text-slate-500">CSV mengunduh rincian yang sedang ditampilkan di tabel ini.</p>
+		</div>
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[650px] text-left text-sm">
+				<thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+					<tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Tenant</th><th class="px-5 py-3">Antrean</th><th class="px-5 py-3">Total</th></tr>
+				</thead>
+				<tbody id="reportTable" class="divide-y divide-slate-100">
+					<tr><td colspan="4" class="px-5 py-5"><span class="skeleton-line block w-1/3" role="status" aria-label="Memuat rincian laporan"></span></td></tr>
+				</tbody>
+			</table>
+		</div>
 	</section>
 </AdminShell>
+
+<script src="../../scripts/admin-reports.js"></script>
