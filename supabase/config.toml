@@ -10,6 +10,9 @@ verify_jwt = true
 [functions.validate-nim]
 verify_jwt = false
 
+[functions.validate-nim-password]
+verify_jwt = false
+
 [functions.create-guest-order]
 verify_jwt = false
 

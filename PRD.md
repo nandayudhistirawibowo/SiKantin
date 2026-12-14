@@ -60,7 +60,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; ID menu dibaca dari atribut kartu `data-menu-id` dan data cart ditampilkan sebagai ringkasan. Checkout menolak keranjang yang tidak valid atau tidak cocok dengan tenant; bila keranjang lama masih menyimpan ID/data yang tidak valid, pembeli perlu kembali dan memilih ulang (atau reset keranjang sesi).
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
 - Tiket browser `sikantin_guest_ticket` berlaku 24 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
-- Tanpa tiket tamu yang berlaku, Guest mengisi NIM dan nomor HP/WhatsApp secara manual seperti alur sebelumnya.
+- Tanpa tiket tamu yang berlaku, Guest memasukkan NIM terdaftar dan memverifikasi password akun dashboard melalui modal checkout. Setelah berhasil, nama dan nomor HP diambil dari profil dan ditampilkan tanpa bisa diedit; Guest tidak perlu memasukkan nomor secara manual.
 - Memilih tipe pesanan Ambil di Tempat atau Di Antar; pilihan Di Antar mewajibkan alamat pengantaran.
 - Memilih waktu perkiraan pengambilan/pengantaran dalam format WIB; pilihan ditampilkan tiap 15 menit dari pukul 07.00 hingga 23.00.
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
@@ -281,6 +281,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 ### Pembeli
 
 - Guest dapat checkout menggunakan Tiket Tamu browser aktif atau NIM yang terdaftar, memilih QRIS/tunai, Ambil/Antar, estimasi WIB, dan menerima token serta antrean bila valid.
+- Checkout NIM Guest meminta verifikasi password akun mahasiswa; hanya setelah verifikasi berhasil nama dan nomor HP profil terisi otomatis. NIM yang diubah setelah verifikasi harus diverifikasi ulang.
 - Pembayaran QRIS mewajibkan bukti transfer; tunai tidak meminta file bukti dan menghasilkan status awal `Menunggu`.
 - Tiket Tamu mengisi nama dan nomor checkout selama belum kedaluwarsa di browser; dokumentasi dan UI tidak boleh menyatakan tiket tersebut diverifikasi server.
 - Detail order menampilkan add-on terpilih dan harga tambahannya di bawah nama menu.

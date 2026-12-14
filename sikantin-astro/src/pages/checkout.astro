@@ -130,15 +130,16 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
                 Nama Lengkap
                 <input id="guestName" name="nama_mahasiswa" type="text" autocomplete="name" maxlength="120" disabled readonly class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
               </label>
-              <label id="guestNimField" class="hidden text-sm font-bold text-slate-800 dark:text-slate-200" for="guestNim">
-                NIM mahasiswa
+              <div id="guestNimField" class="hidden">
+                <label for="guestNim" class="block text-sm font-bold text-slate-800 dark:text-slate-200">NIM mahasiswa</label>
                 <input id="guestNim" name="nim" inputmode="numeric" pattern="[0-9]{6,20}" minlength="6" maxlength="20" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                <span id="nimValidationMessage" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">NIM akan diverifikasi sebelum pesanan dibuat.</span>
-              </label>
+                <button id="verifyNimButton" type="button" disabled class="mt-3 w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi NIM</button>
+                <span id="nimValidationMessage" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Verifikasi NIM dan password akun mahasiswa untuk mengisi identitas.</span>
+              </div>
               <label id="guestPhoneField" class="hidden text-sm font-bold text-slate-800 dark:text-slate-200" for="guestPhone">
                 Nomor HP / WhatsApp
                 <input id="guestPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="6281234567890" pattern="628[0-9]{8,13}" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Gunakan format 628... agar notifikasi WhatsApp dapat dikirim.</span>
+                <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Nomor ini digunakan untuk notifikasi WhatsApp pesanan.</span>
               </label>
             </div>
           </section>
@@ -207,6 +208,26 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
             Buat Pesanan <span class="arrow-icon" aria-hidden="true">→</span>
           </button>
         </form>
+      </div>
+
+      <div id="nimPasswordModal" class="fixed inset-0 z-[100] hidden overflow-y-auto bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="nimPasswordModalTitle">
+        <div class="flex min-h-full items-center justify-center">
+          <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+            <h2 id="nimPasswordModalTitle" class="text-xl font-extrabold text-slate-900 dark:text-white">Verifikasi akun mahasiswa</h2>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Masukkan password akun dashboard untuk mengambil nama dan nomor HP dari profil.</p>
+            <form id="nimPasswordForm" class="mt-5 space-y-4">
+              <label for="nimAccountPassword" class="block text-sm font-bold text-slate-800 dark:text-slate-200">
+                Password akun
+                <input id="nimAccountPassword" type="password" autocomplete="current-password" aria-describedby="nimPasswordError" required maxlength="256" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 font-normal text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900" />
+              </label>
+              <p id="nimPasswordError" role="alert" class="hidden rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-200"></p>
+              <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button id="cancelNimPasswordButton" type="button" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button id="submitNimPasswordButton" type="submit" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi</button>
+              </div>
+            </form>
+          </section>
+        </div>
       </div>
 
       <section id="orderConfirmation" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm dark:border-emerald-900 dark:bg-emerald-950 sm:p-6" aria-live="polite">
@@ -300,6 +321,13 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       const nimInput = document.getElementById('guestNim');
       const phoneField = document.getElementById('guestPhoneField');
       const phoneInput = document.getElementById('guestPhone');
+      const verifyNimButton = document.getElementById('verifyNimButton');
+      const nimPasswordModal = document.getElementById('nimPasswordModal');
+      const nimPasswordForm = document.getElementById('nimPasswordForm');
+      const nimAccountPassword = document.getElementById('nimAccountPassword');
+      const nimPasswordError = document.getElementById('nimPasswordError');
+      const submitNimPasswordButton = document.getElementById('submitNimPasswordButton');
+      const cancelNimPasswordButton = document.getElementById('cancelNimPasswordButton');
       const tenantSlug = checkoutPage.dataset.tenantSlug;
       const storageKey = 'sikantin-checkout-cart-v1';
       const referrerStorageKey = 'referrer';
@@ -312,7 +340,10 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       let studentProfileRequiresCompletion = false;
       let studentCheckoutReady = false;
       let studentSessionDetected = false;
+      let verifiedGuestStudent = null;
+      let pendingVerificationNim = '';
       let validatingNim = false;
+      let verifyingNimPassword = false;
       let guestTicket = null;
       let tenantStatusChannel;
       let tenantStatusRevision = 0;
@@ -554,7 +585,8 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         checkoutButton.disabled = !cartIsValid
           || !tenantIsOpen
           || !studentCheckoutReady
-          || (!hasActiveGuestTicket() && studentProfileRequiresCompletion);
+          || (!hasActiveGuestTicket() && studentProfileRequiresCompletion)
+          || (!hasActiveGuestTicket() && !studentCheckoutProfile && !verifiedGuestStudent);
       }
 
       function showGuestCheckoutPrompt() {
@@ -566,28 +598,56 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       function renderCheckoutIdentity() {
         const guestMode = hasActiveGuestTicket();
         const hasStudentProfile = Boolean(studentCheckoutProfile);
+        const hasVerifiedGuestNim = Boolean(verifiedGuestStudent);
         guestTicketInfo.classList.toggle('hidden', !guestMode);
         if (guestMode) {
           guestTicketInfo.textContent = `Memesan sebagai Tamu (${guestTicket.nama} - ${guestTicket.phone})`;
           guestNameInput.value = guestTicket.nama;
           phoneInput.value = guestTicket.phone;
         }
-        guestNameField.classList.toggle('hidden', !guestMode);
+        guestNameField.classList.toggle('hidden', !guestMode && !hasVerifiedGuestNim);
         nimField.classList.toggle('hidden', guestMode || hasStudentProfile);
-        phoneField.classList.toggle('hidden', hasStudentProfile && !guestMode);
+        phoneField.classList.toggle('hidden', !guestMode && !hasStudentProfile && !hasVerifiedGuestNim);
         studentCheckoutProfileCard.classList.toggle('hidden', guestMode || !hasStudentProfile);
         nimInput.disabled = guestMode || hasStudentProfile;
-        phoneInput.disabled = guestMode || hasStudentProfile;
-        guestNameInput.disabled = guestMode;
-        guestNameInput.readOnly = guestMode;
-        phoneInput.readOnly = guestMode;
+        phoneInput.disabled = guestMode || hasStudentProfile || hasVerifiedGuestNim;
+        guestNameInput.disabled = guestMode || hasVerifiedGuestNim;
+        guestNameInput.readOnly = guestMode || hasVerifiedGuestNim;
+        phoneInput.readOnly = guestMode || hasVerifiedGuestNim;
         guestNameInput.required = false;
         nimInput.required = !guestMode && !hasStudentProfile;
-        phoneInput.required = !guestMode && !hasStudentProfile;
+        phoneInput.required = !guestMode && !hasStudentProfile && !hasVerifiedGuestNim;
         if (guestMode || (hasStudentProfile && !studentProfileRequiresCompletion)) {
           studentCheckoutInfo.classList.add('hidden');
         }
+        updateNimVerificationButton();
         updateSubmitState();
+      }
+
+      function updateNimVerificationButton() {
+        verifyNimButton.disabled = validatingNim
+          || Boolean(pendingVerificationNim)
+          || Boolean(verifiedGuestStudent)
+          || !/^\d{6,20}$/.test(nimInput.value.trim());
+        verifyNimButton.textContent = verifiedGuestStudent ? 'NIM Terverifikasi' : 'Verifikasi NIM';
+      }
+
+      function showNimPasswordModal(nim) {
+        pendingVerificationNim = nim;
+        nimPasswordError.textContent = '';
+        nimPasswordError.classList.add('hidden');
+        nimAccountPassword.value = '';
+        nimPasswordModal.classList.remove('hidden');
+        updateNimVerificationButton();
+        window.requestAnimationFrame(() => nimAccountPassword.focus());
+      }
+
+      function closeNimPasswordModal() {
+        nimPasswordModal.classList.add('hidden');
+        nimAccountPassword.value = '';
+        pendingVerificationNim = '';
+        updateNimVerificationButton();
+        verifyNimButton.focus();
       }
 
       async function initializeStudentCheckout() {
@@ -731,11 +791,29 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       guestTicket = readStoredGuestTicket();
       renderCheckoutIdentity();
 
-      nimInput.addEventListener('blur', async () => {
+      nimInput.addEventListener('input', () => {
+        const currentNim = nimInput.value.trim();
+        if (verifiedGuestStudent && currentNim !== verifiedGuestStudent.nim) {
+          verifiedGuestStudent = null;
+          guestNameInput.value = '';
+          phoneInput.value = '';
+          nimStatus.textContent = 'NIM berubah. Verifikasi ulang dengan password akun dashboard.';
+          nimStatus.className = 'mt-1 block text-xs font-normal text-amber-700 dark:text-amber-300';
+          renderCheckoutIdentity();
+        }
+        if (pendingVerificationNim && currentNim !== pendingVerificationNim) {
+          closeNimPasswordModal();
+        }
+        updateNimVerificationButton();
+      });
+
+      verifyNimButton.addEventListener('click', async () => {
         const nim = nimInput.value.trim();
-        if (!/^\d{6,20}$/.test(nim) || validatingNim || studentCheckoutProfile) return;
+        if (!/^\d{6,20}$/.test(nim) || validatingNim || studentCheckoutProfile || verifiedGuestStudent) return;
         validatingNim = true;
         nimStatus.textContent = 'Memeriksa NIM...';
+        nimStatus.className = 'mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400';
+        updateNimVerificationButton();
         try {
           const { data, error } = await db.functions.invoke('validate-nim', {
             body: { nim },
@@ -743,13 +821,85 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           });
           if (error) throw new Error(await getFunctionErrorMessage(error));
           if (data?.error || data?.success === false) throw new Error(data.error || data.message || 'Validasi NIM gagal.');
-          nimStatus.textContent = data?.valid === true ? 'NIM terverifikasi.' : 'NIM tidak terdaftar sebagai mahasiswa.';
-          nimStatus.className = `mt-1 block text-xs font-normal ${data?.valid === true ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`;
+          if (data?.valid !== true) {
+            nimStatus.textContent = data?.message || 'NIM tidak terdaftar sebagai mahasiswa.';
+            nimStatus.className = 'mt-1 block text-xs font-normal text-rose-700 dark:text-rose-300';
+            return;
+          }
+          nimStatus.textContent = 'NIM terdaftar. Masukkan password akun dashboard untuk melanjutkan.';
+          nimStatus.className = 'mt-1 block text-xs font-normal text-emerald-700 dark:text-emerald-300';
+          showNimPasswordModal(nim);
         } catch (error) {
           nimStatus.textContent = `Validasi NIM gagal: ${error.message}`;
           nimStatus.className = 'mt-1 block text-xs font-normal text-rose-700 dark:text-rose-300';
         } finally {
           validatingNim = false;
+          updateNimVerificationButton();
+        }
+      });
+
+      cancelNimPasswordButton.addEventListener('click', closeNimPasswordModal);
+      nimPasswordModal.addEventListener('click', (event) => {
+        if (event.target === nimPasswordModal && !verifyingNimPassword) closeNimPasswordModal();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !nimPasswordModal.classList.contains('hidden') && !verifyingNimPassword) {
+          closeNimPasswordModal();
+        }
+      });
+
+      nimPasswordForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const nim = nimInput.value.trim();
+        const password = nimAccountPassword.value;
+        if (!pendingVerificationNim || nim !== pendingVerificationNim) {
+          nimPasswordError.textContent = 'NIM berubah. Tutup dialog dan ulangi verifikasi.';
+          nimPasswordError.classList.remove('hidden');
+          return;
+        }
+        if (!password || verifyingNimPassword) return;
+
+        verifyingNimPassword = true;
+        submitNimPasswordButton.disabled = true;
+        cancelNimPasswordButton.disabled = true;
+        submitNimPasswordButton.textContent = 'Memverifikasi...';
+        nimPasswordError.textContent = '';
+        nimPasswordError.classList.add('hidden');
+        try {
+          const { data, error } = await db.functions.invoke('validate-nim-password', {
+            body: { nim, password },
+            timeout: 15000,
+          });
+          if (error) throw new Error(await getFunctionErrorMessage(error));
+          if (data?.valid !== true) {
+            throw new Error(data?.error || 'NIM atau password akun tidak valid.');
+          }
+          if (
+            typeof data.nama !== 'string'
+            || !data.nama.trim()
+            || typeof data.no_telepon !== 'string'
+            || !/^628\d{8,13}$/.test(data.no_telepon)
+            || nimInput.value.trim() !== nim
+          ) {
+            throw new Error('Data profil tidak valid atau NIM telah berubah.');
+          }
+
+          verifiedGuestStudent = { nim, nama: data.nama, no_telepon: data.no_telepon };
+          guestNameInput.value = data.nama;
+          phoneInput.value = data.no_telepon;
+          nimStatus.textContent = 'NIM dan password akun terverifikasi. Nama dan nomor HP diambil dari profil.';
+          nimStatus.className = 'mt-1 block text-xs font-normal text-emerald-700 dark:text-emerald-300';
+          closeNimPasswordModal();
+          renderCheckoutIdentity();
+        } catch (error) {
+          nimPasswordError.textContent = error.message || 'Verifikasi password gagal.';
+          nimPasswordError.classList.remove('hidden');
+        } finally {
+          nimAccountPassword.value = '';
+          verifyingNimPassword = false;
+          submitNimPasswordButton.disabled = false;
+          cancelNimPasswordButton.disabled = false;
+          submitNimPasswordButton.textContent = 'Verifikasi';
         }
       });
 
@@ -806,12 +956,17 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
         }
 
         const nim = guestMode ? '' : studentCheckoutProfile ? studentCheckoutProfile.nim.trim() : nimInput.value.trim();
+        if (!guestMode && !studentCheckoutProfile && (!verifiedGuestStudent || verifiedGuestStudent.nim !== nim)) {
+          showCheckoutMessage('Verifikasi NIM dan password akun dashboard terlebih dahulu.');
+          verifyNimButton.focus();
+          return;
+        }
         const guestName = guestMode ? guestTicket.nama : '';
         const phoneValue = guestMode
           ? guestTicket.phone
           : studentCheckoutProfile
             ? studentCheckoutProfile.no_telepon
-            : phoneInput.value;
+            : verifiedGuestStudent?.no_telepon || '';
         const phone = phoneValue.replace(/[\s()+-]/g, '');
         const proofFile = proofInput.files?.[0];
         if (guestMode && (!guestName || guestName.length > 120)) {
