@@ -1106,6 +1106,11 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           document.getElementById('orderConfirmation').classList.remove('hidden');
           checkoutForm.classList.add('hidden');
           const orderStatusUrl = `/cek-pesanan?token=${encodeURIComponent(order.token_pesanan)}`;
+          try {
+            sessionStorage.setItem('sikantin_new_order_just_created', order.token_pesanan);
+          } catch (error) {
+            console.warn('Penanda pesanan baru tidak dapat disimpan ke sessionStorage:', error);
+          }
           window.location.assign(orderStatusUrl);
           try {
             sessionStorage.removeItem(storageKey);

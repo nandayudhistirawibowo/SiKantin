@@ -21,6 +21,7 @@
         let tenantStatusChannel;
         let refreshTimer;
         let historyRefreshTimer;
+        let dashboardOrdersRevision = 0;
         let channel;
         let reviewChannel;
         let notificationSoundUnlocking = false;
@@ -154,27 +155,127 @@
 
         }
 
+        function formatDashboardOrderTime(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return 'Waktu belum tersedia';
+            const parts = new Intl.DateTimeFormat('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Asia/Jakarta',
+                hourCycle: 'h23',
+            }).formatToParts(date);
+            const getPart = (type) => parts.find((part) => part.type === type)?.value || '';
+            return `${getPart('day')} ${getPart('month')}, ${getPart('hour')}:${getPart('minute')} WIB`;
+        }
+
         function renderRecentOrders(orders) {
             const recentOrders = document.getElementById('recentOrdersList');
             if (!recentOrders) return;
             recentOrders.replaceChildren();
             if (!orders.length) {
-                addText(recentOrders, 'p', 'p-5 text-sm text-slate-500', 'Belum ada pesanan.');
+                const emptyState = document.createElement('div');
+                emptyState.className = 'flex flex-col items-center rounded-2xl border border-slate-700 bg-slate-800/40 px-5 py-8 text-center md:col-span-2';
+                const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                icon.setAttribute('viewBox', '0 0 24 24');
+                icon.setAttribute('fill', 'none');
+                icon.setAttribute('stroke', 'currentColor');
+                icon.setAttribute('stroke-width', '1.6');
+                icon.setAttribute('class', 'mb-4 h-12 w-12 text-blue-300');
+                icon.setAttribute('aria-hidden', 'true');
+                const iconPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                iconPath.setAttribute('stroke-linecap', 'round');
+                iconPath.setAttribute('stroke-linejoin', 'round');
+                iconPath.setAttribute('d', 'M3 8.25A2.25 2.25 0 0 1 5.25 6h13.5A2.25 2.25 0 0 1 21 8.25v9.5A2.25 2.25 0 0 1 18.75 20H5.25A2.25 2.25 0 0 1 3 17.75v-9.5Zm0 .25 7.72 5.15a2.25 2.25 0 0 0 2.5 0L21 8.5');
+                icon.append(iconPath);
+                emptyState.append(icon);
+                addText(emptyState, 'h3', 'text-lg font-bold text-slate-100', 'Belum ada pesanan aktif');
+                addText(
+                    emptyState,
+                    'p',
+                    'mt-2 max-w-xl text-sm leading-6 text-slate-400',
+                    'Pesanan baru akan muncul di sini secara otomatis. Jangan tutup halaman ini kalau ingin memantau.'
+                );
+                const historyLink = addText(
+                    emptyState,
+                    'a',
+                    'mt-5 inline-flex min-h-11 items-center rounded-xl bg-slate-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-slate-600',
+                    'Lihat Riwayat Pesanan →'
+                );
+                historyLink.href = '/tenant-riwayat';
+                recentOrders.append(emptyState);
                 return;
             }
-            [...orders]
-                .sort((left, right) => new Date(right.created_at) - new Date(left.created_at))
-                .slice(0, 5)
-                .forEach((order) => {
-                const row = document.createElement('article');
-                row.className = 'flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 last:border-b-0 dark:border-slate-700';
-                const details = document.createElement('div');
-                details.className = 'min-w-0';
-                addText(details, 'p', 'font-bold text-slate-800 dark:text-slate-100', `Pesanan ${order.nomor_pesanan || '—'}`);
-                addText(details, 'p', 'mt-1 text-xs text-slate-500', `Antrean ${order.nomor_antrean || '—'} · ${formatOrderDate(order.created_at)}`);
-                row.append(details);
-                addText(row, 'span', 'rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200', order.status);
-                recentOrders.append(row);
+
+            orders.forEach((order) => {
+                const card = document.createElement('article');
+                card.className = 'flex min-w-0 flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-800/60 p-4 sm:p-5';
+                const cardHeader = document.createElement('div');
+                cardHeader.className = 'flex flex-wrap items-start justify-between gap-3';
+                const queue = document.createElement('div');
+                queue.className = 'flex flex-col items-start gap-1';
+                addText(queue, 'span', 'text-xs text-slate-400', 'Antrean');
+                addText(queue, 'span', 'inline-flex rounded-xl bg-slate-700 px-3 py-2 text-2xl font-black text-white sm:text-3xl', order.nomor_antrean || '—');
+
+                const status = {
+                    'Menunggu Verifikasi': {
+                        label: 'Menunggu Konfirmasi',
+                        className: 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/30',
+                    },
+                    Menunggu: {
+                        label: 'Menunggu Konfirmasi',
+                        className: 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/30',
+                    },
+                    Diproses: {
+                        label: 'Sedang Diproses',
+                        className: 'bg-blue-400/15 text-blue-300 ring-1 ring-blue-400/30',
+                    },
+                    'Siap diambil': {
+                        label: 'Siap Diambil',
+                        className: 'bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30',
+                    },
+                }[order.status] || {
+                    label: order.status || 'Status pesanan',
+                    className: 'bg-slate-700 text-slate-200',
+                };
+                const statusBadge = addText(
+                    cardHeader,
+                    'span',
+                    `rounded-full px-3 py-1 text-sm font-bold ${status.className}`,
+                    status.label
+                );
+                statusBadge.setAttribute('aria-label', `Status: ${status.label}`);
+                cardHeader.prepend(queue);
+                const customer = document.createElement('div');
+                customer.className = 'min-w-0';
+                addText(customer, 'p', 'break-words text-base font-semibold text-slate-100 sm:text-lg', order.nama_mahasiswa || 'Pemesan');
+                addText(customer, 'p', 'mt-1 break-words text-sm text-slate-400', order.phone || 'Nomor HP tidak tersedia');
+
+                const metadata = document.createElement('div');
+                metadata.className = 'flex flex-wrap gap-2';
+                addText(
+                    metadata,
+                    'span',
+                    'rounded-full bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200',
+                    order.tipe_pesanan === 'antar' ? 'Antar' : 'Ambil'
+                );
+                addText(
+                    metadata,
+                    'span',
+                    'rounded-full bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200',
+                    order.metode_pembayaran === 'tunai' ? 'Tunai' : 'QRIS'
+                );
+                addText(customer, 'p', 'mt-3 text-xs text-slate-400', `Waktu masuk: ${formatDashboardOrderTime(order.created_at)}`);
+                const detailsLink = addText(
+                    card,
+                    'a',
+                    'mt-auto inline-flex min-h-11 items-center text-sm font-bold text-blue-300 underline-offset-4 hover:underline',
+                    'Klik untuk detail di Pesanan →'
+                );
+                detailsLink.href = '/tenant-pesanan';
+                card.append(cardHeader, customer, metadata, detailsLink);
+                recentOrders.append(card);
             });
         }
 
@@ -1295,8 +1396,36 @@
             } else {
                 tenantOrders = loadedOrders;
                 renderTenantStats();
-                renderRecentOrders(loadedOrders);
             }
+        }
+
+        async function loadDashboardActiveOrders() {
+            if (page !== 'beranda' || typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
+            const recentOrders = document.getElementById('recentOrdersList');
+            if (!recentOrders) return;
+
+            const requestRevision = ++dashboardOrdersRevision;
+            const { data: orders, error } = await db
+                .from('orders')
+                .select('nomor_antrean, status, nama_mahasiswa, phone, created_at, metode_pembayaran, tipe_pesanan')
+                .eq('tenant_id', activeTenantId)
+                .in('status', ACTIVE_ORDER_STATUSES)
+                .order('created_at', { ascending: false, nullsFirst: false })
+                .limit(5);
+            if (requestRevision !== dashboardOrdersRevision) return;
+            if (error) {
+                showMessage(`Gagal memuat pesanan aktif: ${error.message}`, true);
+                recentOrders.replaceChildren();
+                const errorMessage = addText(
+                    recentOrders,
+                    'p',
+                    'rounded-xl border border-rose-300 bg-rose-50 p-5 text-sm font-semibold text-rose-800 md:col-span-2',
+                    'Pesanan aktif gagal dimuat. Coba muat ulang halaman.'
+                );
+                errorMessage.setAttribute('role', 'alert');
+                return;
+            }
+            renderRecentOrders(orders || []);
         }
 
         async function loadOrderHistory() {
@@ -1404,9 +1533,20 @@
             return true;
         }
 
+        async function refreshOrders() {
+            const refreshes = [loadOrders()];
+            if (page === 'beranda') refreshes.push(loadDashboardActiveOrders());
+            await Promise.all(refreshes);
+        }
+
         function scheduleRefresh() {
             window.clearTimeout(refreshTimer);
-            refreshTimer = window.setTimeout(loadOrders, 200);
+            refreshTimer = window.setTimeout(() => {
+                refreshOrders().catch((error) => {
+                    console.error('Gagal memperbarui pesanan tenant:', error);
+                    showMessage('Pesanan gagal diperbarui. Coba muat ulang halaman.', true);
+                });
+            }, 200);
         }
 
         function scheduleHistoryRefresh() {
@@ -1547,7 +1687,7 @@
                 if (tenantStatusChannel) db.removeChannel(tenantStatusChannel);
             });
 
-            if (page === 'beranda' || page === 'pesanan') await loadOrders();
+            if (page === 'beranda' || page === 'pesanan') await refreshOrders();
             if (page === 'menu') await loadTenantMenu();
             if (page === 'riwayat') await loadOrderHistory();
         }
