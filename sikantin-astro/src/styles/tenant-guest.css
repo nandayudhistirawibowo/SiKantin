@@ -164,3 +164,10 @@ html.dark body.tenant-guest #studentCheckoutName {
 	.menu-quantity-button.is-bouncing { animation: none; }
 	.menu-card:hover { translate: none; }
 }
+.tenant-catalog-root.is-owner-preview .tenant-checkout-cart,
+.tenant-catalog-root.is-owner-preview [data-qty-control] {
+	display: none !important;
+}
+.tenant-catalog-root.is-owner-preview .owner-preview-banner {
+	display: flex;
+}

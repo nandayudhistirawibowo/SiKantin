@@ -31,7 +31,7 @@ function isTenantOpen(value: unknown): boolean {
 
 const { data: tenantRow, error: tenantError } = await supabaseServer
   .from('tenants')
-  .select('id, nama_tenant, slug, lokasi, jam_operasional, status_buka, qris_image_url, foto_url')
+  .select('id, nama_tenant, slug, lokasi, jam_operasional, status_buka, qris_image_url, foto_url, pemilik_id')
   .eq('slug', tenantSlug)
   .maybeSingle();
 const tenant = tenantRow
@@ -93,9 +93,12 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     </main>
   ) : (
     <main
+      id="tenantCatalogRoot"
       data-tenant-id={tenant.id}
+      data-pemilik-id={tenant.pemilik_id}
+      data-is-student-catalog={student ? 'true' : 'false'}
       class:list={[
-        'mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6',
+        'tenant-catalog-root mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6',
         student ? 'rounded-3xl bg-slate-900 sm:p-6 dark:bg-slate-950' : '',
       ]}
     >
@@ -110,7 +113,12 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
         )}
         <div class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-900/70 to-slate-900/45" aria-hidden="true"></div>
         <div class="relative z-10">
-          <a href={student ? '/mahasiswa-dashboard' : '/'} class="text-sm font-bold text-blue-100 hover:text-white">{student ? '← Kembali ke Dashboard' : '← Semua kantin'}</a>
+          <a id="backToCatalogLink" href={student ? '/mahasiswa-dashboard' : '/'} class="text-sm font-bold text-blue-100 hover:text-white">{student ? '← Kembali ke Dashboard' : '← Semua kantin'}</a>
+          <div class="owner-preview-banner hidden flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-slate-950/60 px-4 py-2 text-sm text-amber-100" role="status">
+            <span class="rounded bg-amber-500/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-300">Mode Preview</span>
+            <p class="min-w-0 flex-1">Anda melihat katalog ini sebagai pemilik tenant. Pemesanan dinonaktifkan.</p>
+            <a href="/tenant-dashboard" class="ml-auto font-semibold underline hover:text-amber-100">Kelola di Dashboard →</a>
+          </div>
           <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
             <div class="min-w-0">
               <p class="text-xs font-bold uppercase tracking-[0.2em] text-blue-100">Menu kantin</p>
@@ -249,7 +257,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
                           </div>
                         </fieldset>
                       ) : null}
-                      <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                      <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4" data-qty-control>
                         <span class="text-xs font-semibold text-slate-500">Jumlah</span>
                         <div class="flex items-center gap-3">
                           <button
@@ -316,12 +324,15 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     import { db } from '../scripts/supabase.js';
 
     const checkoutContext = document.querySelector('[data-tenant-slug]');
+    const catalogRoot = document.getElementById('tenantCatalogRoot');
+    const backToCatalogLink = document.getElementById('backToCatalogLink');
     const mobileCartMedia = window.matchMedia('(max-width: 1023px)');
     const checkoutCartParent = checkoutContext?.parentElement;
     const checkoutCartNextSibling = checkoutContext?.nextSibling;
+    let ownerPreviewMode = false;
 
     function positionCheckoutCart() {
-      if (!checkoutContext || !checkoutCartParent) return;
+      if (!checkoutContext || !checkoutCartParent || ownerPreviewMode) return;
       if (mobileCartMedia.matches) {
         if (checkoutContext.parentElement !== document.body) document.body.append(checkoutContext);
       } else if (checkoutContext.parentElement !== checkoutCartParent) {
@@ -330,9 +341,50 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     }
 
     if (checkoutContext) {
+      initializeCatalogPage();
+    }
+
+    async function initializeCatalogPage() {
+      try {
+        await initializeOwnerPreviewMode();
+      } catch (error) {
+        console.error('Gagal memeriksa mode preview katalog:', error);
+      }
       positionCheckoutCart();
       mobileCartMedia.addEventListener('change', positionCheckoutCart);
       initializeCatalog();
+    }
+
+    async function initializeOwnerPreviewMode() {
+      if (!catalogRoot || catalogRoot.dataset.isStudentCatalog === 'true') return;
+
+      const { data: { session }, error: sessionError } = await db.auth.getSession();
+      if (sessionError) {
+        console.error('Gagal memeriksa sesi katalog tenant:', sessionError.message);
+        return;
+      }
+      if (!session) return;
+      if (session.user.id !== catalogRoot.dataset.pemilikId) return;
+
+      const { data: isOwner, error: ownerError } = await db.rpc('is_tenant_owner', {
+        p_tenant_id: catalogRoot.dataset.tenantId,
+      });
+      if (ownerError) {
+        console.error('Verifikasi pemilik tenant gagal:', ownerError.message);
+        ownerPreviewMode = session.user.id === catalogRoot.dataset.pemilikId;
+      } else {
+        ownerPreviewMode = isOwner === true;
+      }
+
+      if (!ownerPreviewMode) return;
+      catalogRoot.classList.add('is-owner-preview');
+      if (backToCatalogLink) {
+        backToCatalogLink.textContent = '← Kembali ke Dashboard';
+        backToCatalogLink.setAttribute('href', '/tenant-dashboard');
+      }
+      catalogRoot.querySelectorAll('[data-menu-addon]').forEach((input) => {
+        input.disabled = true;
+      });
     }
 
     function initializeCatalog() {
@@ -692,11 +744,12 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
       decrement.disabled = !tenantIsOpen || !menuAvailable || quantity === 0;
       increment.disabled = !tenantIsOpen || !menuAvailable || quantity >= 50;
       card.querySelectorAll('[data-menu-addon]').forEach((input) => {
-        input.disabled = !tenantIsOpen || !menuAvailable;
+        input.disabled = ownerPreviewMode || !tenantIsOpen || !menuAvailable;
       });
     }
 
     function changeCardQuantity(card, change) {
+      if (ownerPreviewMode) return;
       if (card.dataset.menuAvailable !== 'true') return;
       const menu = getMenuFromCard(card);
       const selectedAddons = getSelectedAddons(card);
@@ -724,6 +777,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
     }
 
     function saveCartForCheckout() {
+      if (ownerPreviewMode) return;
       try {
         sessionStorage.setItem(storageKey, JSON.stringify({
           tenantId: checkoutContext.dataset.tenantId,
