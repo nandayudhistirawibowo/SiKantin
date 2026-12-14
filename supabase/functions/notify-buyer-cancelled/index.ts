@@ -1,5 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { notifyByWhatsApp } from "../_shared/notify-whatsapp.ts";
+import {
+  consumeRateLimit,
+  rateLimitResponse,
+  type RateLimitDecision,
+} from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,9 +54,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!/^SK-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/.test(token)) {
     return jsonResponse({ error: "Token pesanan tidak valid." }, 400);
   }
-  if (!reason || reason.length > 500) {
-    return jsonResponse({ error: "Alasan pembatalan tidak valid." }, 400);
-  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -63,6 +65,26 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  let rateLimit: RateLimitDecision;
+  try {
+    rateLimit = await consumeRateLimit(
+      serviceClient,
+      `notify-buyer-cancelled:${token}`,
+      5,
+      60,
+    );
+  } catch (error) {
+    console.error("Rate limit notifikasi pembatalan gagal diperiksa:", error);
+    return jsonResponse({ error: "Rate limit notifikasi tidak dapat diperiksa." }, 500);
+  }
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
+  }
+
+  if (!reason || reason.length > 500) {
+    return jsonResponse({ error: "Alasan pembatalan tidak valid." }, 400);
+  }
+
   const { data: order, error: orderError } = await serviceClient
     .from("orders")
     .select("phone, nomor_pesanan, status, alasan_pembatalan, tenant_id")

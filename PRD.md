@@ -71,7 +71,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Untuk pesanan Antar berstatus `Siap diambil`, halaman pelacakan menunjukkan instruksi pengantaran, ikon delivery, pesan “Pesanan sedang diantar ke lokasi Anda.”, label stepper “Diantar”, dan status “Segera Diantar”. Tampilan pickup tetap memakai ikon dan teks Ambil.
 - Melihat badge unread pada tombol chat jika tenant mengirim pesan ketika panel chat tertutup. Badge direset saat panel dibuka; hitungan berjalan di browser dan tidak disimpan sebagai status baca di database.
 - Memberi rating tenant dan saran/masukan opsional setelah pesanan berstatus selesai.
-- Mengirim keluhan melalui form Guest di `/bantuan`; laporan bersifat one-way dan Guest tidak dapat melihat atau menerima balasan.
+- Mengirim keluhan melalui form Guest di `/bantuan`; laporan bersifat one-way dan Guest tidak dapat melihat atau menerima balasan. Form memanggil Edge Function `create-guest-complaint` dengan batas 3/10 menit per fingerprint dan 10/jam per IP; anon tidak dapat INSERT langsung ke tabel `complaints`.
 
 ### 6.2 Mahasiswa Login
 
@@ -145,6 +145,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 ### 7.2 Order dan Antrean
 
 - Order dibuat melalui Edge Function yang memvalidasi tenant buka, NIM/profil login bila relevan, menu tersedia, add-on yang sah, kuantitas, metode pembayaran, bukti QRIS bila dipilih, tipe pesanan, alamat Antar, dan waktu yang diminta.
+- Endpoint publik memakai rate limit terpusat: `validate-nim` 10/menit/fingerprint; `validate-nim-password` 10/menit/fingerprint dan 5/menit/NIM; `notify-buyer-cancelled` 5/menit/token; `lookup-guest-order` 60/menit/fingerprint; `create-guest-complaint` 3/10 menit/fingerprint dan 10/jam/IP. Penolakan mengembalikan HTTP 429 dan `Retry-After`; counter disimpan melalui RPC database.
 - Guest Ticket dibuat melalui Edge Function dan disimpan di `localStorage` browser dengan masa berlaku 5 jam yang diperiksa frontend secara otomatis tanpa refresh. Tiket bukan baris database atau identitas Auth; Edge Function `create-guest-order` memeriksa format `guest_ticket_id`, tetapi tidak memverifikasi waktu kedaluwarsanya di server. Pembuatan tiket memiliki cooldown 10 menit berbasis fingerprint HMAC; data cooldown hanya dapat diakses service role.
 - Edge Function menyimpan `metode_pembayaran`, `tipe_pesanan`, `alamat_antar` (hanya untuk Antar), dan `waktu_diinginkan` pada `orders`. Waktu pilihan `HH:mm` ditafsirkan sebagai WIB; jika waktu yang dipilih sudah lewat atau sama dengan waktu saat ini, server menetapkannya pada hari berikutnya.
 - Nilai harga dan subtotal dihitung dari data yang dibaca server, bukan dipercaya dari browser.
@@ -324,7 +325,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Dashboard admin menampilkan hitungan order `Menunggu Verifikasi`/`Menunggu`, `Diproses`, `Selesai`, dan `Dibatalkan`; setiap kartu menaut ke `/admin/pantau-pesanan`. Halaman Pantau Pesanan menampilkan tabel order dengan filter status/tenant dan memperbarui daftar saat event Realtime `orders` diterima.
 - Laporan keuangan hanya menghitung pesanan berstatus `Selesai`, menampilkan jumlah order serta pendapatan per tanggal WIB/tenant dan rincian antrean per order, dengan filter tenant/periode dan ekspor CSV.
 - Rentang laporan memakai WIB: hari ini/kemarin adalah hari kalender, “Minggu Lalu” adalah Senin–Minggu sebelumnya, “Bulan Lalu” adalah tanggal 1 hingga akhir bulan sebelumnya, dan “1 Tahun Lalu” adalah 1 Januari–31 Desember tahun kalender sebelumnya.
-- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; `20261213000001_student_complaint_replies.sql` membatasi insert tiket Guest/mahasiswa ke status `Baru`, memberi mahasiswa akses baca hanya ke balasan tiketnya, dan mengaktifkan Realtime pada balasan. Halaman `/bantuan` menerima laporan Guest one-way, sedangkan `/mahasiswa-pusat-bantuan` menyediakan form tiket, riwayat, detail, dan balasan Admin yang diperbarui melalui Realtime. Admin mengelola inbox pada `/admin/laporan-keluhan`.
+- Migration `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints` dan `complaint_replies`; `20261213000001_student_complaint_replies.sql` membatasi insert tiket mahasiswa ke status `Baru`, memberi mahasiswa akses baca hanya ke balasan tiketnya, dan mengaktifkan Realtime pada balasan. Migration `20261215000002_guest_complaint_rate_limit.sql` mencabut insert langsung anon; form `/bantuan` kini mengirim laporan Guest lewat Edge Function ber-rate-limit dan tetap one-way. `/mahasiswa-pusat-bantuan` menyediakan form tiket, riwayat, detail, dan balasan Admin realtime. Admin mengelola inbox pada `/admin/laporan-keluhan`.
 
 ### Teknis
 

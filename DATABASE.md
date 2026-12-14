@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, inbox keluhan melalui `20261213000000_admin_complaints_inbox.sql`, akses balasan mahasiswa serta Realtime melalui `20261213000001_student_complaint_replies.sql`, dan cooldown tiket tamu melalui `20261215000000_guest_ticket_cooldowns.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu berlaku 5 jam dan tetap disimpan di `localStorage`; tabel database hanya menyimpan fingerprint HMAC dan cooldown 10 menit. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
+Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, inbox keluhan melalui `20261213000000_admin_complaints_inbox.sql`, akses balasan mahasiswa serta Realtime melalui `20261213000001_student_complaint_replies.sql`, cooldown tiket tamu melalui `20261215000000_guest_ticket_cooldowns.sql`, bucket rate limit terpusat melalui `20261215000001_rate_limit_buckets.sql`, dan revoke insert langsung Guest serta index laporan melalui `20261215000002_guest_complaint_rate_limit.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu berlaku 5 jam dan tabel cooldown menyimpan fingerprint HMAC dengan batas 10 menit; tabel rate limit menyimpan counter bucket bertenggat. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -225,6 +225,19 @@ Dibuat oleh migration `20261215000000_guest_ticket_cooldowns.sql` untuk membatas
 
 RLS aktif dan semua akses tabel dicabut dari `PUBLIC`, `anon`, serta `authenticated`; hanya Edge Function melalui service role yang dapat mengaksesnya. RPC `claim_guest_ticket_cooldown(text)` melakukan klaim atomik dan mengembalikan status boleh/tunggu. Migration ini tidak menyimpan tiket, nama, atau nomor telepon.
 
+### 3.10 `rate_limit_buckets`
+
+Dibuat oleh migration `20261215000001_rate_limit_buckets.sql` sebagai penyimpanan counter untuk rate limit Edge Function.
+
+| Kolom | Tipe | Constraint / fungsi |
+|---|---|---|
+| `bucket_key` | `text` | Primary key, maksimal 512 karakter; berisi scope + fingerprint/token/NIM. |
+| `window_start` | `timestamptz NOT NULL` | Awal jendela tetap untuk bucket. |
+| `count` | `integer NOT NULL` | Jumlah request yang dikonsumsi pada jendela. |
+| `expires_at` | `timestamptz NOT NULL` | Batas akhir jendela dan dasar pembersihan. |
+
+Index: `rate_limit_buckets_expires_at_idx` pada `expires_at`. RLS aktif, privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; tabel hanya dapat diakses melalui service role. `consume_rate_limit(text, integer, integer)` memperbarui counter secara atomik dan mereset bucket yang kedaluwarsa saat request berikutnya masuk. `cleanup_expired_rate_limits()` menghapus baris dengan `expires_at < now()` dan mengembalikan jumlah baris yang dihapus. Kedua RPC hanya dapat dieksekusi `service_role`; cleanup belum dijadwalkan melalui `pg_cron`.
+
 ### 3.6 `security_audit_logs`
 
 Dibuat oleh migration `20261204000000_enterprise_security.sql` untuk merekam sebagian aktivitas keamanan yang dapat dicatat di dalam transaksi yang berhasil.
@@ -242,7 +255,7 @@ RLS aktif; SELECT hanya diizinkan bagi admin melalui policy. Insert dilakukan tr
 
 ### 3.7 `complaints`
 
-Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk menerima laporan Guest/Mahasiswa, lalu diperketat oleh `20261213000001_student_complaint_replies.sql` agar hanya tiket baru berstatus `Baru` yang dapat dibuat langsung dari client.
+Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk menerima laporan Guest/Mahasiswa. Migration `20261213000001_student_complaint_replies.sql` membatasi tiket client ke status `Baru`; migration `20261215000002_guest_complaint_rate_limit.sql` mencabut insert langsung role anon dan mengalihkan laporan Guest ke Edge Function ber-rate-limit.
 
 | Kolom | Tipe | Constraint / fungsi |
 |---|---|---|
@@ -255,7 +268,7 @@ Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk menerima
 | `status` | `text NOT NULL` | Default `Baru`; check membatasi `Baru`, `Diproses`, atau `Selesai`. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-RLS mengizinkan anon hanya INSERT keluhan guest tanpa SELECT. Mahasiswa dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Kedua jenis pengirim hanya dapat membuat laporan berstatus `Baru`. Admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Migration awal memberi privilege tabel dan policy secara terpisah serta menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus. Form Guest di `/bantuan` adalah one-way; Guest tidak mendapat SELECT atau akses balasan.
+Index `complaints_created_at_idx` pada `created_at DESC` mendukung daftar inbox Admin. Mahasiswa authenticated dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Mahasiswa hanya dapat membuat laporan berstatus `Baru`; admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Guest tidak dapat INSERT langsung ke tabel; form `/bantuan` memanggil `create-guest-complaint`, yang menerapkan rate limit lalu INSERT memakai service role. Migration awal menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus. Form Guest bersifat one-way; Guest tidak mendapat SELECT atau akses balasan.
 
 ### 3.8 `complaint_replies`
 
@@ -314,7 +327,8 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 | `messages` | RLS aktif; tidak ada akses `PUBLIC`/`anon`/`authenticated`; service role mendapat select/insert/update. | Digunakan integrasi server/gateway. |
 | `security_audit_logs` | RLS aktif; table privilege dicabut dari `PUBLIC`, `anon`, dan `authenticated`, lalu SELECT diberikan kepada authenticated dengan policy khusus admin. | Penulisan dilakukan melalui trigger/RPC berhak istimewa. Audit tidak meliputi seluruh kegagalan RLS. |
 | `guest_ticket_cooldowns` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Edge Function menggunakan RPC service-role untuk mencatat cooldown 10 menit berbasis fingerprint HMAC. |
-| `complaints` | `anon` hanya INSERT guest; mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. Guest dan mahasiswa hanya dapat membuat status `Baru`. | Guest tidak dapat SELECT. Admin Inbox menggunakan Realtime; nama mahasiswa dibaca dari `profiles`, sedangkan guest memakai `nama_guest`. |
+| `rate_limit_buckets` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Counter endpoint diakses melalui `consume_rate_limit`; cleanup hanya melalui `cleanup_expired_rate_limits`. |
+| `complaints` | `anon` tidak memiliki INSERT langsung; Guest membuat laporan melalui Edge Function. Mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. | Policy authenticated mahasiswa/admin tidak berubah. Rate limit Guest dijalankan sebelum Edge Function menulis dengan service role; Guest tidak dapat SELECT. |
 | `complaint_replies` | Admin authenticated dapat SELECT/INSERT; mahasiswa authenticated dapat SELECT balasan jika tiket induk dimiliki sendiri. | Guest tidak dapat SELECT. Admin dan mahasiswa menerima event Realtime `INSERT`; akses mahasiswa dibatasi RLS. |
 
 ### 5.1 Hardening, Audit, dan Rate Limit
@@ -325,6 +339,9 @@ Migration `20261204000002_public_menu_stock_visibility.sql` menggantikan policy 
 
 - Rate limit order: trigger `orders_enforce_phone_rate_limit` menolak order keempat atau berikutnya dalam rolling 1 menit untuk nomor telepon yang sama setelah normalisasi digit.
 - Rate limit chat: `send_order_message` menolak pesan keenam atau berikutnya dalam rolling 1 menit untuk kombinasi order dan peran pengirim; penolakan dicatat pada `security_audit_logs`.
+- Rate limit keluhan Guest: `create-guest-complaint` menerapkan 3 laporan per 10 menit per fingerprint HMAC IP/User-Agent dan 10 per jam per HMAC IP-only sebelum insert service-role. Insert langsung anon dicabut, termasuk privilege insert kolom dan policy `complaints_insert_guest`.
+- Rate limit endpoint: RPC terpusat `consume_rate_limit` membatasi `validate-nim` 10/menit/fingerprint, `validate-nim-password` 10/menit/fingerprint dan 5/menit/NIM, `notify-buyer-cancelled` 5/menit/token, serta `lookup-guest-order` 60/menit/fingerprint. Fingerprint adalah HMAC IP + User-Agent; penolakan merespons HTTP 429 dengan `Retry-After`.
+- Bucket limit terpusat menggunakan fixed window yang dimulai pada request pertama; bucket reset secara lazy ketika jendela kedaluwarsa. `cleanup_expired_rate_limits()` tersedia untuk service role, tetapi belum ada job `pg_cron` untuk menjalankannya.
 - Log perubahan ID/role profil yang dicegah dapat disimpan karena trigger mengembalikan nilai lama dan tidak membatalkan transaksi.
 - Percobaan update/delete yang ditolak RLS tidak dapat dicatat trigger tabel. Exception order rate limit juga membatalkan transaksi; rujuk komentar migration untuk pemantauan log server/`pgaudit`.
 - Semua keterangan di atas menerangkan isi migration repository. Sebelum menganggap perlindungan aktif, verifikasi migration, policy, grants, trigger, dan fungsi pada project Supabase target.
@@ -363,6 +380,8 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `refresh_tenant_open_status()` | Scheduler menghitung status sesuai jadwal WIB bila override tidak aktif. |
 | `set_tenant_manual_status(uuid, boolean)` | Memastikan pemanggil pemilik tenant dan menyimpan status manual serta batas override. |
 | `claim_guest_ticket_cooldown(text)` | Mengklaim cooldown 10 menit secara atomik untuk fingerprint HMAC; hanya `service_role` yang dapat mengeksekusi. |
+| `consume_rate_limit(text, integer, integer)` | Mengonsumsi counter bucket secara atomik dan mengembalikan `allowed`, `remaining`, serta `retry_after_seconds`; hanya `service_role` yang dapat mengeksekusi. |
+| `cleanup_expired_rate_limits()` | Menghapus bucket kedaluwarsa dan mengembalikan jumlah yang dihapus; hanya `service_role` yang dapat mengeksekusi; belum dijadwalkan. |
 
 ### 6.1 Edge Functions
 
@@ -371,6 +390,10 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 - `notify-buyer-cancelled`: setelah pembatalan pembeli, memeriksa token, status order, dan kecocokan alasan tersimpan sebelum mencoba mengirim WhatsApp ke nomor pembeli pada order (bukan nomor tenant). UI memanggil function secara best-effort setelah RPC pembatalan berhasil. **Catatan implementasi:** header pesan saat ini menyebut “Pesanan Dibatalkan oleh Kantin” meski pembeli dapat menjadi pemicu; penerima/teks tidak sama dengan notifikasi pembatalan tenant dan perlu dikonfirmasi sebelum produksi.
 - `validate-nim`: validasi NIM mahasiswa untuk checkout.
 - `validate-nim-password`: mencocokkan profil mahasiswa berdasarkan NIM/role, lalu memverifikasi password terhadap email internal `[NIM]@uym.ac.id` melalui Auth dengan anon key. Service role hanya dipakai untuk membaca profil; tidak digunakan untuk verifikasi password. Response sukses hanya berisi `nama` dan `no_telepon`; percobaan password mengikuti rate limit Supabase Auth.
+- `validate-nim` dan `validate-nim-password`: membatasi request lewat RPC `consume_rate_limit` sebelum lookup/verifikasi bisnis; masing-masing memakai limit fingerprint 10/menit, dan password juga memakai limit 5/menit per NIM.
+- `notify-buyer-cancelled`: membatasi maksimal lima request per token order per menit melalui `consume_rate_limit` sebelum membaca order atau mengirim WhatsApp.
+- `lookup-guest-order`: membatasi maksimal 60 request per fingerprint HMAC IP/User-Agent per menit melalui `consume_rate_limit` sebelum lookup token.
+- `create-guest-complaint`: memvalidasi nama, kategori, subjek, dan pesan; menerapkan dua rate limit melalui `consume_rate_limit`, lalu menulis laporan status `Baru` ke `complaints` dengan service role. Tidak mengirim email atau WhatsApp.
 - **Known Limitation — Verifikasi password Guest NIM:** verifikasi `validate-nim-password` saat ini hanya menjadi gate di UI checkout. `create-guest-order` belum mewajibkan proof token verifikasi password, sehingga pemanggil API langsung secara teori dapat melewati modal. Ini direncanakan untuk fase backend audit, misalnya dengan proof token HMAC berumur singkat dari `validate-nim-password` yang wajib dilampirkan saat memanggil `create-guest-order`.
 - `lookup-guest-order`: endpoint lookup terkait pelacakan guest (fungsi RPC juga tersedia pada migration).
 - `create-user`: hanya admin; membuat akun mahasiswa dengan email internal `[NIM]@uym.ac.id`, password awal sama dengan NIM, dan metadata `is_temp_password = true`. Pendaftaran mahasiswa hanya meminta NIM dan nama; tidak meminta nomor WhatsApp atau mengirim email/pesan. Akun pemilik tenant tetap mengikuti payload email/password.

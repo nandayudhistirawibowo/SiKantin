@@ -1,4 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  consumeRateLimit,
+  createClientFingerprint,
+  rateLimitResponse,
+  type RateLimitDecision,
+} from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +31,33 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Konfigurasi Supabase Edge Function belum lengkap." }, 500);
   }
 
+  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  let fingerprint: string;
+  try {
+    fingerprint = await createClientFingerprint(request, serviceRoleKey);
+  } catch (error) {
+    console.error("Fingerprint lookup pesanan gagal dibuat:", error);
+    return jsonResponse({ error: "Rate limit lookup tidak dapat diperiksa." }, 500);
+  }
+
+  let rateLimit: RateLimitDecision;
+  try {
+    rateLimit = await consumeRateLimit(
+      serviceClient,
+      `lookup-guest-order:fp:${fingerprint}`,
+      60,
+      60,
+    );
+  } catch (error) {
+    console.error("Rate limit lookup pesanan gagal diperiksa:", error);
+    return jsonResponse({ error: "Rate limit lookup tidak dapat diperiksa." }, 500);
+  }
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -39,9 +72,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Token pesanan tidak valid." }, 400);
   }
 
-  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
   const { data: order, error: orderError } = await serviceClient
     .from("orders")
     .select("id, nomor_pesanan, token_pesanan, status, total, created_at, tenant_id")

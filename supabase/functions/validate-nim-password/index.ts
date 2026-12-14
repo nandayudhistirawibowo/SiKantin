@@ -1,4 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  consumeRateLimit,
+  createClientFingerprint,
+  rateLimitResponse,
+  type RateLimitDecision,
+} from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,6 +34,34 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ valid: false, error: "Konfigurasi verifikasi belum lengkap." }, 500);
   }
 
+  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  let fingerprint: string;
+  try {
+    fingerprint = await createClientFingerprint(request, serviceRoleKey);
+  } catch (error) {
+    console.error("Fingerprint verifikasi password gagal dibuat:", error);
+    return jsonResponse({ valid: false, error: "Rate limit verifikasi tidak dapat diperiksa." }, 500);
+  }
+
+  let rateLimit: RateLimitDecision;
+  try {
+    rateLimit = await consumeRateLimit(
+      serviceClient,
+      `validate-nim-password:fp:${fingerprint}`,
+      10,
+      60,
+    );
+  } catch (error) {
+    console.error("Rate limit fingerprint verifikasi gagal diperiksa:", error);
+    return jsonResponse({ valid: false, error: "Rate limit verifikasi tidak dapat diperiksa." }, 500);
+  }
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -43,13 +77,26 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!/^\d{6,20}$/.test(nim)) {
     return jsonResponse({ valid: false, error: "Format NIM tidak valid." }, 400);
   }
+
+  try {
+    rateLimit = await consumeRateLimit(
+      serviceClient,
+      `validate-nim-password:nim:${nim}`,
+      5,
+      60,
+    );
+  } catch (error) {
+    console.error("Rate limit NIM verifikasi gagal diperiksa:", error);
+    return jsonResponse({ valid: false, error: "Rate limit verifikasi tidak dapat diperiksa." }, 500);
+  }
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
+  }
+
   if (typeof password !== "string" || password.length < 1 || password.length > 256) {
     return jsonResponse({ valid: false, error: "Password tidak valid." }, 400);
   }
 
-  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
   const { data: profile, error: profileError } = await serviceClient
     .from("profiles")
     .select("id, nim, nama, no_telepon, peran")
