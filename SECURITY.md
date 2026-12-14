@@ -1,5 +1,7 @@
 # Security Baseline
 
+> Updated 15 Desember 2026 — audit log enrichment + Playwright E2E suite.
+
 This document records the current SiKantin security controls and their intended access boundaries. The table inventory and policies follow the repository migrations and the live check reported for this phase. `mahasiswa`, `pemilik_tenant`, and `admin` are authenticated users whose `profiles.peran` determines application role. `service_role` is a server-only Supabase credential and is not a browser role.
 
 ## Security Pillars
@@ -113,10 +115,29 @@ The central table, RPCs, and expiry index are defined in [`20261215000001_rate_l
 
 Edge Function audit writes use the service-role client. NIM values are stored only as keyed HMACs; cancellation audit metadata stores only a 12-character token prefix. The Admin Viewer uses authenticated reads subject to the existing admin-only RLS policy.
 
+## Playwright E2E Security Suite
+
+The suite contains four security tests:
+
+- `rate-limit-validate-nim.spec.ts` — sends 11 `validate-nim` requests and expects rate limiting on the final call.
+- `anon-complaint-direct-insert.spec.ts` — verifies direct anonymous inserts into `complaints` are blocked.
+- `admin-audit-log-requires-admin.spec.ts` — verifies a student account cannot access `/admin/audit-log`.
+- `admin-audit-log-loads.spec.ts` — verifies the admin viewer, filters, and audit table load for an admin.
+
+Five website tests cover the landing page, Guest complaint form, Guest Ticket creation, read-only admin flow, and read-only student flow. All 9 tests last passed on 15 December 2026. Run from `sikantin-astro/`:
+
+```sh
+npm run test:e2e:security
+npm run test:e2e:website
+```
+
+Video/screenshot artifacts are stored in `sikantin-astro/test-results/`; Markdown reports are generated in the internal, gitignored root `SECURITY/` folder.
+
 ## Known Limitations
 
 - Guest NIM password verification is currently a checkout UI gate. `create-guest-order` does not require proof that `validate-nim-password` succeeded; a direct API caller could theoretically bypass the modal. A short-lived HMAC proof token verified by both functions is a possible backend-audit follow-up.
 - Guest Ticket cooldown fingerprints include User-Agent, which a caller can change; changing IP/User-Agent can produce a different bucket.
+- Guest Ticket `sikantin_guest_ticket` has a five-hour frontend expiry; `create-guest-order` does not verify ticket expiry or ownership server-side.
 - Audit events cover selected known controls only. RLS-denied statements do not fire row triggers and are not automatically written to `security_audit_logs`; enable/configure `pg_audit` through the Supabase dashboard and review PostgreSQL logs as a manual operational step if database statement auditing is required.
 - Expired rate-limit rows reset lazily when the same bucket is used again. There is one existing `pg_cron` job for tenant operating status; the cleanup RPC exists, but no cleanup job is configured.
 - Supabase Auth limits and Cloudflare/WAF protections require deployment configuration/monitoring; this repository does not provide a complete IDS, alerting, or automated incident response pipeline.

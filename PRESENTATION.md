@@ -1,5 +1,7 @@
 # Panduan Presentasi SiKantin UYM
 
+> **Pembaruan terakhir: 15 Desember 2026** — milestone keamanan dan Playwright E2E.
+
 Panduan ini membantu tim mempresentasikan produk dalam sekitar **7–10 menit**. Spesifikasi kebutuhan ada di [PRD.md](./PRD.md), alur sistem pada [FLOWCHART.md](./FLOWCHART.md), struktur data/RLS pada [DATABASE.md](./DATABASE.md), dan pembagian anggota tim pada [ROLES.md](./ROLES.md).
 
 ## 1. Tujuan Presentasi
@@ -56,13 +58,13 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 |---|---|---|---|
 | 0:00–0:45 | Masalah dan beranda | Tunjukkan katalog, nama tenant, lokasi, status buka/tutup, dan harga awal. | “Mahasiswa bisa melihat pilihan lebih dulu, sehingga pencarian dan keputusan makan lebih praktis.” |
 | 0:45–1:30 | Katalog tenant | Buka satu tenant; cari/filter menu, harga, jumlah, add-on, dan badge Status Stok. Tunjukkan badge Habis dan kontrol tambah yang nonaktif. | “Status Stok membedakan Tersedia dan Habis. Menu habis tidak dapat dipilih; checkout tetap memvalidasi ketersediaan di server.” |
-| 1:30–2:35 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis, lalu checkout: gunakan satu kombinasi demo (misalnya tunai + antar + alamat + estimasi WIB); jelaskan QRIS dan bukti sintetis sebagai jalur alternatif. | “Tiket mengisi nama/nomor di browser selama 5 jam dan UI menghapusnya otomatis saat expired. Pembuatan tiket dibatasi cooldown 10 menit. Pembeli memilih pembayaran, pickup/delivery, dan jam; waktu adalah estimasi. QRIS masih diperiksa manual, sedangkan tunai dibayar di kasir.” |
+| 1:30–2:35 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis; bila mendemokan Guest NIM, masukkan NIM terdaftar lalu verifikasi password lewat floating modal sebelum profil diisi otomatis. Jelaskan jalur QRIS/tunai dan Ambil/Antar. | “Tiket berlaku 5 jam, dibuat dengan cooldown 10 menit per fingerprint HMAC, dan UI memperbarui expiry tanpa refresh. Saat cooldown, server mengembalikan 429 dengan waktu tunggu. Guest NIM memverifikasi password melalui `validate-nim-password`; nama dan nomor profil menjadi read-only tanpa input HP manual. QRIS masih diperiksa manual, sedangkan tunai dibayar di kasir.” |
 | 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan skeleton saat mencari token, lalu penanda sukses di dalam card, nomor antrean, dan ikon salin token. Peragakan teks status dan countdown yang berubah tiap menit tanpa refresh. Untuk Antar yang siap, tunjukkan ikon delivery, “Segera Diantar”, instruksi alamat, dan stepper “Diantar”. | “Countdown memakai estimasi waktu pesanan dan berjalan di browser; perubahan status order tetap disinkronkan melalui Realtime.” |
 | 3:00–3:55 | Dashboard tenant | Buka order demo; tunjukkan badge Ambil/Antar, alamat/estimasi, metode bayar, dan alur status QRIS/tunai. Di tab Menu saya, toggle stok item uji sambil menampilkan katalog di sesi kedua untuk memperlihatkan update realtime; demo tambah/edit bila waktu memungkinkan. | “Tenant mengelola order serta CRUD menu dan stok melalui sesi terautentikasi; perubahan stok langsung terlihat di katalog, sementara RLS membatasi perubahan ke tenant pemilik.” |
 | 3:55–4:40 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan; tunjukkan status setelah RPC berhasil. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
 | 4:40–5:25 | Chat Realtime dan Unread Badge | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi. Tunjukkan widget chat sebagai bottom sheet di mobile atau pojok kanan bawah di desktop. Kirim pesan; tunjukkan pesan muncul langsung dan badge unread bertambah saat panel penerima tertutup. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Unread Badge direset saat panel dibuka dan hitungannya hanya state frontend.” |
 | 5:25–5:55 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
-| 5:55–6:35 | Login mahasiswa | Tunjukkan profil, data checkout auto-fill, favorit, atau riwayat. | “Mahasiswa login memperoleh pengalaman personal; checkout guest tetap tersedia.” |
+| 5:55–6:35 | Login mahasiswa | Dari `/mahasiswa-dashboard`, buka katalog lalu checkout dan Cek Pesanan; tunjukkan tombol kembali menuju dashboard. | “Origin dan path katalog disimpan di `sessionStorage`; tombol kembali/redirect selesai mengikuti alur Mahasiswa. Jika storage kosong, aplikasi memakai fallback Guest.” |
 | 6:35–7:35 | Admin operasional dan audit | Tunjukkan AdminShell dan route multi-page. Buka Laporan Keuangan untuk filter waktu WIB/tenant dan CSV; Pantau Pesanan untuk filter status/tenant serta update realtime; lalu demo inbox keluhan dengan dua sesi bila tersedia. Buka `/admin/audit-log` dan tunjukkan event sintetis `CHAT_RATE_LIMIT_EXCEEDED` atau `NIM_PASSWORD_FAILED`. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin memantau operasional dan sebagian event keamanan dari satu panel. Audit viewer menampilkan event terpilih; bukan pencatat otomatis seluruh penolakan database.” |
 | 7:35–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “SiKantin menyatukan katalog, pembayaran, antrean, status, dan komunikasi. Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
 
@@ -95,12 +97,18 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - Edge Function membaca ulang tenant, status buka, NIM, item tersedia, harga, dan add-on.
 - Total tidak dipercayakan pada nilai yang dikirim browser.
 - RLS memisahkan akses mahasiswa, pemilik tenant, admin, dan guest; operasi privileged menggunakan service role hanya di sisi server.
-- Migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant lebih ketat, audit terbatas, dan rate limit chat/order. Klaim bahwa perlindungan aktif di deployment hanya boleh dibuat setelah migration diverifikasi pada project Supabase target.
-- Demo IDS memerlukan migration `20261215000003_audit_log_enrichment.sql` dan halaman `/admin/audit-log` aktif pada Supabase demo. Siapkan event sintetis `CHAT_RATE_LIMIT_EXCEEDED` (lebih dari lima pesan chat per menit pada order uji) atau `NIM_PASSWORD_FAILED` dengan akun/NIM demo; jangan gunakan kredensial asli.
+- Migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant lebih ketat serta rate limit awal chat/order. Fase 2a/2b menambahkan rate limit terpusat dan mengunci INSERT langsung anon pada `complaints`; Fase 3 memperkaya audit log. Klaim bahwa kontrol aktif di deployment tetap harus diverifikasi pada project Supabase target.
+- Demo IDS memerlukan migration `20261215000003_audit_log_enrichment.sql` dan halaman `/admin/audit-log` aktif pada Supabase demo. Gunakan event sintetis `RATE_LIMIT_DENIED_*`, `CHAT_RATE_LIMIT_EXCEEDED`, atau `NIM_PASSWORD_FAILED`; jangan gunakan kredensial asli.
 - Token order memberi akses pelacakan dan harus disimpan/dibagikan dengan hati-hati.
 - Tiket Tamu disimpan di `localStorage`; expiry lima jam diperiksa frontend, sedangkan cooldown pembuatan 10 menit diperiksa server-side. Tiket bukan otorisasi server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat.
 - Tabel pesan chat tidak dibuka melalui SELECT publik; RPC memvalidasi token dan role tenant. Namun pemegang token dapat mengakses riwayat/berlangganan channel dan mengirim sebagai pembeli, sehingga risiko kebocoran token tetap ada.
 - Akun mahasiswa baru memakai NIM sebagai password awal. Admin mendaftarkan NIM dan nama saja; registrasi tidak mengirim email atau WhatsApp. Setelah login, mahasiswa mengganti password melalui Profil.
+
+### Keamanan & Audit (15 Des 2026)
+
+- Pilar keamanan: RBAC, RLS, rate limiting, IDS berbasis event audit terpilih, dan Admin Audit Viewer.
+- Demo: buka `/admin/audit-log`, tunjukkan filter severity, lalu peragakan event sintetis `RATE_LIMIT_DENIED_*` muncul melalui Realtime.
+- Bukti test: 9 Playwright E2E tests lulus pada 15 Desember 2026 (4 security + 5 website). Video dan screenshot tersimpan di `sikantin-astro/test-results/` (gitignored).
 
 ### Integrasi WhatsApp
 
@@ -115,6 +123,7 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - Tunai dibayar di kasir dan tidak diverifikasi oleh payment gateway di aplikasi.
 - Dashboard admin belum memiliki aksi verifikasi pembayaran.
 - Laporan keluhan Guest bersifat one-way; Guest tidak memiliki inbox atau akses ke balasan Admin.
+- Verifikasi password Guest NIM melalui floating modal saat ini hanya gate UI; `create-guest-order` belum mewajibkan proof token verifikasi.
 - Inbox dan balasan mahasiswa bergantung pada migration complaints/replies dan Realtime yang telah diterapkan serta diverifikasi pada project Supabase demo.
 - Jadwal buka/tutup berulang setiap hari tanpa kalender libur.
 - Job jadwal berjalan per menit dan membutuhkan konfigurasi `pg_cron`.
@@ -208,6 +217,14 @@ Badge merah menghitung pesan realtime dari lawan bicara per order ketika panel c
 ### 21. Bagaimana memastikan UI nyaman di mobile dan desktop?
 
 UI responsif pada perangkat mobile dan desktop untuk alur Guest Tiket, Guest NIM, dan Mahasiswa. Dukungan mencakup lebar layar sempit, breakpoint sidebar mahasiswa 768 px, card status yang dapat membungkus teks, target sentuh tombol, serta tabel tenant dengan scroll horizontal lokal. Floating Chat Widget menjadi bottom sheet di mobile dan berada di pojok kanan bawah pada desktop; panel mobile menghormati tinggi viewport dinamis dan safe-area. Untuk demo langsung, siapkan satu viewport mobile dan satu desktop sebagai pembanding.
+
+### 22. Gimana membuktikan rate limit jalan?
+
+Playwright security test mengirim 11 request ke `validate-nim` dan mengharapkan HTTP 429 pada call ke-11; counter bucket juga diverifikasi di database.
+
+### 23. Gimana memastikan RLS benar?
+
+Test `admin-audit-log-requires-admin` login sebagai mahasiswa lalu membuka `/admin/audit-log`; test mengharapkan redirect atau akses diblokir.
 
 ## 6. Pembagian Tugas Tim
 

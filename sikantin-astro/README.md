@@ -1,5 +1,7 @@
 # SiKantin UYM Astro
 
+> **Last updated: 15 December 2026** — security and Playwright E2E milestone.
+
 ## Astro application
 
 ```sh
@@ -12,11 +14,28 @@ npm run preview
 
 The app uses Astro's Vercel adapter for the dynamic public tenant catalog route `/<tenantSlug>` and `/sitemap.xml`. Static routes such as `/checkout`, `/mahasiswa-login`, and `/tenant-login` take precedence over the tenant-slug fallback. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the app environment when deploying to another Supabase project.
 
+## Testing (Playwright E2E)
+
+The suite contains 4 security tests and 5 website tests; all 9 last passed on 15 December 2026. Install Chromium and create a local test environment from the template before running it:
+
+```powershell
+Copy-Item .env.test.example .env.test.local
+# Fill in Supabase and dedicated test-account values in .env.test.local.
+npx playwright install chromium
+npm run test:e2e:security
+npm run test:e2e:website
+npm run test:e2e
+```
+
+Video and screenshot artifacts go to `test-results/`. The Markdown reports are written to `../SECURITY/hasil-audit-*.md`; both locations are gitignored and are not committed. Use synthetic test accounts and data.
+
 ## Guest orders and Supabase
 
-Apply the migrations in `../supabase/migrations` before deploying the app. Deploy the `validate-nim`, `validate-nim-password`, `create-guest-ticket`, `create-guest-order`, `lookup-guest-order`, and `notify-order-rejected` Edge Functions for guest ordering and order notifications. `validate-nim-password` verifies the student's internal Auth credentials using the anon client and reads the matching profile server-side; it returns only the name and phone number after successful authentication. Supabase Auth rate limits password sign-ins. Never expose the service-role key to the browser. `create-user` and `admin-reset-password` are administrator-only student-account functions.
+Apply the migrations in `../supabase/migrations` before deploying the app. Deploy the `validate-nim`, `validate-nim-password`, `create-guest-ticket`, `create-guest-order`, `lookup-guest-order`, and `notify-order-rejected` Edge Functions for guest ordering and order notifications. `validate-nim-password` is public (`verify_jwt = false`), verifies the student's internal Auth credentials using the anon client, and reads the matching profile server-side; it returns only the name and phone number after successful authentication. Supabase Auth rate limits password sign-ins. Never expose the service-role key to the browser. `create-user` and `admin-reset-password` are administrator-only student-account functions.
 
-Tenant slugs are generated from the tenant name and made unique if names collide. Public tenant links are `/<tenantSlug>`. Students without a guest ticket enter a NIM; after it is found by `validate-nim`, checkout asks for the dashboard password through a floating modal and calls `validate-nim-password`. A successful check fills the name and phone from the student profile; the phone is not manually entered. The order-creation function still validates the NIM and order data server-side. Guests create a Guest Ticket at `/ambil-tiket-tamu` through the public `create-guest-ticket` Edge Function, which enforces a 10-minute cooldown per HMAC fingerprint derived from IP and User-Agent. The returned `sikantin_guest_ticket` stays in browser `localStorage` for five hours; the frontend removes it and updates the UI automatically on expiry. Tickets are a client-side convenience, not a server-verifiable identity credential; the explicit guest-ticket flow does not require the NIM/profile lookup used by the regular guest checkout flow. Apply the cooldown migration and deploy the Edge Function before enabling ticket creation in production.
+Tenant slugs are generated from the tenant name and made unique if names collide. Public tenant links are `/<tenantSlug>`. Students without a guest ticket enter a NIM; after it is found by `validate-nim`, checkout asks for the dashboard password through a floating modal and calls `validate-nim-password`. A successful check fills the name and phone from the student profile as read-only fields; the phone is not entered manually. This password verification is currently a UI gate only: `create-guest-order` does not require a proof token that it succeeded. Guests create a Guest Ticket at `/ambil-tiket-tamu` through public `create-guest-ticket` (`verify_jwt = false`), which uses `claim_guest_ticket_cooldown` to enforce a 10-minute cooldown per HMAC fingerprint derived from IP and User-Agent and returns HTTP 429 with a wait time during cooldown. The returned `sikantin_guest_ticket` has `expires_at` five hours from creation (not 24 hours) and stays in browser `localStorage`; interval and storage-event checks in the home, checkout, and ticket pages remove expired tickets and update the UI without a reload. Tickets are a client-side convenience, not a server-verifiable identity credential; the explicit guest-ticket flow does not require the NIM/profile lookup used by the regular guest checkout flow. Apply the cooldown migration and deploy the Edge Function before enabling ticket creation in production.
+
+For student orders started from `/mahasiswa-dashboard`, the catalog saves `sikantin_order_origin=mahasiswa-dashboard` and `sikantin_order_catalog_path` in `sessionStorage`. Checkout and order-tracking back links and the completion redirect return to the dashboard for that origin. Guest back links return to the tenant catalog and completion returns to `/`. If session storage is empty (for example, in a new tab), checkout uses the guest fallback.
 
 Checkout supports pickup (`ambil`) and delivery (`antar`). Delivery requires an address, stored in `orders.alamat_antar`; apply `../supabase/migrations/20261203000000_order_delivery_details.sql` before deploying the updated checkout and Edge Function.
 

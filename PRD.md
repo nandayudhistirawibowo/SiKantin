@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD) — SiKantin UYM
 
+> **Pembaruan terakhir: 15 Desember 2026** — milestone keamanan dan Playwright E2E.
+
 **Produk:** SiKantin UYM — Sistem Informasi Kantin Universitas Yatsi Madani
 
 **Jenis dokumen:** Ringkasan kebutuhan produk dan kondisi implementasi
@@ -57,10 +59,10 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Melihat katalog tenant, lokasi, status buka/tutup, rating, dan kisaran harga yang tersedia.
 - Membuka katalog menu per tenant pada route `/<tenantSlug>`; mencari, menyaring kategori, mengurutkan harga, memilih jumlah, dan add-on.
 - Komponen card menampilkan Status Stok `Tersedia`/`Habis`; menu habis diredupkan, kontrol jumlah/add-on dinonaktifkan, dan menu tidak dapat dimasukkan ke keranjang. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca kedua status jika tenant terkait ada; checkout tetap memvalidasi ketersediaan di server.
-- Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; ID menu dibaca dari atribut kartu `data-menu-id` dan data cart ditampilkan sebagai ringkasan. Checkout menolak keranjang yang tidak valid atau tidak cocok dengan tenant; bila keranjang lama masih menyimpan ID/data yang tidak valid, pembeli perlu kembali dan memilih ulang (atau reset keranjang sesi).
+- Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; ID menu dibaca dari atribut kartu `data-menu-id` dan data cart ditampilkan sebagai ringkasan. Untuk flow mahasiswa, `sikantin_order_origin=mahasiswa-dashboard` dan `sikantin_order_catalog_path` menyimpan asal/pilihan katalog agar tombol kembali dan redirect selesai tetap kontekstual. Jika sessionStorage tidak tersedia, flow kembali memakai perilaku Guest.
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
-- Tiket browser `sikantin_guest_ticket` berlaku 5 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM. Pembuatan tiket baru dibatasi cooldown server-side 10 menit per fingerprint HMAC IP/User-Agent.
-- Tanpa tiket tamu yang berlaku, Guest memasukkan NIM terdaftar dan memverifikasi password akun dashboard melalui modal checkout. Setelah berhasil, nama dan nomor HP diambil dari profil dan ditampilkan tanpa bisa diedit; Guest tidak perlu memasukkan nomor secara manual.
+- Tiket browser `sikantin_guest_ticket` berlaku 5 jam (`expires_at = now + 5 jam`, bukan 24 jam) menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM. Halaman beranda, checkout, dan pembuatan tiket memperbarui UI saat expiry tanpa refresh melalui interval dan storage event. Pembuatan tiket baru dibatasi cooldown server-side 10 menit per fingerprint HMAC IP/User-Agent.
+- Tanpa tiket tamu yang berlaku, Guest memasukkan NIM terdaftar lalu wajib memverifikasi password akun dashboard melalui floating modal dan Edge Function `validate-nim-password`. Setelah berhasil, nama dan nomor HP dari profil diisi otomatis dalam field read-only; Guest tidak perlu memasukkan nomor secara manual.
 - Memilih tipe pesanan Ambil di Tempat atau Di Antar; pilihan Di Antar mewajibkan alamat pengantaran.
 - Memilih waktu perkiraan pengambilan/pengantaran dalam format WIB; pilihan ditampilkan tiap 15 menit dari pukul 07.00 hingga 23.00.
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
@@ -82,6 +84,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memperbarui profil, nomor HP, avatar, dan password.
 - Memilih tenant favorit dan melihatnya di dashboard.
 - Checkout dengan data NIM dan nomor HP dari profil terisi otomatis. Profil harus memenuhi validasi sebelum checkout.
+- Untuk pesanan yang dimulai dari Dashboard Mahasiswa, sessionStorage menyimpan origin dan path katalog. Tombol kembali di Checkout dan Cek Pesanan menuju dashboard, dan alur selesai mengarahkan ke `/mahasiswa-dashboard`; Guest atau tab tanpa origin memakai perilaku Guest (kembali ke katalog/beranda).
 - Menggunakan pilihan pembayaran QRIS/tunai, tipe Ambil/Antar, alamat wajib untuk Antar, dan perkiraan waktu WIB yang sama dengan checkout guest.
 - Melihat maksimal tiga pesanan terbaru di `/mahasiswa-dashboard`, order belum selesai di `/mahasiswa-status-pesanan`, dan order selesai/dibatalkan di `/mahasiswa-riwayat`.
 - Melacak pesanan dengan token, bercakap melalui chat realtime dengan tenant, dan membatalkan pesanan berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
@@ -205,6 +208,8 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Migration `20261204000000_enterprise_security.sql` membangun ulang policy RLS dan privilege pada tabel profil, tenant, menu, order, detail order, dan chat; migration juga membuat `security_audit_logs` dan mengaktifkan trigger pencegah eskalasi ID/role profil.
 - Migration tersebut membatasi pengiriman chat hingga lima pesan per menit per order dan per peran pengirim, serta membatasi pembuatan order hingga tiga order per menit per nomor telepon yang dinormalisasi.
 - Audit log mencatat percobaan perubahan ID/role profil yang dicegah dan pelanggaran rate limit chat. Penolakan RLS tidak otomatis dicatat oleh trigger tabel; kegagalan tersebut memerlukan pemeriksaan log PostgreSQL/Supabase atau `pgaudit`.
+- Fase 2a menambahkan `rate_limit_buckets`, RPC `consume_rate_limit`, dan `cleanup_expired_rate_limits()` untuk membatasi `validate-nim`, `validate-nim-password`, `notify-buyer-cancelled`, dan `lookup-guest-order`; Fase 2b menambahkan rate limit pada `create-guest-complaint` serta mencabut INSERT langsung anon ke `complaints`.
+- Fase 3 memperkaya `security_audit_logs` dengan severity, metadata, user agent, dan actor role; event denial Edge Function terpilih ditampilkan Admin Viewer `/admin/audit-log` dengan filter, pagination, dan Realtime.
 - Keberadaan migration di repository tidak membuktikan migration sudah diterapkan atau diuji pada Supabase live. Status deployment, policy, trigger, dan rate limit harus diverifikasi pada project target.
 
 ## 8. Alur Bisnis Utama
@@ -212,19 +217,20 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 1. Pembeli membuka beranda, memilih tenant, lalu masuk ke katalog tenant.
 2. Pembeli memilih menu, jumlah, dan add-on. Katalog menyimpan keranjang sementara di `sessionStorage`.
 3. Pembeli menekan **Lanjut ke Checkout**. `/checkout` memulihkan ringkasan cart berdasarkan tenant.
-4. Guest dapat membuat Tiket Tamu melalui `/ambil-tiket-tamu`; tiket mengisi nama/nomor checkout selama 5 jam dan UI menghapusnya otomatis saat kedaluwarsa. Server menolak pembuatan tiket berulang selama cooldown 10 menit. Guest tanpa tiket mengisi NIM yang harus terdaftar; mahasiswa login memakai profil yang diisi otomatis.
+4. Guest dapat membuat Tiket Tamu melalui `/ambil-tiket-tamu`; tiket berlaku 5 jam dan UI menghapusnya otomatis saat kedaluwarsa tanpa refresh. Server menolak pembuatan tiket berulang selama cooldown 10 menit per fingerprint HMAC IP/User-Agent. Guest tanpa tiket memverifikasi password NIM terdaftar melalui floating modal sebelum nama/nomor profil diisi otomatis; mahasiswa login memakai profil.
 5. Pembeli memilih QRIS atau tunai, Ambil atau Antar, dan estimasi waktu WIB. Antar mewajibkan alamat; QRIS mewajibkan bukti transfer.
 6. Checkout mengirim data ke Edge Function. Server memvalidasi identitas yang berlaku, tenant, menu, pembayaran, tipe/alamat, dan waktu; menghitung harga/total, mendapatkan antrean, membuat token, lalu menyimpan `orders` dan `order_items`.
 7. Sistem mencoba mengirim WhatsApp melalui gateway terpisah dan mengarahkan pembeli ke `/cek-pesanan?token=...`.
 8. Tenant memverifikasi bukti QRIS secara manual atau menerima order tunai, lalu memproses hingga siap diambil/selesai. Tenant dan pembeli dapat membatalkan sesuai status yang diizinkan dengan alasan; notifikasi WA merupakan best-effort.
 9. Pembeli melacak status secara realtime dan dapat membuka chat dengan tenant. Chat memakai RPC untuk riwayat/pengiriman dan private Broadcast untuk pesan baru. Setelah selesai, pembeli dapat mengirim rating dan saran opsional; detail order tersedia pada riwayat tenant.
-10. Setelah alur selesai, guest kembali ke beranda dan mahasiswa yang berasal dari dashboard kembali ke dashboard.
+10. Setelah alur selesai, guest kembali ke beranda. Mahasiswa yang berasal dari dashboard kembali ke `/mahasiswa-dashboard`; origin dan path katalog disimpan di `sessionStorage` agar link kembali di Checkout/Cek Pesanan tetap kontekstual. Jika storage kosong, berlaku fallback Guest.
 
 ## 9. Kebutuhan Nonfungsional
 
 - **Responsif:** alur Guest Tiket, Guest NIM, dan Mahasiswa memiliki UI pelacakan yang responsif; card status membungkus teks dan menata header secara vertikal di mobile serta berjajar pada desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; Floating Chat Widget menjadi bottom sheet di mobile dan fixed di pojok kanan bawah pada desktop, dengan tinggi `80dvh`/safe-area untuk mobile dan ukuran desktop sekitar 380×500 px. Tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.
+- **Pengujian otomatis:** Playwright E2E mencakup 4 security tests dan 5 website tests. Security suite menguji rate limit, anon complaint yang dikunci, akses Admin Viewer khusus admin, dan pemuatan audit log.
 - **Kredensial guest:** tiket 5 jam disimpan di browser dan masa berlakunya diperiksa frontend; cooldown pembuatannya divalidasi server-side. Tiket bukan identitas Auth atau autentikasi server. Token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat.
 - **Integritas transaksi:** server menghitung harga, subtotal, status tenant, dan kelayakan item sebelum menyimpan order.
 - **Ketersediaan:** halaman lacak order tetap bersumber dari database ketika WhatsApp tidak tersedia.
@@ -246,6 +252,12 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 | Serverless | Supabase Edge Functions (Deno/TypeScript) untuk checkout, validasi NIM, pengelolaan akun, dan notifikasi. |
 | Operasional otomatis | Ekstensi PostgreSQL `pg_cron` untuk sinkronisasi status tenant tiap menit. |
 | WhatsApp | Gateway Node.js terpisah dengan Baileys; Ngrok dapat digunakan sebagai tunnel saat pengembangan lokal. |
+
+### E2E Testing (Playwright)
+
+- Empat security tests dan lima website tests (9 total) terakhir lulus pada 15 Desember 2026.
+- Jalankan dari `sikantin-astro/`: `npm run test:e2e`, `npm run test:e2e:security`, `npm run test:e2e:website`, atau `npm run test:e2e:headed`.
+- Fixture `humanClick` dan `humanFill` menyediakan simulasi interaksi bertahap; custom Markdown reporter memisahkan laporan security dan website ke `SECURITY/` yang di-gitignore.
 
 ## 11. Batasan dan Risiko
 
@@ -330,6 +342,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 ### Teknis
 
 - Build Astro lulus.
+- [ ] `npm run test:e2e` lulus 9/9 (4 security tests dan 5 website tests).
 - Migration database terpasang dan cron job berjalan pada Supabase target.
 - Migration chat, RPC, policy private Broadcast, dan alur chat diuji pada project Supabase target; keberadaan berkas migration di repository saja tidak membuktikan konfigurasi live.
 - Migration hardening `20261204000000_enterprise_security.sql` harus diverifikasi pada database target; validasi mencakup policy/grant efektif, trigger profil/order, rate limit order/chat, serta keterbatasan audit penolakan RLS.

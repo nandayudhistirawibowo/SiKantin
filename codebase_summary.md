@@ -1,5 +1,7 @@
 # Ringkasan Arsitektur SiKantin UYM
 
+> **Pembaruan terakhir: 15 Desember 2026** — ringkasan milestone keamanan dan Playwright E2E.
+
 ## 1. Tech Stack & Arsitektur Utama
 
 - **Astro 7 + Tailwind CSS 4**: aplikasi aktif berada di `sikantin-astro/`. Astro menggunakan server output dan adapter Vercel (`sikantin-astro/astro.config.mjs`), sehingga halaman dinamis dan endpoint dapat membaca data Supabase di server.
@@ -7,8 +9,8 @@
 - **WhatsApp**: gateway Express di `sikantin-astro/server/` memakai Baileys untuk koneksi WhatsApp. Edge Functions mengirim pesan ke gateway melalui endpoint HTTP; WhatsApp adalah kanal tambahan, bukan bagian transaksi database.
 - **Server-side truth**: harga, add-on, subtotal, total, dan validasi tenant/menu dihitung atau diverifikasi ulang oleh `create-guest-order`; browser tidak menjadi sumber kebenaran harga. Nomor antrean dialokasikan melalui RPC database.
 - **RLS**: akses tabel dibatasi oleh Row Level Security dan role Supabase. Operasi admin/server menggunakan kredensial server hanya di lingkungan server/Edge Function; jangan pernah memasukkan service-role key ke kode browser.
-- **Hardening dan rate limit**: migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant yang diperketat, `security_audit_logs`, batas chat lima pesan/menit per order dan peran, serta batas order tiga/menit per nomor telepon. Efektivitas live harus diverifikasi setelah migration diterapkan.
-- **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan dapat menggunakan tiket lima jam di `localStorage`; tiket tersebut adalah kemudahan UI, bukan identitas yang diverifikasi server. Pembuatan tiket dibatasi cooldown server-side 10 menit. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
+- **Hardening dan rate limit**: migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant yang diperketat, `security_audit_logs`, batas chat lima pesan/menit per order dan peran, serta batas order tiga/menit per nomor telepon. Rate limit terpusat memakai `rate_limit_buckets` dan RPC `consume_rate_limit`; INSERT langsung anon ke complaints dicabut. Efektivitas live harus diverifikasi setelah migration diterapkan.
+- **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan tiket lima jam di `localStorage`; tiket adalah kemudahan UI, bukan identitas yang diverifikasi server. Cooldown server-side 10 menit menggunakan fingerprint HMAC. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
 
 ## 2. Peta Folder (Folder Structure)
 
@@ -22,12 +24,21 @@
 │   │   ├── styles/      # Tailwind import serta CSS global/per halaman
 │   │   ├── scripts/     # Supabase browser client, UI bersama, dan order-chat.js
 │   │   └── lib/         # Supabase client untuk query Astro server
+│   ├── tests/
+│   │   ├── security/    # 4 security E2E tests
+│   │   ├── website/     # 5 website E2E tests
+│   │   ├── fixtures/    # Human interaction helpers
+│   │   └── reporters/   # Custom Markdown reporter
+│   ├── playwright.config.ts
+│   ├── .env.test.example
 │   └── server/          # HTTP gateway WhatsApp Express dan koneksi Baileys
+├── SECURITY/            # Internal, gitignored; laporan Playwright tidak di-commit
 └── supabase/
     ├── migrations/      # Perubahan skema, RLS, RPC, trigger, dan Realtime
     └── functions/       # Supabase Edge Functions dan helper bersama
 ```
 
+- Helper rate limit terpusat: `supabase/functions/_shared/rate-limit.ts`.
 - Route utama: `sikantin-astro/src/pages/`.
 - Route utama bersifat flat: katalog tenant publik memakai `src/pages/[tenantSlug].astro` (`/<tenantSlug>`); dashboard/login tenant memakai `tenant-dashboard.astro` dan `tenant-login.astro`. Halaman mahasiswa memakai nama `mahasiswa-*.astro`, tanpa direktori `pages/mahasiswa/`; katalog mahasiswa berada pada `pages/mahasiswa-katalog/[slug].astro`. Rute statis seperti `/checkout` dan `/mahasiswa-login` berjalan bersama route tenant dinamis.
 - Peta route mahasiswa: `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan` (order aktif), `/mahasiswa-riwayat` (selesai/dibatalkan), `/mahasiswa-katalog/[slug]`, `/mahasiswa-update-password`, dan `/mahasiswa-profil` (redirect ke `/profile`).
@@ -70,9 +81,9 @@
 - **Status pesanan mahasiswa**: `src/pages/mahasiswa-status-pesanan.astro` menampilkan order aktif; `src/pages/mahasiswa-riwayat.astro` khusus order selesai/dibatalkan. Perubahan status direfleksikan melalui Realtime.
 - **Pelacakan dan status dinamis**: halaman `cek-pesanan.astro` serta halaman status/riwayat mahasiswa menampilkan teks status berdasarkan tahap pesanan dan tipe Ambil/Antar. Countdown estimasi dihitung di browser dan diperbarui setiap 60 detik tanpa refresh; target memakai `waktu_diinginkan` atau fallback `created_at + 15 menit`. `renderOrders` dan event status mengelola satu interval countdown agar tidak bertumpuk dengan pembaruan Supabase Realtime.
 - **Feedback pelacakan**: pencarian menampilkan skeleton saat memuat, pesan error pada area status yang sama saat gagal, dan penanda sukses di dalam card atau di atas daftar saat pesanan ditemukan. Input token Guest menyediakan ikon salin inline yang berubah menjadi centang hijau setelah berhasil.
-- **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; ID kartu masuk ke item keranjang yang disimpan di `sessionStorage`, lalu halaman checkout bersama berada di `src/pages/checkout.astro` dan memvalidasi kembali isi/tenant cart. Jika data lama tidak valid, pembeli harus memilih ulang atau mereset keranjang sesi.
-- **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, upload bukti QRIS, Ambil/Antar, alamat delivery, dan pilihan estimasi setiap 15 menit dari 07:00–23:00 WIB. Edge Function menyimpan waktu sebagai `timestamptz`; slot yang sudah lewat dianggap untuk hari berikutnya.
-- **Tiket Guest**: pembuatan tiket di `src/pages/ambil-tiket-tamu.astro` memanggil Edge Function `create-guest-ticket`; endpoint membatasi pembuatan selama 10 menit per fingerprint HMAC IP/User-Agent dan merespons tiket berlaku lima jam. Tiket disimpan di `localStorage` dan UI menghapusnya otomatis saat expiry; tiket bukan data database/Auth. Edge Function order masih tidak memeriksa expiry/ownership server-side.
+- **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; ID kartu masuk ke cart `sessionStorage`. Flow Mahasiswa juga menyimpan `sikantin_order_origin=mahasiswa-dashboard` dan `sikantin_order_catalog_path`; tombol kembali/redirect selesai menuju dashboard sesuai origin. Guest kembali ke katalog/beranda, termasuk fallback saat sessionStorage kosong.
+- **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, Ambil/Antar, alamat delivery, dan pilihan estimasi WIB. Guest NIM memakai floating modal untuk password dashboard melalui `validate-nim-password` (`verify_jwt=false`); jika valid, nama/no_telepon profil diisi read-only. Slot waktu yang sudah lewat dianggap untuk hari berikutnya.
+- **Tiket Guest**: `src/pages/ambil-tiket-tamu.astro` memanggil public Edge Function `create-guest-ticket` (`verify_jwt=false`), yang memakai RPC `claim_guest_ticket_cooldown` dan tabel `guest_ticket_cooldowns` (service_role-only, RLS aktif). Cooldown 10 menit per fingerprint HMAC IP/User-Agent mengembalikan 429 dengan waktu tunggu. Tiket ber-expiry 5 jam disimpan di `localStorage`; interval dan storage event di `index.astro`, `checkout.astro`, serta `ambil-tiket-tamu.astro` memperbarui UI tanpa refresh. Tiket bukan data database/Auth, dan Edge Function order belum memeriksa expiry/ownership server-side.
 - **Chat order**: panel bersama di `src/components/OrderChatPanel.astro`; interaksi browser dan Realtime berada di `src/scripts/order-chat.js`. Widget tampil sebagai bottom sheet di mobile (tinggi 80dvh, safe-area) dan fixed di pojok kanan bawah desktop (380×500 px). Tombol pembeli ada di `src/pages/cek-pesanan.astro`; tombol tenant ada pada kartu order aktif di `src/pages/tenant-dashboard.astro`.
 
 ## 4. Peta Database & Backend
@@ -86,7 +97,7 @@
 - `order_items`: snapshot item, jumlah, harga/subtotal, catatan, serta add-on ketika order dibuat.
 - `order_messages`: pesan chat order; akses langsung ditutup dan riwayat/pengiriman memakai RPC berbasis token, dengan private Realtime Broadcast per order.
 - `security_audit_logs`: catatan sebagian kejadian keamanan yang dapat direkam trigger/RPC; tidak mencatat otomatis seluruh kegagalan RLS.
-- Tabel pendukung yang ditambahkan migration antara lain `favorites`, `tenant_reviews`, `menu_reviews`, `tenant_daily_order_counters`, dan `messages`.
+- Tabel pendukung yang ditambahkan migration antara lain `favorites`, `tenant_reviews`, `menu_reviews`, `tenant_daily_order_counters`, `messages`, dan `guest_ticket_cooldowns` (fingerprint HMAC serta waktu cooldown; bukan penyimpanan tiket).
 
 ### RPC, Trigger, dan Migration
 
@@ -103,6 +114,9 @@
 | `create-guest-order` | Checkout Guest/Mahasiswa; validasi tenant, profil/NIM, menu, harga/add-on, pembayaran, dan pengantaran; membuat order/antrean serta mengirim notifikasi WhatsApp best-effort. |
 | `lookup-guest-order` | Mengambil ringkasan pesanan untuk pelacakan menggunakan token. |
 | `validate-nim` | Memeriksa NIM mahasiswa terhadap profil yang terdaftar. |
+| `validate-nim-password` | Public (`verify_jwt=false`); memverifikasi password mahasiswa melalui Supabase Auth untuk alur checkout Guest NIM. |
+| `create-guest-ticket` | Public (`verify_jwt=false`); membuat tiket browser 5 jam setelah cooldown 10 menit melalui RPC. |
+| `create-guest-complaint` | Menerapkan rate limit Guest lalu menyimpan complaint dengan service role; anon tidak dapat INSERT langsung. |
 | `notify-order-rejected` | Memeriksa JWT, role dan kepemilikan tenant/order yang dibatalkan, lalu mencoba mengirim alasan pembatalan ke pembeli. |
 | `notify-buyer-cancelled` | Setelah RPC pembatalan, memeriksa token, status dan alasan tersimpan sebelum mencoba WA ke nomor pembeli (bukan tenant); template saat ini menyebut “dibatalkan oleh kantin” meski pembeli dapat menjadi pemicu. |
 | `create-user` | Membuat akun mahasiswa atau pemilik tenant untuk admin. |
@@ -144,4 +158,10 @@ File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/f
 - **Menambah menu Sidebar Mahasiswa**: ubah navigasi di `sikantin-astro/src/components/StudentShell.astro`; sesuaikan route/halaman yang dituju.
 - **Menambah menu/tab Tenant**: ubah `<nav id="tenantDashboardTabs">` dan panel terkait di `sikantin-astro/src/pages/tenant-dashboard.astro`.
 - **Menambah/ubah skema database**: buat migration SQL baru di `supabase/migrations/`, lalu sesuaikan Edge Function, query, dan UI yang menggunakan kolom/aturan tersebut.
+
+## 6. Testing (Playwright E2E)
+
+- Dari `sikantin-astro/`, jalankan `npm run test:e2e`, `npm run test:e2e:security`, atau `npm run test:e2e:website`. Suite terakhir lulus 9/9 pada 15 Desember 2026 (4 security + 5 website).
+- `playwright.config.ts` merekam video; `tests/fixtures/human.ts` menyediakan simulasi interaksi bertahap. `tests/reporters/markdown-reporter.ts` memisahkan laporan security dan website.
+- Video/screenshot berada di `sikantin-astro/test-results/`; laporan Markdown dibuat di root `SECURITY/hasil-audit-*.md`. Keduanya berada pada lokasi gitignored dan tidak di-commit.
 

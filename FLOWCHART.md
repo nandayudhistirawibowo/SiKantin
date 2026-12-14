@@ -1,5 +1,7 @@
 # Flowchart SiKantin UYM
 
+> **Pembaruan terakhir: 15 Desember 2026** — penambahan alur rate limit dan audit.
+
 Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal yang harus disiapkan (Supabase dan gateway WhatsApp). QRIS adalah proses manual. Verifikasi pembayaran saat ini dilakukan tenant; aksi verifikasi admin belum tersedia di dashboard.
 
 ## 0. Peta Routing
@@ -23,9 +25,14 @@ Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada di
 flowchart TD
     A[Buka beranda SiKantin UYM] --> A1{Ingin menggunakan Tiket Tamu?}
     A1 -- Ya --> A2[Buat tiket di /ambil-tiket-tamu]
-    A2 --> A3[Simpan nama/nomor di localStorage selama 5 jam]
+    A2 --> A2a[POST Edge Function create-guest-ticket]
+    A2a --> A2b{claim_guest_ticket_cooldown 10 menit allowed?}
+    A2b -- Tidak --> A2c[HTTP 429, tampilkan durasi tunggu]
+    A2c --> B[Pilih tenant yang buka]
+    A2b -- Ya --> A3[Simpan tiket di localStorage, expires_at = now + 5 jam]
+    A3 --> A3a[Interval dan storage event auto-expire tiket tanpa refresh]
     A1 -- Tidak --> B[Pilih tenant yang buka]
-    A3 --> B[Pilih tenant yang buka]
+    A3a --> B
     B --> C[Lihat, cari, dan pilih menu]
     C --> C1{Status stok menu}
     C1 -- Tersedia --> D[Atur jumlah dan add-on di katalog]
@@ -40,9 +47,20 @@ flowchart TD
     G2 --> C
     G1 -- Ya --> H{Tiket Tamu aktif di browser?}
     H -- Ya --> I[Isi nama dan nomor dari tiket]
-    H -- Tidak / mahasiswa login --> J[Isi NIM dan nomor, atau gunakan profil login]
+    H -- Tidak --> H1{Mode pembeli}
+    H1 -- Guest NIM --> J[Masukkan NIM terdaftar]
+    J --> J1[validate-nim memeriksa profil]
+    J1 --> J2{NIM mahasiswa terdaftar?}
+    J2 -- Tidak --> J3[Tampilkan error NIM; jangan isi profil]
+    J2 -- Ya --> J4[Tampilkan floating password modal]
+    J4 --> J5[validate-nim-password via Auth anon client, verify_jwt=false]
+    J5 --> J6{Password valid?}
+    J6 -- Tidak --> J7[Tampilkan error modal, jangan auto-fill]
+    J6 -- Ya --> J8[Auto-fill nama/no_telepon profil, read-only]
+    H1 -- Mahasiswa login --> J9[Auto-fill profil mahasiswa]
     I --> K[Pilih QRIS atau Tunai]
-    J --> K
+    J8 --> K
+    J9 --> K
     K --> L[Pilih Ambil atau Antar; pilih estimasi jam WIB]
     L --> M{Tipe Antar?}
     M -- Ya --> N[Isi alamat pengantaran]
@@ -86,7 +104,7 @@ flowchart TD
     AB -. WA gagal: token tetap dapat dipakai .-> AC
 ```
 
-> Tiket Tamu dibuat melalui Edge Function `create-guest-ticket`, disimpan di `localStorage`, dan dianggap berlaku 5 jam oleh frontend. Pembuatan tiket dibatasi cooldown 10 menit per fingerprint HMAC IP/User-Agent; frontend menghapus tiket dan memperbarui UI otomatis saat expired. Edge Function order tidak memverifikasi masa berlaku tiket di server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat; perlakukan sebagai rahasia. Saat ini `notify-buyer-cancelled` mengirim ke nomor pembeli pada order (bukan tenant), dan judul pesannya masih “Pesanan Dibatalkan oleh Kantin”.
+> Tiket Tamu dibuat oleh Edge Function public `create-guest-ticket` (`verify_jwt=false`), disimpan di `localStorage`, dan berlaku 5 jam (`expires_at = now + 5 jam`), bukan 24 jam. RPC `claim_guest_ticket_cooldown` membatasi pembuatan ulang 10 menit per fingerprint HMAC IP/User-Agent dan mengembalikan HTTP 429 dengan durasi tunggu. Interval dan storage event di beranda, checkout, dan halaman pembuatan tiket memperbarui UI saat expired tanpa refresh. Edge Function order tidak memverifikasi masa berlaku tiket di server. Verifikasi password NIM memakai floating modal dan `validate-nim-password`, tetapi masih menjadi gate UI: `create-guest-order` belum mewajibkan proof token. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat; perlakukan sebagai rahasia. Saat ini `notify-buyer-cancelled` mengirim ke nomor pembeli pada order (bukan tenant), dan judul pesannya masih “Pesanan Dibatalkan oleh Kantin”.
 
 ## 2. Mahasiswa Login Flow
 
@@ -105,9 +123,11 @@ flowchart TD
     G --> K[Tampilkan sapaan, favorit, dan tiga order terbaru]
     K --> L[Pilih kantin dari /#daftar-tenant atau daftar dashboard]
     L --> M[Pilih menu, jumlah, dan add-on]
-    M --> N[Simpan keranjang; asal dicatat sebagai /mahasiswa-dashboard]
+    M --> N[Simpan cart dan sikantin_order_origin=mahasiswa-dashboard plus sikantin_order_catalog_path di sessionStorage]
     N --> O[Checkout terpisah di /checkout]
-    O --> P[Profil lengkap?]
+    O --> O1{Pilih aksi di Checkout}
+    O1 -- Kembali --> O2[Kembali ke /mahasiswa-dashboard]
+    O1 -- Lanjut checkout --> P[Profil lengkap?]
     P -- Tidak --> Q[Isi/perbaiki profil]
     Q --> O
     P -- Ya --> R[Pilih QRIS/Tunai, Ambil/Antar, alamat bila Antar, dan estimasi WIB]
@@ -135,6 +155,8 @@ flowchart TD
 ```
 
 Migration `20261204000002_public_menu_stock_visibility.sql` membuat row menu tersedia maupun habis dapat dibaca client `anon` dan `authenticated` selama tenant terkait ada. Terapkan migration ini pada Supabase target agar cabang `Habis` muncul di katalog publik. Edge Function checkout tetap menolak menu dengan `tersedia = false`.
+
+Kunci `sikantin_order_origin` bernilai `mahasiswa-dashboard` atau `guest`; `sikantin_order_catalog_path` menyimpan path katalog asal. Header Checkout dan Cek Pesanan mengarahkan mahasiswa ke `/mahasiswa-dashboard`, sedangkan Guest kembali ke katalog tenant; setelah pesanan selesai mahasiswa kembali ke dashboard dan Guest ke `/`. Jika sessionStorage kosong (misalnya tab baru), gunakan perilaku Guest.
 
 > Email `[NIM]@uym.ac.id` hanya dipakai sebagai identitas internal Supabase Auth. Registrasi tidak mengirim email atau WhatsApp.
 
@@ -220,7 +242,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     G[Guest membuka /bantuan] --> GF[Isi nama, kategori, subjek, dan pesan]
-    GF --> GI[INSERT complaints sebagai anon; user_id NULL dan status Baru]
+    GF --> GI[create-guest-complaint: rate limit lalu INSERT service-role; status Baru]
     GI --> GS[Form diganti pesan sukses; Guest tidak menerima balasan]
     S[Mahasiswa login membuka /mahasiswa-pusat-bantuan] --> SF[Buat tiket dengan user_id sesi mahasiswa]
     SF --> SI[INSERT complaints; RLS membatasi tiket ke pemiliknya]
@@ -235,18 +257,43 @@ flowchart TD
 
 Balasan tersimpan di database; Realtime hanya menyegarkan UI. Akses database tetap dibatasi RLS. Migration kedua harus diterapkan pada Supabase target agar mahasiswa dapat membaca balasan dan publikasi Realtime aktif.
 
+## 4.2 Alur Rate Limit & Audit
+
+```mermaid
+flowchart TD
+    A[Request ke Edge Function] --> B[consume_rate_limit dengan bucket_key]
+    B --> C{allowed?}
+    C -- Ya --> D[Lanjutkan validasi dan proses bisnis]
+    C -- Tidak --> E[Insert event RATE_LIMIT_DENIED_*]
+    E --> F[Respons HTTP 429 + Retry-After]
+    E -. Realtime .-> G[Admin Viewer /admin/audit-log menampilkan event untuk admin]
+
+    H[Perubahan ID/role profil] --> I[Trigger prevent_profile_role_escalation]
+    I --> J[Blokir perubahan dan audit PROFILE_ROLE_CHANGE_BLOCKED, severity high]
+    J -. Realtime .-> G
+
+    K[RPC send_order_message] --> L{Lebih dari 5 pesan/menit/order/role?}
+    L -- Tidak --> M[Kirim pesan]
+    L -- Ya --> N[Audit CHAT_RATE_LIMIT_EXCEEDED dan tolak pesan]
+    N -. Realtime .-> G
+```
+
+Rate limit terpusat dipakai oleh endpoint yang mengonsumsi `consume_rate_limit`; limit chat tetap ditegakkan di RPC `send_order_message`. Audit mencakup event keamanan terpilih, bukan seluruh penolakan RLS.
+
 ## 5. Checkout Terpisah dan Navigasi Sesi
 
 ```mermaid
 flowchart LR
-    A[Katalog tenant] -->|Pilih menu dan add-on| B[Keranjang sessionStorage]
-    B -->|Lanjut ke Checkout| C[Halaman Checkout dengan slug tenant]
-    C -->|Simpan referrer tenant| D[Submit order]
-    D --> E[Halaman Cek Pesanan dengan token]
-    E -->|Selesaikan Pesanan| F{referrer aman dan tersedia?}
-    F -- Guest --> G[Kembali ke beranda]
-    F -- Dashboard mahasiswa --> H[Kembali ke dashboard mahasiswa]
-    F -- Kosong atau tidak dikenal --> I[Kembali ke beranda]
+    A[Katalog tenant Guest atau Mahasiswa] -->|Pilih menu dan add-on| B[Keranjang sessionStorage]
+    B --> C[Simpan sikantin_order_origin dan sikantin_order_catalog_path]
+    C -->|Lanjut ke Checkout| D[Halaman /checkout]
+    D --> E{Origin tersedia?}
+    E -- mahasiswa-dashboard --> F[Tombol kembali ke /mahasiswa-dashboard]
+    E -- guest atau kosong --> G[Tombol kembali ke katalog tenant]
+    D -->|Submit order| H[Halaman /cek-pesanan dengan token]
+    H --> I{Origin tersedia saat selesai?}
+    I -- mahasiswa-dashboard --> J[Link atas dan redirect selesai ke /mahasiswa-dashboard]
+    I -- guest atau kosong --> K[Link atas ke katalog tenant; selesai redirect ke /]
 ```
 
 ## 6. Sequence Checkout dan WhatsApp
@@ -263,7 +310,7 @@ sequenceDiagram
     participant WA as WhatsApp/Baileys
 
     Buyer->>Web: Pilih item, jumlah, dan add-on di katalog tenant
-    Web->>Web: Simpan cart dan tenant sebagai asal di sessionStorage
+    Web->>Web: Simpan sikantin_order_origin dan sikantin_order_catalog_path di sessionStorage
     Buyer->>Web: Lanjut ke halaman /checkout
     Web-->>Buyer: Tampilkan ringkasan cart; data tiket/profil/NIM
     Buyer->>Web: Pilih QRIS/Tunai, Ambil/Antar, dan waktu WIB
