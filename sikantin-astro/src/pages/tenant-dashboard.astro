@@ -8,10 +8,35 @@ import '../styles/tenant-dashboard.css';
 
 <Layout title="Pesanan Masuk" themeColor="#ffffff" bodyClass="tenant-dashboard min-h-screen" noIndex>
 
-<div class="min-h-screen">
+<div class="tenant-dashboard-layout min-h-screen">
+    <button id="tenantDashboardBackdrop" type="button" aria-label="Tutup menu" class="fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-sm md:hidden"></button>
+    <aside id="tenantDashboardSidebar" class="fixed inset-y-0 left-0 z-50 hidden w-72 tenant-sidebar-closed flex-col border-r border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 md:sticky md:top-0 md:flex md:h-screen md:shadow-none">
+        <div class="mb-6 flex items-center justify-between gap-3">
+            <div>
+                <p class="text-sm font-black text-slate-900">Navigasi Tenant</p>
+                <p class="text-xs text-slate-500">Kelola kantin Anda</p>
+            </div>
+        </div>
+        <a data-tenant-nav href="/tenant-dashboard" class="tenant-sidebar-link">⌂ <span>Beranda</span></a>
+        <nav id="tenantDashboardTabs" class="tenant-dashboard-tabs" aria-label="Menu dashboard">
+            <button type="button" class="tenant-tab is-active" data-tenant-panel="orders">
+                <span aria-hidden="true">☷</span> Pesanan
+                <span id="tenantOrdersBadge" class="tenant-orders-badge hidden" aria-label="Pesanan belum diproses">0</span>
+            </button>
+            <button type="button" class="tenant-tab" data-tenant-panel="menu"><span aria-hidden="true">♨</span> Menu Saya</button>
+            <button type="button" class="tenant-tab" data-tenant-panel="history"><span aria-hidden="true">◷</span> Riwayat</button>
+            <button type="button" class="tenant-tab" data-tenant-panel="profile"><span aria-hidden="true">⚙</span> Profil Toko</button>
+        </nav>
+        <a id="tenantPublicCatalogLink" data-tenant-nav href="/" class="tenant-sidebar-link" hidden>↗ <span>Katalog Publik</span></a>
+    </aside>
+    <div class="tenant-dashboard-content min-w-0 flex-1">
     <header class="site-header tenant-dashboard-header">
         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
             <div class="flex min-w-0 items-center gap-3">
+                <button id="tenantDashboardMenuButton" type="button" aria-controls="tenantDashboardSidebar" aria-expanded="false" aria-label="Buka menu" class="tenant-dashboard-menu-button inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50">
+                    <svg data-tenant-sidebar-icon="open" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    <svg data-tenant-sidebar-icon="close" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden h-5 w-5"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+                </button>
                 <Image src={logo} alt="Logo Universitas Yatsi Madani" width={40} height={40} format="webp" loading="eager" class="h-10 w-10 rounded-full border border-slate-200 bg-white object-cover dark:border-slate-700" />
                 <div>
                     <p class="font-extrabold text-slate-900">SiKantin <span class="font-medium text-slate-400">/ Tenant</span></p>
@@ -63,45 +88,32 @@ import '../styles/tenant-dashboard.css';
                 </select>
             </label>
         </div>
-        <section class="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan penjualan">
+        <section class="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4 md:gap-4" aria-label="Ringkasan penjualan">
             <article class="tenant-stat-card ui-enter">
                 <span class="tenant-stat-icon bg-blue-50 text-blue-700" aria-hidden="true">◉</span>
-                <p class="mt-4 text-sm text-slate-500">Pendapatan</p>
-                <p id="tenantSalesTotal" class="mt-1 text-2xl font-black text-slate-900">Rp 0</p>
-                <p class="mt-2 text-xs text-slate-500">Tidak termasuk pesanan dibatalkan</p>
+                <p class="mt-4 break-words text-sm text-slate-500">Pendapatan</p>
+                <p id="tenantSalesTotal" class="mt-1 break-words text-2xl font-black leading-tight text-slate-900 md:text-3xl">Rp 0</p>
+                <p class="mt-2 break-words text-xs text-slate-500">Tidak termasuk pesanan dibatalkan</p>
             </article>
             <article class="tenant-stat-card ui-enter">
                 <span class="tenant-stat-icon bg-amber-50 text-amber-700" aria-hidden="true">▤</span>
-                <p class="mt-4 text-sm text-slate-500">Pesanan</p>
-                <p id="tenantOrderCount" class="mt-1 text-2xl font-black text-slate-900">0</p>
-                <p class="mt-2 text-xs text-slate-500">Total pesanan tenant</p>
+                <p class="mt-4 break-words text-sm text-slate-500">Pesanan</p>
+                <p id="tenantOrderCount" class="mt-1 break-words text-2xl font-black leading-tight text-slate-900 md:text-3xl">0</p>
+                <p class="mt-2 break-words text-xs text-slate-500">Total pesanan tenant</p>
             </article>
             <article class="tenant-stat-card ui-enter">
                 <span class="tenant-stat-icon bg-orange-50 text-orange-700" aria-hidden="true">◷</span>
-                <p class="mt-4 text-sm text-slate-500">Perlu diproses</p>
-                <p id="tenantPendingCount" class="mt-1 text-2xl font-black text-slate-900">0</p>
-                <p class="mt-2 text-xs text-slate-500">Pesanan menunggu tindakan</p>
+                <p class="mt-4 break-words text-sm text-slate-500">Perlu diproses</p>
+                <p id="tenantPendingCount" class="mt-1 break-words text-2xl font-black leading-tight text-slate-900 md:text-3xl">0</p>
+                <p class="mt-2 break-words text-xs text-slate-500">Pesanan menunggu tindakan</p>
             </article>
             <article class="tenant-stat-card ui-enter">
                 <span class="tenant-stat-icon bg-emerald-50 text-emerald-700" aria-hidden="true">✓</span>
-                <p class="mt-4 text-sm text-slate-500">Siap diambil</p>
-                <p id="tenantReadyCount" class="mt-1 text-2xl font-black text-slate-900">0</p>
-                <p class="mt-2 text-xs text-slate-500">Menunggu mahasiswa mengambil</p>
+                <p class="mt-4 break-words text-sm text-slate-500">Siap diambil</p>
+                <p id="tenantReadyCount" class="mt-1 break-words text-2xl font-black leading-tight text-slate-900 md:text-3xl">0</p>
+                <p class="mt-2 break-words text-xs text-slate-500">Menunggu mahasiswa mengambil</p>
             </article>
         </section>
-
-        <button id="tenantDashboardMenuButton" type="button" aria-controls="tenantDashboardTabs" aria-expanded="false" class="tenant-dashboard-menu-button mb-3 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm lg:hidden">
-            <span aria-hidden="true">☰</span> Navigasi dashboard
-        </button>
-        <nav id="tenantDashboardTabs" class="tenant-dashboard-tabs mb-5" aria-label="Menu dashboard">
-            <button type="button" class="tenant-tab is-active" data-tenant-panel="orders">
-                <span aria-hidden="true">☷</span> Pesanan
-                <span id="tenantOrdersBadge" class="tenant-orders-badge hidden" aria-label="Pesanan belum diproses">0</span>
-            </button>
-            <button type="button" class="tenant-tab" data-tenant-panel="menu"><span aria-hidden="true">♨</span> Menu saya</button>
-            <button type="button" class="tenant-tab" data-tenant-panel="history"><span aria-hidden="true">◷</span> Riwayat Pesanan</button>
-            <button type="button" class="tenant-tab" data-tenant-panel="profile"><span aria-hidden="true">⚙</span> Profil Toko</button>
-        </nav>
 
         <section id="tenantProfilePanel" class="tenant-panel hidden">
             <div class="tenant-panel-heading">
@@ -232,6 +244,7 @@ import '../styles/tenant-dashboard.css';
             </div>
         </section>
     </main>
+    </div>
     </div>
     <OrderChatPanel />
     <script>
@@ -551,8 +564,75 @@ import '../styles/tenant-dashboard.css';
             document.querySelectorAll('[data-tenant-panel]').forEach((tab) => {
                 tab.classList.toggle('is-active', tab.dataset.tenantPanel === panel);
             });
-            document.getElementById('tenantDashboardTabs').classList.remove('is-open');
-            document.getElementById('tenantDashboardMenuButton').setAttribute('aria-expanded', 'false');
+            if (!tenantSidebarBreakpoint.matches) closeTenantSidebar(false);
+        }
+
+        const tenantSidebarBreakpoint = window.matchMedia('(min-width: 768px)');
+        const tenantSidebar = document.getElementById('tenantDashboardSidebar');
+        const tenantSidebarBackdrop = document.getElementById('tenantDashboardBackdrop');
+        const tenantSidebarButton = document.getElementById('tenantDashboardMenuButton');
+        let previousTenantDesktop = null;
+
+        function setTenantSidebarPosition(isOpen) {
+            if (tenantSidebarBreakpoint.matches) {
+                tenantSidebar.style.removeProperty('transform');
+                return;
+            }
+            tenantSidebar.style.setProperty('transform', isOpen ? 'translateX(0)' : 'translateX(-100%)', 'important');
+        }
+
+        function closeTenantSidebar(restoreFocus = false) {
+            const wasOpen = tenantSidebarButton.getAttribute('aria-expanded') === 'true';
+            const isDrawer = !tenantSidebarBreakpoint.matches;
+            tenantSidebarButton.setAttribute('aria-expanded', 'false');
+            tenantSidebarButton.setAttribute('aria-label', 'Buka menu');
+            tenantSidebarBackdrop.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+            if (isDrawer) {
+                tenantSidebar.classList.add('tenant-sidebar-closed', 'hidden');
+            } else {
+                tenantSidebar.classList.add('tenant-sidebar-collapsed');
+            }
+            setTenantSidebarPosition(false);
+            if (restoreFocus && wasOpen) tenantSidebarButton.focus();
+        }
+
+        function toggleTenantSidebar() {
+            const isDrawer = !tenantSidebarBreakpoint.matches;
+            const isOpen = isDrawer
+                ? !tenantSidebar.classList.contains('hidden') && !tenantSidebar.classList.contains('tenant-sidebar-closed')
+                : !tenantSidebar.classList.contains('hidden') && !tenantSidebar.classList.contains('tenant-sidebar-collapsed');
+            if (isOpen) {
+                closeTenantSidebar(true);
+                return;
+            }
+            tenantSidebar.classList.remove('tenant-sidebar-collapsed');
+            if (isDrawer) {
+                tenantSidebar.classList.remove('hidden', 'tenant-sidebar-closed');
+                tenantSidebarBackdrop.classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+            }
+            setTenantSidebarPosition(true);
+            tenantSidebarButton.setAttribute('aria-expanded', 'true');
+            tenantSidebarButton.setAttribute('aria-label', 'Tutup menu');
+            tenantSidebarButton.focus();
+        }
+
+        function syncTenantSidebarBreakpoint() {
+            const isDesktop = tenantSidebarBreakpoint.matches;
+            if (isDesktop === previousTenantDesktop) return;
+            previousTenantDesktop = isDesktop;
+            tenantSidebarBackdrop.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+            tenantSidebar.classList.remove('tenant-sidebar-collapsed');
+            if (isDesktop) {
+                tenantSidebar.classList.remove('hidden', 'tenant-sidebar-closed');
+            } else {
+                tenantSidebar.classList.add('hidden', 'tenant-sidebar-closed');
+            }
+            setTenantSidebarPosition(isDesktop);
+            tenantSidebarButton.setAttribute('aria-expanded', String(isDesktop));
+            tenantSidebarButton.setAttribute('aria-label', isDesktop ? 'Tutup menu' : 'Buka menu');
         }
 
         function setTenantCoverPreview(url) {
@@ -1695,6 +1775,9 @@ import '../styles/tenant-dashboard.css';
             const tenantCatalogLink = document.getElementById('tenantCatalogLink');
             tenantCatalogLink.href = `/${encodeURIComponent(tenant.slug)}`;
             tenantCatalogLink.hidden = false;
+            const tenantPublicCatalogLink = document.getElementById('tenantPublicCatalogLink');
+            tenantPublicCatalogLink.href = `/${encodeURIComponent(tenant.slug)}`;
+            tenantPublicCatalogLink.hidden = false;
             setTenantOpenStatus(tenant.status_buka, tenant);
             document.getElementById('tenantOpenStatus').disabled = false;
             subscribeToTenantStatus(session.user.id);
@@ -1756,9 +1839,18 @@ import '../styles/tenant-dashboard.css';
             window.location.href = '/';
         });
 
-        document.getElementById('tenantDashboardMenuButton').addEventListener('click', () => {
-            const isOpen = document.getElementById('tenantDashboardTabs').classList.toggle('is-open');
-            document.getElementById('tenantDashboardMenuButton').setAttribute('aria-expanded', String(isOpen));
+        syncTenantSidebarBreakpoint();
+        tenantSidebarBreakpoint.addEventListener('change', syncTenantSidebarBreakpoint);
+        window.addEventListener('resize', syncTenantSidebarBreakpoint);
+        tenantSidebarButton.addEventListener('click', toggleTenantSidebar);
+        tenantSidebarBackdrop.addEventListener('click', () => closeTenantSidebar(true));
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeTenantSidebar(true);
+        });
+        document.querySelectorAll('[data-tenant-nav]').forEach((link) => {
+            link.addEventListener('click', () => {
+                if (!tenantSidebarBreakpoint.matches) closeTenantSidebar(false);
+            });
         });
         document.getElementById('tenantOpenStatus').addEventListener('click', toggleTenantOpenStatus);
         document.getElementById('tenantStatsPeriod').addEventListener('change', renderTenantStats);
