@@ -725,8 +725,14 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
             quantity,
           })),
         }));
+        const isStudentCatalog = checkoutContext.dataset.studentCatalog === 'true';
+        sessionStorage.setItem('sikantin_order_origin', isStudentCatalog ? 'mahasiswa-dashboard' : 'guest');
+        sessionStorage.setItem(
+          'sikantin_order_catalog_path',
+          isStudentCatalog ? '/mahasiswa-dashboard' : `/${encodeURIComponent(tenantSlug)}`,
+        );
         const storedReferrer = sessionStorage.getItem('referrer');
-        if (checkoutContext.dataset.studentCatalog === 'true') {
+        if (isStudentCatalog) {
           sessionStorage.setItem('referrer', '/mahasiswa-dashboard');
         } else if (storedReferrer !== '/mahasiswa-dashboard') {
           sessionStorage.setItem('referrer', window.location.pathname);

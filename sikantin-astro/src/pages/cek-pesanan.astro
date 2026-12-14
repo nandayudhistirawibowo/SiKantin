@@ -202,6 +202,8 @@ import '../styles/cek-pesanan.css';
 		const orderChat = createOrderChat(db);
 
 		const referrerStorageKey = 'referrer';
+		const orderOriginStorageKey = 'sikantin_order_origin';
+		const orderCatalogPathStorageKey = 'sikantin_order_catalog_path';
 		const form = document.getElementById('lookupForm');
 		const button = document.getElementById('lookupButton');
 		const message = document.getElementById('lookupMessage');
@@ -254,67 +256,56 @@ import '../styles/cek-pesanan.css';
 			}
 		});
 
-		function getSafeReferrer(value) {
+		function getSafeCatalogPath(value) {
 			if (!value) return null;
 			try {
 				const url = new URL(value, window.location.origin);
-				if (url.origin !== window.location.origin) return null;
-				if (url.pathname === '/' && !url.search && !url.hash) return '/';
-				if (/^\/mahasiswa-dashboard\/?$/.test(url.pathname)) return '/mahasiswa-dashboard';
-				if (/^\/tenant\/[^/]+\/?$/.test(url.pathname)) return url.pathname.replace(/\/$/, '');
+				if (url.origin !== window.location.origin || !/^\/[A-Za-z0-9][A-Za-z0-9_-]*$/.test(url.pathname)) return null;
+				return url.pathname;
 			} catch (error) {
-				console.warn('Asal navigasi tidak valid:', error);
+				console.warn('Tujuan katalog pesanan tidak valid:', error);
+				return null;
 			}
-			return null;
 		}
 
-		function captureOrderReferrer() {
-			const navigationReferrer = getSafeReferrer(document.referrer);
+		function updateBackToCatalogLink() {
+			const backLink = document.getElementById('backToCatalogLink');
 			try {
-				if (navigationReferrer) {
-					sessionStorage.setItem(referrerStorageKey, navigationReferrer);
+				if (sessionStorage.getItem(orderOriginStorageKey) === 'mahasiswa-dashboard') {
+					backLink.textContent = '← Kembali ke Dashboard';
+					backLink.href = '/mahasiswa-dashboard';
 					return;
 				}
-
-				const sourceUrl = document.referrer ? new URL(document.referrer) : null;
-				if (sourceUrl?.origin === window.location.origin && sourceUrl.pathname === '/checkout') {
-					const storedReferrer = getSafeReferrer(sessionStorage.getItem(referrerStorageKey));
-					if (storedReferrer) return;
-				}
-
-				sessionStorage.removeItem(referrerStorageKey);
+				backLink.textContent = '← Katalog Kantin';
+				backLink.href = getSafeCatalogPath(sessionStorage.getItem(orderCatalogPathStorageKey)) || '/';
 			} catch (error) {
-				console.warn('Asal pesanan tidak dapat disimpan:', error);
+				console.warn('Konteks navigasi pesanan tidak dapat dibaca:', error);
 			}
 		}
 
 		function getOrderCompletionPath() {
-			let storedReferrer = null;
+			let isStudentOrigin = false;
 			try {
-				storedReferrer = sessionStorage.getItem(referrerStorageKey);
+				isStudentOrigin = sessionStorage.getItem(orderOriginStorageKey) === 'mahasiswa-dashboard';
 			} catch (error) {
 				console.warn('Asal pesanan tidak dapat dibaca:', error);
 			}
-			const destination = getSafeReferrer(storedReferrer) || '/';
+			const destination = isStudentOrigin ? '/mahasiswa-dashboard' : '/';
 			try {
 				sessionStorage.removeItem(referrerStorageKey);
+				sessionStorage.removeItem(orderOriginStorageKey);
+				sessionStorage.removeItem(orderCatalogPathStorageKey);
 			} catch (error) {
-				console.warn('Asal pesanan tidak dapat dibersihkan:', error);
+				console.warn('Konteks pesanan tidak dapat dibersihkan:', error);
 			}
 			return destination;
 		}
 
-		captureOrderReferrer();
+		updateBackToCatalogLink();
 
 		function finishOrderFlow() {
 			window.location.assign(getOrderCompletionPath());
 		}
-
-		document.getElementById('backToCatalogLink').addEventListener('click', (event) => {
-			event.preventDefault();
-			if (window.history.length > 1) window.history.back();
-			else window.location.assign('/');
-		});
 
 		window.playNotificationSound = function () {
 			statusChangeSoundRequested = true;

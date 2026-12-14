@@ -49,7 +49,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       </a>
       <div class="flex items-center gap-2">
         <span data-theme-toggle-slot class="contents"></span>
-        <a id="checkoutBackButton" href={tenant ? `/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span>Kembali</a>
+        <a id="checkoutBackButton" href={tenant ? `/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span><span id="checkoutBackLabel">Kembali</span></a>
       </div>
     </div>
   </header>
@@ -256,11 +256,22 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
   <script>
     // @ts-nocheck
     const checkoutBackButton = document.getElementById('checkoutBackButton');
-    checkoutBackButton?.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (window.history.length > 1) window.history.back();
-      else window.location.assign(checkoutBackButton.href);
-    });
+    const checkoutBackLabel = document.getElementById('checkoutBackLabel');
+    try {
+      const orderOrigin = sessionStorage.getItem('sikantin_order_origin') === 'mahasiswa-dashboard'
+        ? 'mahasiswa-dashboard'
+        : 'guest';
+      sessionStorage.setItem('sikantin_order_origin', orderOrigin);
+      if (orderOrigin === 'mahasiswa-dashboard') {
+        checkoutBackButton.href = '/mahasiswa-dashboard';
+        checkoutBackLabel.textContent = 'Kembali ke Dashboard';
+        sessionStorage.setItem('sikantin_order_catalog_path', '/mahasiswa-dashboard');
+      } else {
+        sessionStorage.setItem('sikantin_order_catalog_path', checkoutBackButton.href);
+      }
+    } catch (error) {
+      console.warn('Konteks navigasi checkout tidak dapat disimpan:', error);
+    }
   </script>
 
   {tenant && (
