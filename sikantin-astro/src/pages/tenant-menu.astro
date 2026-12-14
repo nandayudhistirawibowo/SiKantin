@@ -1,0 +1,74 @@
+---
+import TenantShell from '../layouts/TenantShell.astro';
+---
+
+<TenantShell title="Menu Saya" activePage="menu">
+    <section class="tenant-panel">
+        <div class="tenant-panel-heading">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-900 dark:text-slate-100">Menu kantin</h2>
+                <p class="mt-1 text-sm text-slate-500">Kelola ketersediaan dan informasi menu.</p>
+            </div>
+            <button id="addTenantMenuButton" type="button" disabled class="tenant-order-action min-h-11 disabled:cursor-wait disabled:opacity-60">+ Tambah Menu Baru</button>
+        </div>
+        <div id="tenantMenuList" class="grid gap-3 p-5 sm:grid-cols-2" role="status" aria-label="Memuat menu">
+            <div class="skeleton-card"><span class="skeleton-line w-2/3"></span><span class="skeleton-line w-1/2"></span></div>
+            <div class="skeleton-card"><span class="skeleton-line w-2/3"></span><span class="skeleton-line w-1/2"></span></div>
+        </div>
+    </section>
+
+    <dialog id="tenantMenuDialog" class="fixed inset-0 m-0 h-full max-h-full w-full max-w-none border-0 bg-transparent p-0 text-slate-900 backdrop:bg-slate-950/60 sm:m-auto sm:h-auto sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-2xl">
+        <form id="tenantMenuForm" class="flex max-h-[100dvh] flex-col overflow-hidden rounded-none border border-white/20 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100 sm:max-h-[90vh] sm:rounded-3xl">
+            <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
+                <div>
+                    <h2 id="tenantMenuDialogTitle" class="text-xl font-black text-slate-900 dark:text-white">Tambah Menu Baru</h2>
+                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Lengkapi detail menu kantin.</p>
+                </div>
+                <button id="closeTenantMenuDialog" type="button" aria-label="Tutup form" class="rounded-lg px-3 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">×</button>
+            </header>
+            <div class="space-y-4 overflow-y-auto px-5 py-5 sm:px-7">
+                <p id="tenantMenuFormMessage" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm"></p>
+                <input id="tenantMenuId" name="id" type="hidden">
+                <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuName">Nama menu
+                    <input id="tenantMenuName" name="nama_menu" type="text" maxlength="120" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                </label>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuPrice">Harga (Rp)
+                        <input id="tenantMenuPrice" name="harga" type="number" min="0" step="1" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                    </label>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuCategory">Kategori
+                        <input id="tenantMenuCategory" name="kategori" type="text" maxlength="80" list="tenantMenuCategories" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900">
+                        <datalist id="tenantMenuCategories">
+                            <option value="Makanan"></option>
+                            <option value="Minuman"></option>
+                            <option value="Snack"></option>
+                            <option value="Paket Hemat"></option>
+                        </datalist>
+                    </label>
+                </div>
+                <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantMenuPhoto">Upload foto <span class="font-normal text-slate-500">(opsional)</span>
+                    <input id="tenantMenuPhoto" name="foto" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-blue-200">
+                    <span id="tenantMenuPhotoHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">PNG, JPEG, atau WebP, maksimal 5 MB.</span>
+                </label>
+                <section class="rounded-xl border border-slate-200 p-4 dark:border-slate-700" aria-labelledby="tenantMenuAddonsTitle">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 id="tenantMenuAddonsTitle" class="text-sm font-extrabold text-slate-800 dark:text-slate-100">Add-On / Topping</h3>
+                            <p class="mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">Tambahkan pilihan opsional beserta harga tambahannya.</p>
+                        </div>
+                        <button id="addTenantAddOnBtn" type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950">+ Tambah Add-On</button>
+                    </div>
+                    <div id="tenantAddOnsContainer" class="mt-3 space-y-2"></div>
+                </section>
+            </div>
+            <footer class="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
+                <button id="cancelTenantMenuDialog" type="button" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Batal</button>
+                <button id="saveTenantMenuButton" type="submit" class="tenant-order-action min-h-11 px-5 disabled:cursor-wait disabled:opacity-60">Simpan Menu</button>
+            </footer>
+        </form>
+    </dialog>
+</TenantShell>
+
+<script>
+    import '../scripts/tenant-portal.js';
+</script>

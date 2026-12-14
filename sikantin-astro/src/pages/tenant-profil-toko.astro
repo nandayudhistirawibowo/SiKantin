@@ -1,0 +1,43 @@
+---
+import TenantShell from '../layouts/TenantShell.astro';
+---
+
+<TenantShell title="Profil Toko" activePage="profil-toko">
+    <section class="tenant-panel">
+        <div class="tenant-panel-heading">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-900 dark:text-slate-100">Profil Toko</h2>
+                <p class="mt-1 text-sm text-slate-500">Informasi kantin dan foto cover yang tampil di katalog publik.</p>
+            </div>
+        </div>
+        <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+            <dl class="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Nama Toko</dt><dd id="tenantProfileName" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Lokasi</dt><dd id="tenantProfileLocation" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:col-span-2 lg:col-span-1"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Jam Operasional</dt><dd id="tenantProfileHours" class="mt-1 font-bold text-slate-900 dark:text-slate-100">—</dd></div>
+            </dl>
+            <form id="tenantCoverForm" class="space-y-4">
+                <p id="tenantCoverMessage" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm"></p>
+                <div class="relative aspect-video overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                    <div id="tenantCoverPlaceholder" class="absolute inset-0 grid place-items-center overflow-hidden bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 text-white">
+                        <span class="absolute -left-5 -top-8 text-8xl opacity-30" aria-hidden="true">🍱</span>
+                        <span class="absolute -bottom-10 -right-4 text-8xl opacity-30" aria-hidden="true">🥤</span>
+                        <span class="relative rounded-2xl border border-white/30 bg-white/15 px-5 py-3 text-center text-lg font-extrabold shadow-lg backdrop-blur">Cover Toko</span>
+                    </div>
+                    <img id="tenantCoverPreview" hidden class="absolute inset-0 h-full w-full object-cover" alt="Pratinjau foto cover toko">
+                </div>
+                <label class="block text-sm font-bold text-slate-700 dark:text-slate-200" for="tenantCoverFile">Foto Cover Tenant
+                    <input id="tenantCoverFile" name="foto_cover" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-bold file:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-blue-200">
+                    <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">PNG, JPEG, atau WebP, maksimal 5 MB.</span>
+                </label>
+                <div class="flex justify-end">
+                    <button id="saveTenantCoverButton" type="submit" disabled class="tenant-order-action min-h-11 px-5 disabled:cursor-wait disabled:opacity-60">Simpan Foto Cover</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</TenantShell>
+
+<script>
+    import '../scripts/tenant-portal.js';
+</script>

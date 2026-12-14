@@ -1,0 +1,141 @@
+---
+import Layout from './Layout.astro';
+import { Image } from 'astro:assets';
+import logo from '../assets/logo-uym.png';
+import '../styles/tenant-dashboard.css';
+
+type TenantPage = 'beranda' | 'pesanan' | 'menu' | 'riwayat' | 'profil-toko';
+
+interface Props {
+    title: string;
+    activePage: TenantPage;
+}
+
+const { title, activePage } = Astro.props;
+const navigation: { id: TenantPage; label: string; href: string }[] = [
+    { id: 'beranda', label: 'Beranda', href: '/tenant-dashboard' },
+    { id: 'pesanan', label: 'Pesanan', href: '/tenant-pesanan' },
+    { id: 'menu', label: 'Menu Saya', href: '/tenant-menu' },
+    { id: 'riwayat', label: 'Riwayat', href: '/tenant-riwayat' },
+    { id: 'profil-toko', label: 'Profil Toko', href: '/tenant-profil-toko' },
+];
+---
+
+<Layout title={`${title} Tenant`} themeColor="#ffffff" bodyClass="tenant-dashboard min-h-screen bg-slate-50 text-slate-800" noIndex>
+    <div class="min-h-screen lg:flex" data-tenant-page={activePage}>
+        <aside
+            id="tenantSidebar"
+            class="fixed inset-y-0 left-0 z-30 w-72 -translate-x-full border-r border-slate-200 bg-white p-5 shadow-xl transition-transform dark:border-slate-700 dark:bg-slate-900 lg:static lg:min-h-screen lg:translate-x-0 lg:shadow-none"
+            aria-label="Navigasi tenant"
+        >
+            <a href="/tenant-dashboard" class="flex items-center gap-3">
+                <Image src={logo} alt="Logo Universitas Yatsi Madani" width={44} height={44} format="webp" loading="eager" class="h-11 w-11 rounded-full border border-slate-200 bg-white object-cover dark:border-slate-700" />
+                <span>
+                    <span class="block font-extrabold text-slate-900 dark:text-slate-100">SiKantin</span>
+                    <span id="tenantSidebarTenantName" class="text-xs text-slate-500">Pemilik Tenant</span>
+                </span>
+            </a>
+            <nav class="mt-8 space-y-1">
+                {navigation.map((item) => (
+                    <a
+                        href={item.href}
+                        class:list={[
+                            'tenant-nav-link block rounded-lg px-3 py-2.5 text-sm',
+                            { 'is-active': activePage === item.id },
+                        ]}
+                        aria-current={activePage === item.id ? 'page' : undefined}
+                        data-tenant-nav
+                    >
+                        {item.label}
+                    </a>
+                ))}
+                <a id="tenantCatalogNav" href="/" class="tenant-nav-link block rounded-lg px-3 py-2.5 text-sm" data-tenant-nav hidden>
+                    Katalog Publik
+                </a>
+            </nav>
+        </aside>
+        <div id="tenantOverlay" class="fixed inset-0 z-20 hidden bg-slate-950/60 lg:hidden"></div>
+        <div class="min-w-0 flex-1">
+            <header class="site-header tenant-dashboard-header sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+                <div class="flex items-center justify-between gap-3 px-4 py-4 sm:px-7">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <button
+                            id="tenantMenuButton"
+                            type="button"
+                            aria-label="Buka navigasi tenant"
+                            aria-expanded="false"
+                            aria-controls="tenantSidebar"
+                            class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50 lg:hidden"
+                        >
+                            <svg data-tenant-menu-icon="open" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                            <svg data-tenant-menu-icon="close" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden h-5 w-5"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+                        </button>
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-extrabold text-slate-900 dark:text-slate-100">SiKantin / Tenant</p>
+                            <h1 class="truncate text-xs text-slate-500">{title} · <span id="tenantName">Memuat kantin...</span></h1>
+                        </div>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <span data-theme-toggle-slot class="contents"></span>
+                        <button id="logoutButton" type="button" class="tenant-logout-button">Keluar</button>
+                    </div>
+                </div>
+            </header>
+            <main class="mx-auto max-w-7xl p-4 sm:p-7">
+                <p id="tenantPageMessage" role="status" aria-live="polite" class="mb-5 hidden rounded-lg p-4 text-sm"></p>
+                <slot />
+            </main>
+        </div>
+    </div>
+
+    <script>
+        import { db, getTenantContext, showTenantShellMessage } from '../scripts/tenant-common.js';
+
+        const sidebar = document.getElementById('tenantSidebar');
+        const overlay = document.getElementById('tenantOverlay');
+        const menuButton = document.getElementById('tenantMenuButton');
+
+        function closeSidebar() {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+            menuButton.setAttribute('aria-expanded', 'false');
+            menuButton.setAttribute('aria-label', 'Buka navigasi tenant');
+        }
+
+        menuButton.addEventListener('click', () => {
+            const isOpen = sidebar.classList.toggle('-translate-x-full') === false;
+            overlay.classList.toggle('hidden', !isOpen);
+            document.body.classList.toggle('overflow-hidden', isOpen);
+            menuButton.setAttribute('aria-expanded', String(isOpen));
+            menuButton.setAttribute('aria-label', isOpen ? 'Tutup navigasi tenant' : 'Buka navigasi tenant');
+        });
+        overlay.addEventListener('click', closeSidebar);
+        sidebar.querySelectorAll('[data-tenant-nav]').forEach((link) => {
+            link.addEventListener('click', closeSidebar);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeSidebar();
+        });
+
+        getTenantContext().then((context) => {
+            if (!context) return;
+            document.getElementById('tenantName').textContent = context.tenant.nama_tenant || 'Tenant';
+            document.getElementById('tenantSidebarTenantName').textContent = context.tenant.nama_tenant || 'Pemilik Tenant';
+            const catalogLink = document.getElementById('tenantCatalogNav');
+            catalogLink.href = `/${encodeURIComponent(context.tenant.slug)}`;
+            catalogLink.hidden = false;
+        }).catch((error) => {
+            showTenantShellMessage(error instanceof Error ? error.message : 'Gagal memuat konteks tenant.');
+        });
+
+        document.getElementById('logoutButton').addEventListener('click', async () => {
+            const { error } = await db.auth.signOut();
+            if (error) {
+                showTenantShellMessage(`Logout gagal: ${error.message}`);
+                return;
+            }
+            window.location.replace('/');
+        });
+    </script>
+</Layout>
