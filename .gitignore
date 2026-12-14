@@ -11,6 +11,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+!.env.test.example
 
 # Session Baileys (PENTING BIAR WA GAK LOGOUT)
 auth_info_baileys/
@@ -29,3 +30,13 @@ out/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Internal security audit (jangan commit)
+/SECURITY/
+
+# Test credentials & artifacts (Playwright)
+.env.test.local
+.env.test.*.local
+playwright-report/
+test-results/
+playwright/.cache/

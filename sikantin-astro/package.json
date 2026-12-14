@@ -11,6 +11,11 @@
     "start": "node ./dist/server/entry.mjs",
     "preview": "astro preview",
     "astro": "astro",
+    "test:e2e": "playwright test",
+    "test:e2e:security": "playwright test tests/security",
+    "test:e2e:website": "playwright test tests/website",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
     "wa:server": "node server/index.cjs",
     "wa:tunnel": "ngrok http 3000",
     "wa:connect": "node server/wa.cjs"
@@ -30,6 +35,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "supabase": "^3.5.0"
   },
   "allowScripts": {
