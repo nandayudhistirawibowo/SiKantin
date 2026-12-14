@@ -13,6 +13,9 @@ verify_jwt = false
 [functions.validate-nim-password]
 verify_jwt = false
 
+[functions.create-guest-ticket]
+verify_jwt = false
+
 [functions.create-guest-order]
 verify_jwt = false
 

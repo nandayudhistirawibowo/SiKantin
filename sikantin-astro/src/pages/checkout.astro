@@ -332,7 +332,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       const storageKey = 'sikantin-checkout-cart-v1';
       const referrerStorageKey = 'referrer';
       const guestTicketStorageKey = 'sikantin_guest_ticket';
-      const guestTicketLifetimeMs = 24 * 60 * 60 * 1000;
+      const guestTicketLifetimeMs = 5 * 60 * 60 * 1000;
       let tenantIsOpen = checkoutPage.dataset.tenantOpen === 'true';
       let cartItems = [];
       let cartIsValid = false;
@@ -483,6 +483,32 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
           phone: ticket.phone,
           expires_at: ticket.expires_at,
         };
+      }
+
+      function syncGuestTicketFromStorage() {
+        const previousTicket = guestTicket;
+        const nextTicket = readStoredGuestTicket();
+        if (previousTicket?.ticket_id === nextTicket?.ticket_id) return;
+
+        guestTicket = nextTicket;
+        renderCheckoutIdentity();
+        if (previousTicket && !nextTicket && previousTicket.expires_at <= Date.now()) {
+          showCheckoutMessage('Tiket Tamu telah kedaluwarsa. Verifikasi NIM atau buat tiket baru untuk melanjutkan.');
+        } else if (nextTicket) {
+          showCheckoutMessage('', false);
+        }
+      }
+
+      let guestTicketExpiryInterval;
+      function startGuestTicketExpiryWatch() {
+        if (!guestTicketExpiryInterval) {
+          guestTicketExpiryInterval = window.setInterval(syncGuestTicketFromStorage, 1000);
+        }
+      }
+
+      function stopGuestTicketExpiryWatch() {
+        if (guestTicketExpiryInterval) window.clearInterval(guestTicketExpiryInterval);
+        guestTicketExpiryInterval = undefined;
       }
 
       function hasActiveGuestTicket() {
@@ -790,6 +816,13 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       const nimStatus = document.getElementById('nimValidationMessage');
       guestTicket = readStoredGuestTicket();
       renderCheckoutIdentity();
+      startGuestTicketExpiryWatch();
+      window.addEventListener('storage', (event) => {
+        if (event.key === guestTicketStorageKey || event.key === null) syncGuestTicketFromStorage();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncGuestTicketFromStorage();
+      });
 
       nimInput.addEventListener('input', () => {
         const currentNim = nimInput.value.trim();
@@ -1096,6 +1129,8 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       window.addEventListener('pagehide', () => {
         if (tenantStatusChannel) db.removeChannel(tenantStatusChannel);
       }, { once: true });
+      window.addEventListener('pagehide', stopGuestTicketExpiryWatch);
+      window.addEventListener('pageshow', startGuestTicketExpiryWatch);
     </script>
   )}
 </Layout>

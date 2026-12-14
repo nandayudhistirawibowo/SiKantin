@@ -19,7 +19,8 @@ import Layout from '../layouts/Layout.astro';
     <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-700 dark:bg-slate-800 dark:shadow-black/20 sm:p-8">
       <p class="text-xs font-extrabold uppercase tracking-[0.18em] text-blue-700 dark:text-blue-300">Pesan tanpa akun mahasiswa</p>
       <h1 class="mt-2 text-3xl font-black text-slate-900 dark:text-white">Buat Tiket Tamu</h1>
-      <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">Isi nama dan nomor WhatsApp untuk membuat tiket yang tersimpan di browser ini selama 24 jam.</p>
+      <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">Isi nama dan nomor WhatsApp untuk membuat tiket yang tersimpan di browser ini selama 5 jam.</p>
+      <p id="existingGuestTicketNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border p-3 text-sm"></p>
 
       <form id="guestTicketForm" class="mt-7 space-y-5">
         <label for="guestTicketName" class="block text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -52,7 +53,7 @@ import Layout from '../layouts/Layout.astro';
         </label>
 
         <p id="guestTicketMessage" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm"></p>
-        <button type="submit" class="w-full rounded-xl bg-emerald-700 px-5 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300">
+        <button id="createGuestTicketButton" type="submit" class="w-full rounded-xl bg-emerald-700 px-5 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300">
           Buat Tiket &amp; Mulai Pesan
         </button>
       </form>
@@ -61,12 +62,92 @@ import Layout from '../layouts/Layout.astro';
 
   <script>
     // @ts-nocheck
+    import { db } from '../scripts/supabase.js';
+
+    const GUEST_TICKET_STORAGE_KEY = 'sikantin_guest_ticket';
+    const GUEST_TICKET_LIFETIME_MS = 5 * 60 * 60 * 1000;
     const guestTicketForm = document.getElementById('guestTicketForm');
     const guestTicketName = document.getElementById('guestTicketName');
     const guestTicketPhone = document.getElementById('guestTicketPhone');
     const guestTicketMessage = document.getElementById('guestTicketMessage');
+    const existingGuestTicketNotice = document.getElementById('existingGuestTicketNotice');
+    const createGuestTicketButton = document.getElementById('createGuestTicketButton');
+    let guestTicketExpired = false;
+    let guestTicketExpiryInterval;
 
-    guestTicketForm.addEventListener('submit', (event) => {
+    function updateExistingGuestTicketNotice() {
+      try {
+        const rawTicket = localStorage.getItem(GUEST_TICKET_STORAGE_KEY);
+        if (!rawTicket) {
+          if (!guestTicketExpired) existingGuestTicketNotice.classList.add('hidden');
+          return;
+        }
+
+        const ticket = JSON.parse(rawTicket);
+        const now = Date.now();
+        const validTicket = ticket
+          && typeof ticket.ticket_id === 'string'
+          && /^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticket.ticket_id)
+          && typeof ticket.nama === 'string'
+          && ticket.nama.trim().length > 0
+          && ticket.nama.trim().length <= 120
+          && typeof ticket.phone === 'string'
+          && /^628\d{8,13}$/.test(ticket.phone)
+          && Number.isSafeInteger(ticket.expires_at);
+
+        if (validTicket && ticket.expires_at > now && ticket.expires_at <= now + GUEST_TICKET_LIFETIME_MS) {
+          guestTicketExpired = false;
+          existingGuestTicketNotice.textContent = `Tiket Tamu yang tersimpan masih aktif sampai ${new Date(ticket.expires_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}.`;
+          existingGuestTicketNotice.className = 'mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200';
+          return;
+        }
+
+        localStorage.removeItem(GUEST_TICKET_STORAGE_KEY);
+        guestTicketExpired = Boolean(validTicket && ticket.expires_at <= now);
+        if (guestTicketExpired) {
+          existingGuestTicketNotice.textContent = 'Tiket Tamu sebelumnya telah kedaluwarsa. Anda dapat membuat tiket baru.';
+          existingGuestTicketNotice.className = 'mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200';
+        } else {
+          existingGuestTicketNotice.classList.add('hidden');
+        }
+      } catch (error) {
+        console.warn('Status tiket tamu tidak dapat diperiksa:', error);
+        existingGuestTicketNotice.textContent = 'Status tiket tidak dapat dibaca dari penyimpanan browser.';
+        existingGuestTicketNotice.className = 'mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200';
+      }
+    }
+
+    function getFunctionErrorMessage(error) {
+      return error?.context instanceof Response
+        ? error.context.clone().json()
+          .then((body) => body?.error || body?.message || error.message)
+          .catch(() => error.message || 'Pembuatan tiket gagal.')
+        : Promise.resolve(error?.message || 'Pembuatan tiket gagal.');
+    }
+
+    function startGuestTicketExpiryWatch() {
+      if (!guestTicketExpiryInterval) {
+        guestTicketExpiryInterval = window.setInterval(updateExistingGuestTicketNotice, 1000);
+      }
+    }
+
+    function stopGuestTicketExpiryWatch() {
+      if (guestTicketExpiryInterval) window.clearInterval(guestTicketExpiryInterval);
+      guestTicketExpiryInterval = undefined;
+    }
+
+    updateExistingGuestTicketNotice();
+    startGuestTicketExpiryWatch();
+    window.addEventListener('storage', (event) => {
+      if (event.key === GUEST_TICKET_STORAGE_KEY || event.key === null) updateExistingGuestTicketNotice();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateExistingGuestTicketNotice();
+    });
+    window.addEventListener('pagehide', stopGuestTicketExpiryWatch);
+    window.addEventListener('pageshow', startGuestTicketExpiryWatch);
+
+    guestTicketForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const nama = guestTicketName.value.trim();
       const phone = guestTicketPhone.value.trim();
@@ -76,19 +157,43 @@ import Layout from '../layouts/Layout.astro';
         return;
       }
 
+      createGuestTicketButton.disabled = true;
+      createGuestTicketButton.textContent = 'Membuat tiket...';
       try {
+        const { data, error } = await db.functions.invoke('create-guest-ticket', {
+          body: { nama, phone },
+          timeout: 15000,
+        });
+        if (error) throw new Error(await getFunctionErrorMessage(error));
+        if (
+          data?.success !== true
+          || typeof data.ticket_id !== 'string'
+          || !/^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.ticket_id)
+          || data.nama !== nama
+          || data.phone !== phone
+          || !Number.isSafeInteger(data.created_at)
+          || !Number.isSafeInteger(data.expires_at)
+          || data.expires_at <= Date.now()
+          || data.expires_at > data.created_at + GUEST_TICKET_LIFETIME_MS
+        ) {
+          throw new Error(data?.error || 'Respons pembuatan tiket tidak valid.');
+        }
+
         const ticket = {
-          ticket_id: `tamu-${crypto.randomUUID()}`,
-          nama,
-          phone,
-          expires_at: Date.now() + (24 * 60 * 60 * 1000),
+          ticket_id: data.ticket_id,
+          nama: data.nama,
+          phone: data.phone,
+          created_at: data.created_at,
+          expires_at: data.expires_at,
         };
-        localStorage.setItem('sikantin_guest_ticket', JSON.stringify(ticket));
+        localStorage.setItem(GUEST_TICKET_STORAGE_KEY, JSON.stringify(ticket));
         window.location.assign('/?guest_ticket=created');
       } catch (error) {
         console.error('Tiket tamu gagal dibuat:', error);
-        guestTicketMessage.textContent = 'Tiket tidak dapat disimpan di browser ini. Periksa pengaturan penyimpanan lalu coba lagi.';
+        guestTicketMessage.textContent = error.message || 'Tiket tamu gagal dibuat.';
         guestTicketMessage.className = 'rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-200';
+        createGuestTicketButton.disabled = false;
+        createGuestTicketButton.textContent = 'Buat Tiket & Mulai Pesan';
       }
     });
   </script>

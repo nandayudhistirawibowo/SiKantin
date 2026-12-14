@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum skema yang dapat diverifikasi dari SQL migrations dan query aplikasi dalam repository. Dokumen ini **bukan dump skema live** dan tidak boleh digunakan sebagai DDL pemulihan tanpa membandingkan database Supabase target.
 
-Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, inbox keluhan melalui `20261213000000_admin_complaints_inbox.sql`, dan akses balasan mahasiswa serta Realtime melalui `20261213000001_student_complaint_replies.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu 24 jam hanya disimpan di `localStorage`, bukan pada tabel database. Migration `20261103000000_tenant_reviews_realtime.sql` tetap mendaftarkan `tenant_reviews` pada publikasi `supabase_realtime`. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
+Migration terbaru mencakup pilihan tipe pesanan/alamat, `orders.waktu_diinginkan`, pembatalan guest, fondasi chat pada `order_messages`, hardening melalui `20261204000000_enterprise_security.sql`, pembaruan respons RPC di `20261204000001_guest_order_delivery_details.sql`, visibilitas stok menu melalui `20261204000002_public_menu_stock_visibility.sql`, CRUD menu tenant dan upload foto melalui `20261204000003_tenant_menu_crud.sql`, publikasi perubahan stok melalui `20261204000004_menu_items_realtime.sql`, inbox keluhan melalui `20261213000000_admin_complaints_inbox.sql`, akses balasan mahasiswa serta Realtime melalui `20261213000001_student_complaint_replies.sql`, dan cooldown tiket tamu melalui `20261215000000_guest_ticket_cooldowns.sql`. RPC pelacakan kini mengembalikan `tipe_pesanan`, `alamat_antar`, dan `waktu_diinginkan`. Chat tidak memakai SELECT langsung atau publikasi `postgres_changes`: riwayat/pengiriman memakai RPC, sedangkan pesan baru disiarkan melalui private Realtime Broadcast per token order. Tiket Tamu berlaku 5 jam dan tetap disimpan di `localStorage`; tabel database hanya menyimpan fingerprint HMAC dan cooldown 10 menit. Keberadaan migration di repository tidak membuktikan bahwa migration telah diterapkan atau diverifikasi pada Supabase live.
 
 ## 1. Catatan Sumber dan Cara Membaca
 
@@ -136,7 +136,7 @@ RLS aktif dan seluruh privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authen
 
 **Batasan kredensial:** token order adalah bearer credential. `get_order_messages` mengembalikan riwayat kepada pemegang token valid; `send_order_message` menerima role `pembeli` dari pemegang token (kecuali akun pemilik tenant order tersebut) dan memeriksa `auth.uid()`/pemilik tenant untuk role `tenant`. Policy subscribe Broadcast hanya memeriksa bahwa topic memuat token order yang ada. Token bocor memungkinkan akses ke riwayat, pengiriman sebagai pembeli, dan subscribe channel; ini belum mengikat pembeli ke identitas Auth tertentu.
 
-Tidak ada tabel tiket tamu pada migration. `sikantin_guest_ticket` dibuat di browser dan masa 24 jam diperiksa frontend; Edge Function checkout hanya memeriksa bentuk ID tiket, bukan masa berlaku atau kepemilikannya di server.
+Baris tiket tamu tidak disimpan di database. `sikantin_guest_ticket` dibuat oleh Edge Function lalu disimpan di browser selama 5 jam; frontend menghapus tiket dan memperbarui UI otomatis saat expired. Edge Function checkout hanya memeriksa bentuk ID tiket, bukan masa berlaku atau kepemilikannya di server. Migration cooldown menyimpan fingerprint HMAC IP/User-Agent, bukan tiket atau data nama/telepon.
 
 ## 3. Tabel Pendukung
 
@@ -212,6 +212,18 @@ Dibuat oleh migration `20261027000008_whatsapp_messages.sql` untuk pesan yang di
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
 Index: `message_timestamp DESC`. Table privilege hanya diberikan kepada `service_role` untuk select/insert/update; bukan akses dashboard pengguna.
+
+### 3.9 `guest_ticket_cooldowns`
+
+Dibuat oleh migration `20261215000000_guest_ticket_cooldowns.sql` untuk membatasi pembuatan Guest Ticket selama 10 menit per fingerprint.
+
+| Kolom | Tipe | Constraint / fungsi |
+|---|---|---|
+| `fingerprint` | `text` | Primary key, hash HMAC SHA-256 dari IP dan User-Agent. |
+| `last_created_at` | `timestamptz NOT NULL` | Waktu pembuatan tiket terakhir yang diizinkan. |
+| `expires_at` | `timestamptz NOT NULL` | Akhir cooldown; baris expired dibersihkan saat permintaan baru. |
+
+RLS aktif dan semua akses tabel dicabut dari `PUBLIC`, `anon`, serta `authenticated`; hanya Edge Function melalui service role yang dapat mengaksesnya. RPC `claim_guest_ticket_cooldown(text)` melakukan klaim atomik dan mengembalikan status boleh/tunggu. Migration ini tidak menyimpan tiket, nama, atau nomor telepon.
 
 ### 3.6 `security_audit_logs`
 
@@ -301,6 +313,7 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 | `tenant_daily_order_counters` | RLS aktif; akses table dicabut dari `PUBLIC`, `anon`, dan `authenticated`. | Alokasi nomor via RPC yang diberikan kepada service role. |
 | `messages` | RLS aktif; tidak ada akses `PUBLIC`/`anon`/`authenticated`; service role mendapat select/insert/update. | Digunakan integrasi server/gateway. |
 | `security_audit_logs` | RLS aktif; table privilege dicabut dari `PUBLIC`, `anon`, dan `authenticated`, lalu SELECT diberikan kepada authenticated dengan policy khusus admin. | Penulisan dilakukan melalui trigger/RPC berhak istimewa. Audit tidak meliputi seluruh kegagalan RLS. |
+| `guest_ticket_cooldowns` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Edge Function menggunakan RPC service-role untuk mencatat cooldown 10 menit berbasis fingerprint HMAC. |
 | `complaints` | `anon` hanya INSERT guest; mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. Guest dan mahasiswa hanya dapat membuat status `Baru`. | Guest tidak dapat SELECT. Admin Inbox menggunakan Realtime; nama mahasiswa dibaca dari `profiles`, sedangkan guest memakai `nama_guest`. |
 | `complaint_replies` | Admin authenticated dapat SELECT/INSERT; mahasiswa authenticated dapat SELECT balasan jika tiket induk dimiliki sendiri. | Guest tidak dapat SELECT. Admin dan mahasiswa menerima event Realtime `INSERT`; akses mahasiswa dibatasi RLS. |
 
@@ -349,9 +362,11 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `set_order_completed_at()` | Trigger mengisi `orders.completed_at` saat status berubah menjadi `Selesai`. |
 | `refresh_tenant_open_status()` | Scheduler menghitung status sesuai jadwal WIB bila override tidak aktif. |
 | `set_tenant_manual_status(uuid, boolean)` | Memastikan pemanggil pemilik tenant dan menyimpan status manual serta batas override. |
+| `claim_guest_ticket_cooldown(text)` | Mengklaim cooldown 10 menit secara atomik untuk fingerprint HMAC; hanya `service_role` yang dapat mengeksekusi. |
 
 ### 6.1 Edge Functions
 
+- `create-guest-ticket`: memvalidasi nama/nomor, menghitung fingerprint HMAC dari IP dan User-Agent, memanggil `claim_guest_ticket_cooldown`, lalu menerbitkan ID tiket dengan expiry lima jam untuk disimpan browser. Saat masih cooldown, merespons HTTP 429 dengan waktu tunggu. Data tiket tidak disimpan di database.
 - `create-guest-order`: memvalidasi data checkout, profil/NIM atau payload Tiket Tamu, tenant, status buka, menu, harga, add-on, metode pembayaran, bukti QRIS, tipe/alamat pengantaran, dan waktu pilihan; membuat antrean dan order, lalu mencoba mengirim WhatsApp ke pembeli dan tenant. Tunai tidak memerlukan file bukti dan status awal order menjadi `Menunggu`; QRIS memerlukan bukti dan status awal `Menunggu Verifikasi`. Waktu `HH:mm` dipetakan ke tanggal WIB berikutnya bila slot sudah lewat. Helper WhatsApp ditanam langsung di file function; kegagalan pesan tidak membatalkan order.
 - `notify-buyer-cancelled`: setelah pembatalan pembeli, memeriksa token, status order, dan kecocokan alasan tersimpan sebelum mencoba mengirim WhatsApp ke nomor pembeli pada order (bukan nomor tenant). UI memanggil function secara best-effort setelah RPC pembatalan berhasil. **Catatan implementasi:** header pesan saat ini menyebut “Pesanan Dibatalkan oleh Kantin” meski pembeli dapat menjadi pemicu; penerima/teks tidak sama dengan notifikasi pembatalan tenant dan perlu dikonfirmasi sebelum produksi.
 - `validate-nim`: validasi NIM mahasiswa untuk checkout.

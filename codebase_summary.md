@@ -8,7 +8,7 @@
 - **Server-side truth**: harga, add-on, subtotal, total, dan validasi tenant/menu dihitung atau diverifikasi ulang oleh `create-guest-order`; browser tidak menjadi sumber kebenaran harga. Nomor antrean dialokasikan melalui RPC database.
 - **RLS**: akses tabel dibatasi oleh Row Level Security dan role Supabase. Operasi admin/server menggunakan kredensial server hanya di lingkungan server/Edge Function; jangan pernah memasukkan service-role key ke kode browser.
 - **Hardening dan rate limit**: migration `20261204000000_enterprise_security.sql` mendefinisikan policy/grant yang diperketat, `security_audit_logs`, batas chat lima pesan/menit per order dan peran, serta batas order tiga/menit per nomor telepon. Efektivitas live harus diverifikasi setelah migration diterapkan.
-- **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan dapat menggunakan tiket 24 jam di `localStorage`; tiket tersebut adalah kemudahan UI, bukan identitas yang diverifikasi server. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
+- **Pemisahan pengguna**: Mahasiswa memakai Supabase Auth dan profil/NIM. Guest memakai halaman publik dan dapat menggunakan tiket lima jam di `localStorage`; tiket tersebut adalah kemudahan UI, bukan identitas yang diverifikasi server. Pembuatan tiket dibatasi cooldown server-side 10 menit. Mahasiswa memakai `StudentShell`, sedangkan halaman publik memakai layout publik.
 
 ## 2. Peta Folder (Folder Structure)
 
@@ -72,7 +72,7 @@
 - **Feedback pelacakan**: pencarian menampilkan skeleton saat memuat, pesan error pada area status yang sama saat gagal, dan penanda sukses di dalam card atau di atas daftar saat pesanan ditemukan. Input token Guest menyediakan ikon salin inline yang berubah menjadi centang hijau setelah berhasil.
 - **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; ID kartu masuk ke item keranjang yang disimpan di `sessionStorage`, lalu halaman checkout bersama berada di `src/pages/checkout.astro` dan memvalidasi kembali isi/tenant cart. Jika data lama tidak valid, pembeli harus memilih ulang atau mereset keranjang sesi.
 - **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, upload bukti QRIS, Ambil/Antar, alamat delivery, dan pilihan estimasi setiap 15 menit dari 07:00–23:00 WIB. Edge Function menyimpan waktu sebagai `timestamptz`; slot yang sudah lewat dianggap untuk hari berikutnya.
-- **Tiket Guest**: pembuatan tiket di `src/pages/ambil-tiket-tamu.astro`; tiket disimpan di `localStorage`, dan frontend memeriksa masa 24 jam. Tiket bukan data database/Auth; Edge Function hanya memeriksa bentuk ID, bukan expiry/ownership server-side.
+- **Tiket Guest**: pembuatan tiket di `src/pages/ambil-tiket-tamu.astro` memanggil Edge Function `create-guest-ticket`; endpoint membatasi pembuatan selama 10 menit per fingerprint HMAC IP/User-Agent dan merespons tiket berlaku lima jam. Tiket disimpan di `localStorage` dan UI menghapusnya otomatis saat expiry; tiket bukan data database/Auth. Edge Function order masih tidak memeriksa expiry/ownership server-side.
 - **Chat order**: panel bersama di `src/components/OrderChatPanel.astro`; interaksi browser dan Realtime berada di `src/scripts/order-chat.js`. Widget tampil sebagai bottom sheet di mobile (tinggi 80dvh, safe-area) dan fixed di pojok kanan bawah desktop (380×500 px). Tombol pembeli ada di `src/pages/cek-pesanan.astro`; tombol tenant ada pada kartu order aktif di `src/pages/tenant-dashboard.astro`.
 
 ## 4. Peta Database & Backend

@@ -106,6 +106,7 @@ tenantRatings?.forEach((rating) => {
 					<a href="/cek-pesanan" class="rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-white/10">Cek pesanan</a>
 				</div>
 				<p id="guestTicketCreatedNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border border-emerald-200/30 bg-emerald-300/10 px-4 py-3 text-sm font-semibold text-emerald-100"></p>
+				<p id="guestTicketExpiredNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border border-amber-200/30 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">Tiket Tamu telah kedaluwarsa. Buat tiket baru untuk melanjutkan sebagai tamu.</p>
 				<button id="endGuestSessionButton" type="button" class="hidden mt-2 rounded-lg border border-rose-300/60 px-4 py-2 text-sm font-bold text-rose-100 transition hover:border-rose-200 hover:bg-rose-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">Sudahi Sesi Tamu</button>
 			</div>
 			<div class="hero-decoration" aria-hidden="true"><span>🍜</span><span>🥤</span><span>🍱</span></div>
@@ -235,7 +236,10 @@ tenantRatings?.forEach((rating) => {
 		const showTenantDiscoveryButton = document.getElementById('showTenantDiscovery');
 		const tenantDiscovery = document.getElementById('tenant-discovery');
 		const guestTicketCreatedNotice = document.getElementById('guestTicketCreatedNotice');
+		const guestTicketExpiredNotice = document.getElementById('guestTicketExpiredNotice');
 		const endGuestSessionButton = document.getElementById('endGuestSessionButton');
+		const guestTicketStorageKey = 'sikantin_guest_ticket';
+		const guestTicketLifetimeMs = 5 * 60 * 60 * 1000;
 		const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const tenantCards = document.querySelectorAll('[data-tenant-card]');
 		const tenantRealtimeStatus = document.getElementById('tenantRealtimeStatus');
@@ -244,42 +248,99 @@ tenantRatings?.forEach((rating) => {
 		let tenantStatusStartPromise;
 		let tenantStatusPageActive = true;
 		const tenantStatusRevisions = new Map();
+		let guestTicketExpiryInterval;
+		let guestTicketExpired = false;
+		let guestTicketStorageErrorReported = false;
 
-		try {
-			const rawTicket = localStorage.getItem('sikantin_guest_ticket');
-			if (rawTicket) {
-				const ticket = JSON.parse(rawTicket);
-				if (
-					ticket
-					&& typeof ticket.ticket_id === 'string'
-					&& typeof ticket.nama === 'string'
-					&& typeof ticket.phone === 'string'
-					&& Number.isSafeInteger(ticket.expires_at)
-					&& ticket.expires_at > Date.now()
-				) {
-					const wasJustCreated = new URLSearchParams(window.location.search).get('guest_ticket') === 'created';
-					guestTicketCreatedNotice.textContent = wasJustCreated
-						? 'Tiket Tamu berhasil dibuat. Pilih kantin untuk mulai memesan.'
-						: 'Tiket Tamu aktif. Checkout akan menggunakan data tiket ini.';
-					guestTicketCreatedNotice.classList.remove('hidden');
-					endGuestSessionButton.classList.remove('hidden');
-					endGuestSessionButton.addEventListener('click', () => {
-						try {
-							localStorage.removeItem('sikantin_guest_ticket');
-							window.location.reload();
-						} catch (error) {
-							console.error('Sesi tiket tamu gagal diakhiri:', error);
-							guestTicketCreatedNotice.textContent = 'Sesi tamu tidak dapat diakhiri. Periksa pengaturan penyimpanan browser lalu coba lagi.';
-						}
-					});
-					if (wasJustCreated) history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
-				} else {
-					localStorage.removeItem('sikantin_guest_ticket');
+		function updateGuestTicketStatus() {
+			let rawTicket;
+			try {
+				rawTicket = localStorage.getItem(guestTicketStorageKey);
+			} catch (error) {
+				if (!guestTicketStorageErrorReported) {
+					console.warn('Status tiket tamu tidak dapat dibaca:', error);
+					guestTicketStorageErrorReported = true;
 				}
+				return;
 			}
-		} catch (error) {
-			console.warn('Status tiket tamu tidak dapat dibaca:', error);
+			if (!rawTicket) {
+				guestTicketCreatedNotice.classList.add('hidden');
+				endGuestSessionButton.classList.add('hidden');
+				guestTicketExpiredNotice.classList.toggle('hidden', !guestTicketExpired);
+				return;
+			}
+
+			let ticket;
+			try {
+				ticket = JSON.parse(rawTicket);
+			} catch {
+				ticket = null;
+			}
+			const now = Date.now();
+			const validTicket = ticket
+				&& typeof ticket.ticket_id === 'string'
+				&& /^tamu-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticket.ticket_id)
+				&& typeof ticket.nama === 'string'
+				&& ticket.nama.trim().length > 0
+				&& ticket.nama.trim().length <= 120
+				&& typeof ticket.phone === 'string'
+				&& /^628\d{8,13}$/.test(ticket.phone)
+				&& Number.isSafeInteger(ticket.expires_at);
+
+			if (validTicket && ticket.expires_at > now && ticket.expires_at <= now + guestTicketLifetimeMs) {
+				guestTicketExpired = false;
+				guestTicketExpiredNotice.classList.add('hidden');
+				const wasJustCreated = new URLSearchParams(window.location.search).get('guest_ticket') === 'created';
+				guestTicketCreatedNotice.textContent = wasJustCreated
+					? 'Tiket Tamu berhasil dibuat. Pilih kantin untuk mulai memesan.'
+					: 'Tiket Tamu aktif. Checkout akan menggunakan data tiket ini.';
+				guestTicketCreatedNotice.classList.remove('hidden');
+				endGuestSessionButton.classList.remove('hidden');
+				if (wasJustCreated) history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+				return;
+			}
+
+			const wasExpired = Boolean(validTicket && ticket.expires_at <= now);
+			try {
+				localStorage.removeItem(guestTicketStorageKey);
+			} catch (error) {
+				console.warn('Tiket tamu tidak dapat dibersihkan:', error);
+			}
+			guestTicketCreatedNotice.classList.add('hidden');
+			endGuestSessionButton.classList.add('hidden');
+			guestTicketExpired = wasExpired || guestTicketExpired;
+			guestTicketExpiredNotice.classList.toggle('hidden', !guestTicketExpired);
 		}
+
+		function startGuestTicketExpiryWatch() {
+			if (!guestTicketExpiryInterval) {
+				guestTicketExpiryInterval = window.setInterval(updateGuestTicketStatus, 1000);
+			}
+		}
+
+		function stopGuestTicketExpiryWatch() {
+			if (guestTicketExpiryInterval) window.clearInterval(guestTicketExpiryInterval);
+			guestTicketExpiryInterval = undefined;
+		}
+
+		updateGuestTicketStatus();
+		startGuestTicketExpiryWatch();
+		window.addEventListener('storage', (event) => {
+			if (event.key === guestTicketStorageKey || event.key === null) updateGuestTicketStatus();
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'visible') updateGuestTicketStatus();
+		});
+		endGuestSessionButton.addEventListener('click', () => {
+			try {
+				localStorage.removeItem(guestTicketStorageKey);
+				guestTicketExpired = false;
+				updateGuestTicketStatus();
+			} catch (error) {
+				console.error('Sesi tiket tamu gagal diakhiri:', error);
+				guestTicketCreatedNotice.textContent = 'Sesi tamu tidak dapat diakhiri. Periksa pengaturan penyimpanan browser lalu coba lagi.';
+			}
+		});
 
 		async function loadTenantStatusDb() {
 			if (!tenantStatusDbPromise) {
@@ -469,6 +530,7 @@ tenantRatings?.forEach((rating) => {
 		}
 
 		window.addEventListener('pagehide', () => {
+			stopGuestTicketExpiryWatch();
 			tenantStatusPageActive = false;
 			const channel = tenantStatusChannel;
 			tenantStatusChannel = undefined;
@@ -477,6 +539,10 @@ tenantRatings?.forEach((rating) => {
 					if (db) return db.removeChannel(channel);
 				});
 			}
+		});
+		window.addEventListener('pageshow', () => {
+			updateGuestTicketStatus();
+			startGuestTicketExpiryWatch();
 		});
 	</script>
 </Layout>

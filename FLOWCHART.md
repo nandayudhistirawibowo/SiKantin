@@ -23,7 +23,7 @@ Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada di
 flowchart TD
     A[Buka beranda SiKantin UYM] --> A1{Ingin menggunakan Tiket Tamu?}
     A1 -- Ya --> A2[Buat tiket di /ambil-tiket-tamu]
-    A2 --> A3[Simpan nama/nomor di localStorage selama 24 jam]
+    A2 --> A3[Simpan nama/nomor di localStorage selama 5 jam]
     A1 -- Tidak --> B[Pilih tenant yang buka]
     A3 --> B[Pilih tenant yang buka]
     B --> C[Lihat, cari, dan pilih menu]
@@ -86,7 +86,7 @@ flowchart TD
     AB -. WA gagal: token tetap dapat dipakai .-> AC
 ```
 
-> Tiket Tamu dibuat di `/ambil-tiket-tamu`, disimpan di `localStorage`, dan dianggap berlaku 24 jam oleh frontend. Edge Function tidak memverifikasi kedaluwarsanya di server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat; perlakukan sebagai rahasia. Saat ini `notify-buyer-cancelled` mengirim ke nomor pembeli pada order (bukan tenant), dan judul pesannya masih “Pesanan Dibatalkan oleh Kantin”.
+> Tiket Tamu dibuat melalui Edge Function `create-guest-ticket`, disimpan di `localStorage`, dan dianggap berlaku 5 jam oleh frontend. Pembuatan tiket dibatasi cooldown 10 menit per fingerprint HMAC IP/User-Agent; frontend menghapus tiket dan memperbarui UI otomatis saat expired. Edge Function order tidak memverifikasi masa berlaku tiket di server. Token order adalah bearer credential untuk tracking, pembatalan guest, dan chat; perlakukan sebagai rahasia. Saat ini `notify-buyer-cancelled` mengirim ke nomor pembeli pada order (bukan tenant), dan judul pesannya masih “Pesanan Dibatalkan oleh Kantin”.
 
 ## 2. Mahasiswa Login Flow
 

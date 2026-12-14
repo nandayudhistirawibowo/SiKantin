@@ -59,7 +59,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Komponen card menampilkan Status Stok `Tersedia`/`Habis`; menu habis diredupkan, kontrol jumlah/add-on dinonaktifkan, dan menu tidak dapat dimasukkan ke keranjang. Migration `20261204000002_public_menu_stock_visibility.sql` mengizinkan anon/authenticated membaca kedua status jika tenant terkait ada; checkout tetap memvalidasi ketersediaan di server.
 - Keranjang katalog disimpan sementara di `sessionStorage` dan dibawa ke `/checkout?tenant=[slug]`; ID menu dibaca dari atribut kartu `data-menu-id` dan data cart ditampilkan sebagai ringkasan. Checkout menolak keranjang yang tidak valid atau tidak cocok dengan tenant; bila keranjang lama masih menyimpan ID/data yang tidak valid, pembeli perlu kembali dan memilih ulang (atau reset keranjang sesi).
 - Membuat Tiket Tamu dari halaman `/ambil-tiket-tamu` dengan nama lengkap dan nomor HP/WhatsApp.
-- Tiket browser `sikantin_guest_ticket` berlaku 24 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM.
+- Tiket browser `sikantin_guest_ticket` berlaku 5 jam menurut pemeriksaan sisi browser; Checkout otomatis menggunakan nama dan nomor HP dari tiket yang masih berlaku, dan menyembunyikan NIM. Pembuatan tiket baru dibatasi cooldown server-side 10 menit per fingerprint HMAC IP/User-Agent.
 - Tanpa tiket tamu yang berlaku, Guest memasukkan NIM terdaftar dan memverifikasi password akun dashboard melalui modal checkout. Setelah berhasil, nama dan nomor HP diambil dari profil dan ditampilkan tanpa bisa diedit; Guest tidak perlu memasukkan nomor secara manual.
 - Memilih tipe pesanan Ambil di Tempat atau Di Antar; pilihan Di Antar mewajibkan alamat pengantaran.
 - Memilih waktu perkiraan pengambilan/pengantaran dalam format WIB; pilihan ditampilkan tiap 15 menit dari pukul 07.00 hingga 23.00.
@@ -145,7 +145,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 ### 7.2 Order dan Antrean
 
 - Order dibuat melalui Edge Function yang memvalidasi tenant buka, NIM/profil login bila relevan, menu tersedia, add-on yang sah, kuantitas, metode pembayaran, bukti QRIS bila dipilih, tipe pesanan, alamat Antar, dan waktu yang diminta.
-- Guest Ticket dibuat dan disimpan di `localStorage` browser dengan masa berlaku 24 jam yang diperiksa oleh frontend. Tiket bukan baris database atau identitas Auth; Edge Function memeriksa format `guest_ticket_id`, tetapi tidak memverifikasi waktu kedaluwarsa tiket di server.
+- Guest Ticket dibuat melalui Edge Function dan disimpan di `localStorage` browser dengan masa berlaku 5 jam yang diperiksa frontend secara otomatis tanpa refresh. Tiket bukan baris database atau identitas Auth; Edge Function `create-guest-order` memeriksa format `guest_ticket_id`, tetapi tidak memverifikasi waktu kedaluwarsanya di server. Pembuatan tiket memiliki cooldown 10 menit berbasis fingerprint HMAC; data cooldown hanya dapat diakses service role.
 - Edge Function menyimpan `metode_pembayaran`, `tipe_pesanan`, `alamat_antar` (hanya untuk Antar), dan `waktu_diinginkan` pada `orders`. Waktu pilihan `HH:mm` ditafsirkan sebagai WIB; jika waktu yang dipilih sudah lewat atau sama dengan waktu saat ini, server menetapkannya pada hari berikutnya.
 - Nilai harga dan subtotal dihitung dari data yang dibaca server, bukan dipercaya dari browser.
 - Nomor antrean dibuat oleh fungsi database per tenant dan tanggal lokal WIB, misalnya `A-01`; counter dimulai kembali pada tanggal berikutnya.
@@ -211,7 +211,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 1. Pembeli membuka beranda, memilih tenant, lalu masuk ke katalog tenant.
 2. Pembeli memilih menu, jumlah, dan add-on. Katalog menyimpan keranjang sementara di `sessionStorage`.
 3. Pembeli menekan **Lanjut ke Checkout**. `/checkout` memulihkan ringkasan cart berdasarkan tenant.
-4. Guest dapat membuat Tiket Tamu browser dari `/ambil-tiket-tamu`; tiket mengisi nama/nomor checkout selama pemeriksaan 24 jam di browser. Guest tanpa tiket mengisi NIM yang harus terdaftar; mahasiswa login memakai profil yang diisi otomatis.
+4. Guest dapat membuat Tiket Tamu melalui `/ambil-tiket-tamu`; tiket mengisi nama/nomor checkout selama 5 jam dan UI menghapusnya otomatis saat kedaluwarsa. Server menolak pembuatan tiket berulang selama cooldown 10 menit. Guest tanpa tiket mengisi NIM yang harus terdaftar; mahasiswa login memakai profil yang diisi otomatis.
 5. Pembeli memilih QRIS atau tunai, Ambil atau Antar, dan estimasi waktu WIB. Antar mewajibkan alamat; QRIS mewajibkan bukti transfer.
 6. Checkout mengirim data ke Edge Function. Server memvalidasi identitas yang berlaku, tenant, menu, pembayaran, tipe/alamat, dan waktu; menghitung harga/total, mendapatkan antrean, membuat token, lalu menyimpan `orders` dan `order_items`.
 7. Sistem mencoba mengirim WhatsApp melalui gateway terpisah dan mengarahkan pembeli ke `/cek-pesanan?token=...`.
@@ -224,7 +224,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - **Responsif:** alur Guest Tiket, Guest NIM, dan Mahasiswa memiliki UI pelacakan yang responsif; card status membungkus teks dan menata header secara vertikal di mobile serta berjajar pada desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; Floating Chat Widget menjadi bottom sheet di mobile dan fixed di pojok kanan bawah pada desktop, dengan tinggi `80dvh`/safe-area untuk mobile dan ukuran desktop sekitar 380×500 px. Tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.
-- **Kredensial guest:** tiket 24 jam disimpan di browser dan masa berlakunya hanya diperiksa di frontend; token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat. Keduanya tidak boleh dianggap setara dengan autentikasi pengguna.
+- **Kredensial guest:** tiket 5 jam disimpan di browser dan masa berlakunya diperiksa frontend; cooldown pembuatannya divalidasi server-side. Tiket bukan identitas Auth atau autentikasi server. Token pesanan adalah bearer credential untuk pelacakan, pembatalan, dan chat.
 - **Integritas transaksi:** server menghitung harga, subtotal, status tenant, dan kelayakan item sebelum menyimpan order.
 - **Ketersediaan:** halaman lacak order tetap bersumber dari database ketika WhatsApp tidak tersedia.
 - **SEO:** `Layout.astro` menghasilkan title, description, keywords, canonical path tanpa query string, Open Graph, dan Twitter Card dari props halaman. Sitemap dinamis memuat beranda, halaman publik `/bantuan`, dan katalog tenant ber-slug; tenant yang sedang tutup tetap termasuk karena `status_buka` adalah status operasional, bukan status publikasi. `robots.txt` menunjuk ke sitemap dan melarang crawl route privat.
@@ -250,7 +250,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 
 - QRIS manual; tidak ada payment gateway atau konfirmasi pembayaran otomatis.
 - Tunai hanya mencatat metode bayar dan status awal; aplikasi tidak memverifikasi penerimaan uang tunai.
-- Tiket Tamu hanya disimpan di `localStorage`. Frontend memeriksa masa berlaku 24 jam, tetapi Edge Function hanya memeriksa bentuk ID tiket dan tidak memverifikasi kedaluwarsa atau kepemilikan tiket di server.
+- Tiket Tamu hanya disimpan di `localStorage`. Frontend memeriksa masa berlaku 5 jam; Edge Function order masih hanya memeriksa bentuk ID tiket dan tidak memverifikasi kedaluwarsa atau kepemilikan tiket di server. Pembuatan tiket dibatasi 10 menit berdasarkan fingerprint IP/User-Agent yang di-HMAC di server.
 - Token order menjadi bearer credential untuk pelacakan, pembatalan oleh pembeli, dan chat. Jika token bocor, pihak lain dapat mengakses kemampuan guest terkait order; pembatasan akses yang lebih kuat perlu mengikat akses ke identitas pembeli atau kredensial khusus.
 - Chat tidak memiliki moderasi, lampiran, atau binding identitas pembeli terpisah. Subscriber yang mengetahui token dapat berlangganan channel order; tenant tetap harus terautentikasi sebagai pemilik untuk mengirim sebagai tenant.
 - Badge unread hanya menghitung pesan realtime dari lawan bicara ketika panel tertutup; hitungan tidak tersimpan dan tidak menghitung pesan yang masuk saat browser/offline.
@@ -281,6 +281,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 ### Pembeli
 
 - Guest dapat checkout menggunakan Tiket Tamu browser aktif atau NIM yang terdaftar, memilih QRIS/tunai, Ambil/Antar, estimasi WIB, dan menerima token serta antrean bila valid.
+- Tiket Guest berlaku 5 jam, dihapus dan UI diperbarui tanpa refresh saat expiry; pembuatan ulang sebelum cooldown server 10 menit ditolak dengan durasi tunggu yang jelas.
 - Checkout NIM Guest meminta verifikasi password akun mahasiswa; hanya setelah verifikasi berhasil nama dan nomor HP profil terisi otomatis. NIM yang diubah setelah verifikasi harus diverifikasi ulang.
 - Pembayaran QRIS mewajibkan bukti transfer; tunai tidak meminta file bukti dan menghasilkan status awal `Menunggu`.
 - Tiket Tamu mengisi nama dan nomor checkout selama belum kedaluwarsa di browser; dokumentasi dan UI tidak boleh menyatakan tiket tersebut diverifikasi server.

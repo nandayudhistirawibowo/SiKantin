@@ -14,7 +14,7 @@ SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli 
 - Status buka/tutup mengikuti jadwal `jam_buka`/`jam_tutup` WIB (format 24 jam), termasuk jadwal lintas tengah malam, dan menghormati override manual sampai `override_until`. Tanpa jadwal, `status_buka` menjadi fallback; Admin menampilkan status efektif dan `create-guest-order` memvalidasi ulang status berdasarkan jadwal.
 - Katalog menyimpan ID menu dari atribut kartu `data-menu-id` ke keranjang checkout. Bila keranjang lama berisi ID/data yang tidak valid, pembeli perlu kembali ke katalog dan memilih ulang (atau menghapus data keranjang sesi) sebelum checkout.
 - `TenantCatalogPage.astro` mendefinisikan tipe `TenantRating` dan `MenuAddon`, serta memakai aset `logo-uym.png` sebagai fallback gambar menu.
-- Guest Ticket yang disimpan di browser selama 24 jam menurut pemeriksaan frontend; bukan autentikasi atau verifikasi server.
+- Guest Ticket yang disimpan di browser selama 5 jam menurut pemeriksaan frontend; halaman beranda dan checkout menghapus tiket otomatis saat kedaluwarsa. Pembuatan tiket memakai cooldown server-side 10 menit per fingerprint HMAC IP/User-Agent; tabel cooldown tidak dapat dibaca role anon/authenticated.
 - Checkout QRIS (verifikasi bukti manual) atau tunai, pilihan Ambil/Antar, alamat delivery, dan estimasi waktu WIB.
 - Dashboard tenant menyediakan CRUD menu, toggle stok, konfigurasi add-on JSON, deskripsi opsional, dan upload foto yang dibatasi ke folder tenant pada Storage.
 - Perhitungan harga di Supabase Edge Function dan nomor antrean harian per tenant.
@@ -58,6 +58,6 @@ Migration keluhan `20261213000000_admin_complaints_inbox.sql` membuat tabel `com
 
 ## Batasan dan Status Deployment
 
-QRIS diverifikasi tenant secara manual; tunai tidak diverifikasi otomatis. Guest Ticket diperiksa masa berlakunya di browser. Token order adalah bearer credential, sehingga harus dirahasiakan. Bukti transfer menggunakan bucket yang migration repository definisikan sebagai public-read. Chat unread count bukan read receipt dan tidak tersimpan lintas reload.
+QRIS diverifikasi tenant secara manual; tunai tidak diverifikasi otomatis. Masa berlaku Guest Ticket 5 jam tetap diperiksa di browser; penciptaan tiket dibatasi cooldown server-side 10 menit. Token order adalah bearer credential, sehingga harus dirahasiakan. Bukti transfer menggunakan bucket yang migration repository definisikan sebagai public-read. Chat unread count bukan read receipt dan tidak tersimpan lintas reload.
 
 Migration, policy RLS, rate limit, scheduler, dan konfigurasi Realtime yang ada di repository tidak membuktikan bahwa semuanya telah diterapkan pada Supabase live. Verifikasi deployment sebelum menyatakan kontrol tersebut aktif di produksi.
