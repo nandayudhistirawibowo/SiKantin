@@ -17,19 +17,19 @@ const returnLabel = student ? 'Kembali ke Dashboard' : 'Kembali ke beranda';
 	<article class="ui-hover-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 		<h2 class="font-extrabold text-slate-900">Bagaimana cara memesan?</h2>
 		<p class="mt-2 text-sm leading-6 text-slate-600">Pilih kantin dari Beranda, tentukan menu dan jumlah, lalu lanjutkan ke checkout. Guest dapat memesan tanpa login; pembayaran QRIS dan pemeriksaan bukti dilakukan secara manual.</p>
-		<a href={returnHref} class="mt-4 inline-flex text-sm font-bold text-blue-700 hover:underline">{returnLabel} →</a>
+		<a href={returnHref} class="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-blue-700 hover:underline">{returnLabel} →</a>
 	</article>
 	<article class="ui-hover-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 		<h2 class="font-extrabold text-slate-900">Mengapa checkout meminta nomor telepon?</h2>
 		<p class="mt-2 text-sm leading-6 text-slate-600">Guest mengisi NIM dan nomor telepon saat checkout. Mahasiswa yang login menggunakan data profilnya untuk mengisi checkout secara otomatis.</p>
-		<a href="/profile" class="mt-4 inline-flex text-sm font-bold text-blue-700 hover:underline">Lihat profil →</a>
+		<a href="/profile" class="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-blue-700 hover:underline">Lihat profil →</a>
 	</article>
 	<article class="ui-hover-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 		<h2 class="font-extrabold text-slate-900">Bagaimana cara memantau pesanan?</h2>
 		<p class="mt-2 text-sm leading-6 text-slate-600">Gunakan token pesanan di halaman Cek Pesanan. Pesanan yang dibuat saat login juga tersedia di Riwayat Pesanan mahasiswa.</p>
 		<div class="mt-4 flex flex-wrap gap-4">
-			<a href="/mahasiswa-riwayat" class="text-sm font-bold text-blue-700 hover:underline">Riwayat pesanan →</a>
-			<a href="/cek-pesanan" class="text-sm font-bold text-blue-700 hover:underline">Cek pesanan →</a>
+			<a href="/mahasiswa-riwayat" class="inline-flex min-h-11 items-center text-sm font-bold text-blue-700 hover:underline">Riwayat pesanan →</a>
+			<a href="/cek-pesanan" class="inline-flex min-h-11 items-center text-sm font-bold text-blue-700 hover:underline">Cek pesanan →</a>
 		</div>
 	</article>
 	<article class="ui-hover-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

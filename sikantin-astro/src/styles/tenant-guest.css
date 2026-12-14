@@ -65,8 +65,8 @@ html.dark body.tenant-guest .menu-category-badge {
 }
 .menu-quantity-button {
 	display: inline-flex;
-	width: 2rem;
-	height: 2rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	align-items: center;
 	justify-content: center;
 	border: 1px solid #cbd5e1;

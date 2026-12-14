@@ -6,7 +6,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 	<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 		<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
 			<div><h2 class="font-extrabold text-slate-900">Kelola User</h2><p class="mt-1 text-xs text-slate-500">Data seluruh akun dari profiles.</p></div>
-			<button id="addUserButton" type="button" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Tambah User</button>
+			<button id="addUserButton" type="button" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Tambah User</button>
 		</div>
 		<div class="overflow-x-auto">
 			<table class="w-full min-w-[850px] text-left text-sm">
@@ -20,7 +20,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 		<form id="createUserForm" class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
 			<div class="flex items-start justify-between gap-3">
 				<div><h2 id="userModalTitle" class="text-xl font-extrabold text-slate-900">Tambah User</h2><p class="mt-1 text-sm text-slate-500">Akun dibuat melalui Edge Function create-user.</p></div>
-				<button id="closeUserModalButton" type="button" aria-label="Tutup" class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>
+				<button id="closeUserModalButton" type="button" aria-label="Tutup" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button>
 			</div>
 			<p id="modalMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm"></p>
 			<label class="block text-sm font-bold">Role<select id="newUserRole" name="peran" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal"><option value="mahasiswa">Mahasiswa</option><option value="pemilik_tenant">Pemilik tenant</option></select></label>
@@ -39,15 +39,15 @@ import AdminShell from '../../layouts/AdminShell.astro';
 				<label for="newUserPassword">Password</label>
 				<div class="relative mt-1.5">
 					<input id="newUserPassword" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-12 font-normal">
-					<button type="button" data-password-toggle aria-label="Tampilkan password" aria-pressed="false" class="absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+					<button type="button" data-password-toggle aria-label="Tampilkan password" aria-pressed="false" class="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
 						<svg data-eye-icon aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12 18 18.75 12 18.75 2.25 12 2.25 12Z"/><circle cx="12" cy="12" r="3"/></svg>
 						<svg data-eye-off-icon aria-hidden="true" viewBox="0 0 24 24" class="hidden h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.8 10.8 0 0 1 12 4.8c6 0 9.75 7.2 9.75 7.2a18.8 18.8 0 0 1-2.1 2.9"/><path d="M6.1 6.1C3.6 7.8 2.25 12 2.25 12S6 18.75 12 18.75c1.2 0 2.3-.2 3.3-.6"/></svg>
 					</button>
 				</div>
 			</div>
 			<div class="flex justify-end gap-2 pt-2">
-				<button id="cancelUserButton" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-				<button id="createUserSubmit" type="submit" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Buat User</button>
+				<button id="cancelUserButton" type="button" class="min-h-11 rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+				<button id="createUserSubmit" type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Buat User</button>
 			</div>
 		</form>
 	</div>
@@ -56,7 +56,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 		<form id="editUserForm" class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
 			<div class="flex items-start justify-between gap-3">
 				<div><h2 id="userEditModalTitle" class="text-xl font-extrabold text-slate-900">Edit User</h2><p class="mt-1 text-sm text-slate-500">Perbarui informasi profil user.</p></div>
-				<button type="button" data-close-modal="userEditModal" aria-label="Tutup" class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>
+				<button type="button" data-close-modal="userEditModal" aria-label="Tutup" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button>
 			</div>
 			<p id="userEditMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm"></p>
 			<input id="editUserId" name="id" type="hidden">
@@ -70,8 +70,8 @@ import AdminShell from '../../layouts/AdminShell.astro';
 				<input id="editUserNim" name="nim" inputmode="numeric" pattern="[0-9]{6,20}" maxlength="20" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">
 			</label>
 			<div class="flex justify-end gap-2 pt-2">
-				<button type="button" data-close-modal="userEditModal" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-				<button id="editUserSubmit" type="submit" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Simpan</button>
+				<button type="button" data-close-modal="userEditModal" class="min-h-11 rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+				<button id="editUserSubmit" type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Simpan</button>
 			</div>
 		</form>
 	</div>

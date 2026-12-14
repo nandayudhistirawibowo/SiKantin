@@ -40,7 +40,7 @@ const navigation: { id: TenantPage; label: string; href: string }[] = [
                     <a
                         href={item.href}
                         class:list={[
-                            'tenant-nav-link block rounded-lg px-3 py-2.5 text-sm',
+                            'tenant-nav-link block rounded-lg px-3 py-3 text-sm',
                             { 'is-active': activePage === item.id },
                         ]}
                         aria-current={activePage === item.id ? 'page' : undefined}
@@ -49,7 +49,7 @@ const navigation: { id: TenantPage; label: string; href: string }[] = [
                         {item.label}
                     </a>
                 ))}
-                <a id="tenantCatalogNav" href="/" class="tenant-nav-link block rounded-lg px-3 py-2.5 text-sm" data-tenant-nav hidden>
+                <a id="tenantCatalogNav" href="/" class="tenant-nav-link block rounded-lg px-3 py-3 text-sm" data-tenant-nav hidden>
                     Katalog Publik
                 </a>
             </nav>

@@ -692,7 +692,7 @@
             remove.type = 'button';
             remove.textContent = 'Hapus';
             remove.setAttribute('aria-label', 'Hapus add-on');
-            remove.className = 'rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950';
+            remove.className = 'min-h-11 min-w-11 rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950';
             remove.addEventListener('click', () => row.remove());
 
             row.append(id, name, price, remove);
@@ -1561,7 +1561,7 @@
         async function initialize() {
             const context = await getTenantContext();
             if (!context) return;
-            const { session, tenant } = context;
+            const { session, profile, tenant } = context;
             activeTenantId = tenant.id;
             activeTenantOwnerId = session.user.id;
             activeTenantCoverUrl = tenant.foto_url || null;
@@ -1569,6 +1569,7 @@
                 const element = document.getElementById(id);
                 if (element) element.textContent = value;
             };
+            setText('tenantGreetingName', profile.nama?.trim() || 'pemilik tenant');
             setText('tenantProfileName', tenant.nama_tenant || '—');
             setText('tenantProfileLocation', tenant.lokasi || 'Lokasi belum diatur.');
             setText('tenantProfileHours', tenant.jam_operasional || 'Jam operasional belum diatur.');

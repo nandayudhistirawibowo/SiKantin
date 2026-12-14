@@ -5,7 +5,7 @@ import StudentShell from '../components/StudentShell.astro';
 <StudentShell title="Dashboard Mahasiswa" profileInSidebar>
 	<section class="student-dashboard-hero ui-enter overflow-hidden rounded-3xl bg-gradient-to-br from-blue-800 via-blue-700 to-indigo-800 p-6 text-white shadow-lg sm:p-9">
 		<p class="text-xs font-extrabold uppercase tracking-[0.2em] text-blue-200">Portal mahasiswa</p>
-		<h1 class="mt-3 text-3xl font-black sm:text-4xl">Halo, <span id="studentGreetingName">Mahasiswa</span>! <span class="student-wave inline-block" aria-hidden="true">👋</span></h1>
+		<h1 class="mt-3 text-3xl font-black sm:text-4xl">Halo, <span id="studentGreetingName">Mahasiswa</span>! <span class="student-wave emoji inline-block" aria-hidden="true">👋</span></h1>
 		<p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100/80">Mau makan apa hari ini? Temukan kantin favoritmu, pesan lebih awal, dan nikmati waktu istirahat tanpa terburu-buru.</p>
 		<button id="showStudentTenantDiscovery" type="button" aria-controls="studentTenantDiscovery" aria-expanded="false" class="mt-6 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-blue-800 transition hover:bg-blue-50 dark:border dark:border-blue-300/50 dark:bg-blue-100 dark:text-blue-900 dark:hover:bg-white">Pilih kantin <span class="ml-2" aria-hidden="true">↓</span></button>
 	</section>
@@ -202,7 +202,7 @@ import StudentShell from '../components/StudentShell.astro';
 
 			const favoriteButton = document.createElement('button');
 			favoriteButton.type = 'button';
-			favoriteButton.className = 'shrink-0 rounded-full border border-slate-200 p-2 text-xl leading-none transition hover:bg-rose-50';
+			favoriteButton.className = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 text-xl leading-none transition hover:bg-rose-50';
 			favoriteButton.setAttribute('aria-label', `${favoriteIds.has(tenant.id) ? 'Hapus dari' : 'Tambah ke'} favorit ${tenant.nama_tenant}`);
 			favoriteButton.setAttribute('aria-pressed', String(favoriteIds.has(tenant.id)));
 			favoriteButton.textContent = favoriteIds.has(tenant.id) ? '♥' : '♡';

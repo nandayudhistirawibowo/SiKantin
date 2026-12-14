@@ -294,7 +294,7 @@ import StudentShell from '../components/StudentShell.astro';
 			if (!visibleOrders.length) {
 				const empty = document.createElement('section');
 				empty.className = 'rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center';
-				empty.innerHTML = '<p class="font-bold text-slate-800">Belum ada pesanan aktif</p><p class="mt-2 text-sm text-slate-500">Pesanan baru yang masih diproses akan muncul di halaman ini.</p><a href="/mahasiswa-dashboard" class="mt-4 inline-flex rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">Pilih kantin</a>';
+				empty.innerHTML = '<p class="font-bold text-slate-800">Belum ada pesanan aktif</p><p class="mt-2 text-sm text-slate-500">Pesanan baru yang masih diproses akan muncul di halaman ini.</p><a href="/mahasiswa-dashboard" class="mt-4 inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">Pilih kantin</a>';
 				container.append(empty);
 				return;
 			}

@@ -41,8 +41,8 @@ const { title, profileInSidebar = false } = Astro.props;
 						<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="ml-auto h-4 w-4 shrink-0 text-slate-500"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.09 1.03l-4.25 4.5a.75.75 0 0 1-1.09 0l-4.25-4.5a.75.75 0 0 1 .02-1.05Z" clip-rule="evenodd" /></svg>
 					</button>
 					<div id="studentProfileMenu" class="absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl transition-colors duration-200 dark:border-slate-700 dark:bg-slate-800">
-						<a href="/profile" class="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">Profil</a>
-						<button id="studentLogoutButton" type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Logout</button>
+						<a href="/profile" class="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">Profil</a>
+						<button id="studentLogoutButton" type="button" class="min-h-11 w-full rounded-lg px-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Logout</button>
 					</div>
 				</div>
 			)}
@@ -97,8 +97,8 @@ const { title, profileInSidebar = false } = Astro.props;
 							<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="ml-auto h-4 w-4 shrink-0 text-slate-500"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.09 1.03l-4.25 4.5a.75.75 0 0 1-1.09 0l-4.25-4.5a.75.75 0 0 1 .02-1.05Z" clip-rule="evenodd" /></svg>
 						</button>}
 						{!profileInSidebar && <div id="studentProfileMenu" class="absolute right-0 top-full z-50 mt-2 hidden w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-xl transition-colors duration-200 dark:border-slate-700 dark:bg-slate-800">
-							<a href="/profile" class="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">Profil</a>
-							<button id="studentLogoutButton" type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Logout</button>
+							<a href="/profile" class="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">Profil</a>
+							<button id="studentLogoutButton" type="button" class="min-h-11 w-full rounded-lg px-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Logout</button>
 						</div>}
 					</div>
 				</div>

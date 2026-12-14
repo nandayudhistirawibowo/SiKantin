@@ -63,8 +63,8 @@ export function addButton(container, label, action, isDanger = false) {
     button.type = 'button';
     button.textContent = label;
     button.className = isDanger
-        ? 'rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50'
-        : 'rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50';
+        ? 'min-h-11 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50'
+        : 'min-h-11 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50';
     button.addEventListener('click', action);
     container.append(button);
 }

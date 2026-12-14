@@ -49,7 +49,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
       </a>
       <div class="flex items-center gap-2">
         <span data-theme-toggle-slot class="contents"></span>
-        <a id="checkoutBackButton" href={tenant ? `/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span><span id="checkoutBackLabel">Kembali</span></a>
+        <a id="checkoutBackButton" href={tenant ? `/${encodeURIComponent(tenant.slug)}` : '/'} class="arrow-action arrow-left inline-flex min-h-11 items-center rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><span class="arrow-icon" aria-hidden="true">←</span><span id="checkoutBackLabel">Kembali</span></a>
       </div>
     </div>
   </header>
@@ -95,7 +95,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
             <span>Total pembayaran</span>
             <span id="checkoutTotal">Rp 0</span>
           </div>
-          <a href={`/${encodeURIComponent(tenant.slug)}`} class="mt-5 inline-flex text-sm font-bold text-blue-800 hover:underline dark:text-blue-300">← Ubah pilihan menu</a>
+          <a href={`/${encodeURIComponent(tenant.slug)}`} class="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-blue-800 hover:underline dark:text-blue-300">← Ubah pilihan menu</a>
         </section>
 
         <form id="guestCheckoutForm" class="space-y-5">
@@ -133,7 +133,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
               <div id="guestNimField" class="hidden">
                 <label for="guestNim" class="block text-sm font-bold text-slate-800 dark:text-slate-200">NIM mahasiswa</label>
                 <input id="guestNim" name="nim" inputmode="numeric" pattern="[0-9]{6,20}" minlength="6" maxlength="20" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                <button id="verifyNimButton" type="button" disabled class="mt-3 w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi NIM</button>
+                <button id="verifyNimButton" type="button" disabled class="mt-3 min-h-11 w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi NIM</button>
                 <span id="nimValidationMessage" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">Verifikasi NIM dan password akun mahasiswa untuk mengisi identitas.</span>
               </div>
               <label id="guestPhoneField" class="hidden text-sm font-bold text-slate-800 dark:text-slate-200" for="guestPhone">
@@ -222,8 +222,8 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
               </label>
               <p id="nimPasswordError" role="alert" class="hidden rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-200"></p>
               <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button id="cancelNimPasswordButton" type="button" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
-                <button id="submitNimPasswordButton" type="submit" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi</button>
+                <button id="cancelNimPasswordButton" type="button" class="min-h-11 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
+                <button id="submitNimPasswordButton" type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Verifikasi</button>
               </div>
             </form>
           </section>

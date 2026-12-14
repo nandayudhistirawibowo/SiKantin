@@ -26,6 +26,11 @@ body {
 	font-family: var(--font-sans);
 }
 
+.emoji {
+	font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+	font-style: normal;
+}
+
 .theme-toggle {
 	position: fixed;
 	top: 1rem;

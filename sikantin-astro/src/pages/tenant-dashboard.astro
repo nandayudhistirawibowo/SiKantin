@@ -4,9 +4,9 @@ import TenantShell from '../layouts/TenantShell.astro';
 
 <TenantShell title="Beranda" activePage="beranda">
     <section class="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div class="min-w-0">
             <p class="text-sm font-semibold text-blue-700">Ringkasan tenant</p>
-            <h2 class="mt-1 text-3xl font-black text-slate-900 dark:text-slate-100">Halo, pemilik tenant</h2>
+            <h2 class="mt-1 break-words text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">Halo, <span id="tenantGreetingName">pemilik tenant</span> <span class="emoji" aria-hidden="true">🖐️</span></h2>
             <p class="mt-2 text-sm text-slate-500">Pantau operasional kantin dan pesanan masuk.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">

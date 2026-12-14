@@ -6,7 +6,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 	<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 		<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
 			<div><h2 class="font-extrabold text-slate-900">Kelola Menu</h2><p class="mt-1 text-xs text-slate-500">Data menu dari tabel menu_items.</p></div>
-			<button id="addMenuButton" type="button" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Tambah Menu</button>
+			<button id="addMenuButton" type="button" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Tambah Menu</button>
 		</div>
 		<div class="overflow-x-auto">
 			<table class="w-full min-w-[1100px] text-left text-sm">
@@ -20,7 +20,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 		<form id="menuForm" class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
 			<div class="flex items-start justify-between gap-3">
 				<div><h2 id="menuModalTitle" class="text-xl font-extrabold text-slate-900">Tambah Menu</h2><p class="mt-1 text-sm text-slate-500">Isi detail menu dan foto produk.</p></div>
-				<button type="button" data-close-modal="menuModal" aria-label="Tutup" class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>
+				<button type="button" data-close-modal="menuModal" aria-label="Tutup" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button>
 			</div>
 			<p id="menuModalMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-sm"></p>
 			<input id="menuId" name="id" type="hidden">
@@ -48,7 +48,7 @@ import AdminShell from '../../layouts/AdminShell.astro';
 			<section class="rounded-xl border border-slate-200 p-4" aria-labelledby="menuAddonsTitle">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div><h3 id="menuAddonsTitle" class="text-sm font-extrabold text-slate-800">Add-On / Topping</h3><p class="mt-1 text-xs font-normal text-slate-500">Tambahkan pilihan opsional beserta harga tambahannya.</p></div>
-					<button id="addMenuAddonButton" type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50">+ Tambah Add-On</button>
+					<button id="addMenuAddonButton" type="button" class="min-h-11 rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50">+ Tambah Add-On</button>
 				</div>
 				<div id="menuAddonsList" class="mt-3 space-y-2"></div>
 			</section>
@@ -57,8 +57,8 @@ import AdminShell from '../../layouts/AdminShell.astro';
 				<span id="menuPhotoHelp" class="mt-1 block text-xs font-normal text-slate-500">Format gambar, maksimal 5 MB.</span>
 			</label>
 			<div class="flex justify-end gap-2 pt-2">
-				<button type="button" data-close-modal="menuModal" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-				<button id="menuSubmit" type="submit" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Simpan</button>
+				<button type="button" data-close-modal="menuModal" class="min-h-11 rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+				<button id="menuSubmit" type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">Simpan</button>
 			</div>
 		</form>
 	</div>

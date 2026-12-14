@@ -32,7 +32,7 @@ import StudentShell from '../components/StudentShell.astro';
 			if (!tenants.length) {
 				const empty = document.createElement('section');
 				empty.className = 'rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:col-span-2 xl:col-span-3';
-				empty.innerHTML = '<p class="font-bold text-slate-800">Belum ada kantin favorit</p><p class="mt-2 text-sm text-slate-500">Jelajahi daftar kantin dan tekan ikon hati untuk menyimpannya.</p><a href="/mahasiswa-dashboard" class="mt-4 inline-flex rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">Jelajahi kantin</a>';
+				empty.innerHTML = '<p class="font-bold text-slate-800">Belum ada kantin favorit</p><p class="mt-2 text-sm text-slate-500">Jelajahi daftar kantin dan tekan ikon hati untuk menyimpannya.</p><a href="/mahasiswa-dashboard" class="mt-4 inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">Jelajahi kantin</a>';
 				grid.append(empty);
 				return;
 			}
@@ -52,7 +52,7 @@ import StudentShell from '../components/StudentShell.astro';
 				details.append(name, location);
 				const remove = document.createElement('button');
 				remove.type = 'button';
-				remove.className = 'rounded-full border border-rose-100 px-3 py-1.5 text-sm font-bold text-rose-700 hover:bg-rose-50';
+				remove.className = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-rose-100 px-3 text-sm font-bold text-rose-700 hover:bg-rose-50';
 				remove.textContent = '♥';
 				remove.setAttribute('aria-label', `Hapus ${tenant.nama_tenant} dari favorit`);
 				remove.addEventListener('click', async () => {

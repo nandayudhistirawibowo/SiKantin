@@ -54,7 +54,7 @@ function addMenuAddonRow(addon = {}) {
     remove.type = 'button';
     remove.textContent = 'Hapus';
     remove.setAttribute('aria-label', 'Hapus add-on');
-    remove.className = 'rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50';
+    remove.className = 'min-h-11 min-w-11 rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50';
     remove.addEventListener('click', () => row.remove());
 
     row.append(id, name, price, remove);

@@ -19,7 +19,7 @@ async function loadTenantContext() {
 
     const { data: profile, error: profileError } = await db
         .from('profiles')
-        .select('id, peran')
+        .select('id, peran, nama')
         .eq('id', session.user.id)
         .single();
     if (profileError) throw new Error(`Gagal memuat profil tenant: ${profileError.message}`);

@@ -80,18 +80,18 @@ tenantRatings?.forEach((rating) => {
 			</a>
 			<nav class="catalog-nav text-sm font-bold">
 				<div class="catalog-nav-controls">
-					<button id="catalogMenuButton" type="button" aria-controls="catalogLinks" aria-expanded="false" aria-label="Buka navigasi" class="catalog-menu-button inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 p-2.5 transition hover:bg-white/10">
+					<button id="catalogMenuButton" type="button" aria-controls="catalogLinks" aria-expanded="false" aria-label="Buka navigasi" class="catalog-menu-button inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 p-2.5 transition hover:bg-white/10">
 						<svg data-catalog-menu-icon="open" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
 						<svg data-catalog-menu-icon="close" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden h-5 w-5"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
 					</button>
 					<span data-theme-toggle-slot class="contents"></span>
 				</div>
 				<div id="catalogLinks" class="catalog-links">
-					<a href="/mahasiswa-login" class="rounded-full bg-emerald-400 px-4 py-2 text-emerald-950 transition hover:bg-emerald-300">Login Mahasiswa</a>
-					<a href="/cek-pesanan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Cek Pesanan</a>
-					<a href="/bantuan" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Pusat Bantuan</a>
-					<a href="/ambil-tiket-tamu" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Buat Tiket Tamu</a>
-					<a href="/tenant-login" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Login Tenant</a>
+					<a href="/mahasiswa-login" class="inline-flex min-h-11 items-center rounded-full bg-emerald-400 px-4 py-2 text-emerald-950 transition hover:bg-emerald-300">Login Mahasiswa</a>
+					<a href="/cek-pesanan" class="inline-flex min-h-11 items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Cek Pesanan</a>
+					<a href="/bantuan" class="inline-flex min-h-11 items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Pusat Bantuan</a>
+					<a href="/ambil-tiket-tamu" class="inline-flex min-h-11 items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Buat Tiket Tamu</a>
+					<a href="/tenant-login" class="inline-flex min-h-11 items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 hover:bg-white/10">Login Tenant</a>
 				</div>
 			</nav>
 		</header>
@@ -107,7 +107,7 @@ tenantRatings?.forEach((rating) => {
 				</div>
 				<p id="guestTicketCreatedNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border border-emerald-200/30 bg-emerald-300/10 px-4 py-3 text-sm font-semibold text-emerald-100"></p>
 				<p id="guestTicketExpiredNotice" role="status" aria-live="polite" class="hidden mt-4 rounded-xl border border-amber-200/30 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">Tiket Tamu telah kedaluwarsa. Buat tiket baru untuk melanjutkan sebagai tamu.</p>
-				<button id="endGuestSessionButton" type="button" class="hidden mt-2 rounded-lg border border-rose-300/60 px-4 py-2 text-sm font-bold text-rose-100 transition hover:border-rose-200 hover:bg-rose-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">Sudahi Sesi Tamu</button>
+				<button id="endGuestSessionButton" type="button" class="hidden mt-2 min-h-11 rounded-lg border border-rose-300/60 px-4 py-2 text-sm font-bold text-rose-100 transition hover:border-rose-200 hover:bg-rose-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">Sudahi Sesi Tamu</button>
 			</div>
 			<div class="hero-decoration" aria-hidden="true"><span>🍜</span><span>🥤</span><span>🍱</span></div>
 		</section>

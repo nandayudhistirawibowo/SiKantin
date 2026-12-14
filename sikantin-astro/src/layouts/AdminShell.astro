@@ -48,7 +48,7 @@ const navigation: { id: AdminPage; label: string; href: string }[] = [
 					<a
 						href={item.href}
 						class:list={[
-							'admin-nav-link block rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-100',
+							'admin-nav-link block rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-slate-100',
 							{ 'is-active': activePage === item.id },
 						]}
 						aria-current={activePage === item.id ? 'page' : undefined}
@@ -70,14 +70,14 @@ const navigation: { id: AdminPage; label: string; href: string }[] = [
 							aria-label="Buka navigasi admin"
 							aria-expanded="false"
 							aria-controls="adminSidebar"
-							class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 lg:hidden"
+							class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 lg:hidden"
 						>☰</button>
 						<div><p class="text-xs font-bold uppercase tracking-wider text-blue-700">Panel Admin</p><h1 class="font-extrabold text-slate-900">{title}</h1></div>
 					</div>
 					<div class="flex items-center gap-2">
 						<span data-theme-toggle-slot class="contents"></span>
-						<a href="/profile" class="hidden rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:inline-flex">Edit Profil</a>
-						<button id="logoutButton" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Keluar</button>
+						<a href="/profile" class="hidden min-h-11 items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:inline-flex">Edit Profil</a>
+						<button id="logoutButton" type="button" class="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Keluar</button>
 					</div>
 				</div>
 			</header>
