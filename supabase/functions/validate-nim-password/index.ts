@@ -1,9 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  auditRateLimitDenied,
   consumeRateLimit,
   createClientFingerprint,
+  getAuditRequestContext,
+  hashAuditValue,
   rateLimitResponse,
   type RateLimitDecision,
+  writeSecurityAuditEvent,
 } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
@@ -59,6 +63,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ valid: false, error: "Rate limit verifikasi tidak dapat diperiksa." }, 500);
   }
   if (!rateLimit.allowed) {
+    await auditRateLimitDenied(
+      serviceClient,
+      "RATE_LIMIT_DENIED_VALIDATE_NIM_PASSWORD",
+      `validate-nim-password:fp:${fingerprint}`,
+      10,
+      60,
+      rateLimit.retry_after_seconds,
+      getAuditRequestContext(request),
+    );
     return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
   }
 
@@ -90,6 +103,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ valid: false, error: "Rate limit verifikasi tidak dapat diperiksa." }, 500);
   }
   if (!rateLimit.allowed) {
+    const nimHash = await hashAuditValue(nim, serviceRoleKey);
+    await auditRateLimitDenied(
+      serviceClient,
+      "RATE_LIMIT_DENIED_VALIDATE_NIM_PASSWORD",
+      `validate-nim-password:nim:${nimHash}`,
+      5,
+      60,
+      rateLimit.retry_after_seconds,
+      getAuditRequestContext(request),
+    );
     return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
   }
 
@@ -124,6 +147,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (authError?.status === 429) {
       return jsonResponse({ valid: false, error: "Terlalu banyak percobaan. Coba lagi beberapa saat." }, 429);
     }
+    await writeSecurityAuditEvent(serviceClient, {
+      action: "NIM_PASSWORD_FAILED",
+      table_name: "profiles",
+      severity: "warn",
+      user_id: profile.id,
+      ...getAuditRequestContext(request),
+      metadata: { nim_hash: await hashAuditValue(nim, serviceRoleKey) },
+    });
     return jsonResponse({ valid: false, error: "Password akun mahasiswa tidak valid." });
   }
 

@@ -7,7 +7,7 @@ This document records the current SiKantin security controls and their intended 
 - **RLS — database:** Row Level Security is enabled for all 16 application tables listed below. Policies scope authenticated access to the user's profile, tenant ownership, or admin role; public catalog access is explicit. Guest complaints are inserted only through a rate-limited Edge Function.
 - **RBAC — role and ownership:** Policies and `SECURITY DEFINER` helpers check `profiles.peran`, `auth.uid()`, tenant ownership, or possession of a guest order token. Edge Functions performing administrative mutations check the caller JWT and role.
 - **Rate limiting — application/database:** counters are stored in `rate_limit_buckets` and consumed through the privileged `consume_rate_limit` RPC. Existing order, chat, and guest-ticket limits remain separate controls and are not duplicated by this migration.
-- **IDS — audit events:** `security_audit_logs` records a small set of committed profile-escalation and chat-rate-limit events. It is not a general intrusion detector and does not provide alerting.
+- **IDS — audit events:** `security_audit_logs` records database and Edge Function security events, with severity, actor role, metadata, and a restricted Admin Viewer at `/admin/audit-log`. It is not a complete intrusion detector and does not provide alerting.
 - **Operations:** Supabase Auth's built-in protections and Cloudflare/WAF, edge request controls, alerting, and operational review are manual deployment responsibilities; this repository does not configure Cloudflare rules or an IDS service.
 
 ## Public Table Access Matrix
@@ -35,7 +35,7 @@ This document records the current SiKantin security controls and their intended 
 
 The five pre-existing client-side deny-all tables are **`guest_ticket_cooldowns`, `menu_reviews`, `messages`, `order_messages`, and `tenant_daily_order_counters`**. The new `rate_limit_buckets` table is an additional service-role-only table. RLS is enabled and direct table privileges are withheld from `anon` and `authenticated`; selected server functions or RPCs can still access data with their own privileges.
 
-The main policy definitions are in [`20261204000000_enterprise_security.sql`](./supabase/migrations/20261204000000_enterprise_security.sql). Supporting policies are in [`20261029000004_student_dashboard.sql`](./supabase/migrations/20261029000004_student_dashboard.sql), [`20261102000000_order_feedback.sql`](./supabase/migrations/20261102000000_order_feedback.sql), [`20261204000002_public_menu_stock_visibility.sql`](./supabase/migrations/20261204000002_public_menu_stock_visibility.sql), [`20261213000000_admin_complaints_inbox.sql`](./supabase/migrations/20261213000000_admin_complaints_inbox.sql), [`20261213000001_student_complaint_replies.sql`](./supabase/migrations/20261213000001_student_complaint_replies.sql), and [`20261215000002_guest_complaint_rate_limit.sql`](./supabase/migrations/20261215000002_guest_complaint_rate_limit.sql).
+The main policy definitions are in [`20261204000000_enterprise_security.sql`](./supabase/migrations/20261204000000_enterprise_security.sql). Supporting policies are in [`20261029000004_student_dashboard.sql`](./supabase/migrations/20261029000004_student_dashboard.sql), [`20261102000000_order_feedback.sql`](./supabase/migrations/20261102000000_order_feedback.sql), [`20261204000002_public_menu_stock_visibility.sql`](./supabase/migrations/20261204000002_public_menu_stock_visibility.sql), [`20261213000000_admin_complaints_inbox.sql`](./supabase/migrations/20261213000000_admin_complaints_inbox.sql), [`20261213000001_student_complaint_replies.sql`](./supabase/migrations/20261213000001_student_complaint_replies.sql), [`20261215000002_guest_complaint_rate_limit.sql`](./supabase/migrations/20261215000002_guest_complaint_rate_limit.sql), and [`20261215000003_audit_log_enrichment.sql`](./supabase/migrations/20261215000003_audit_log_enrichment.sql).
 
 ## RPC Access
 
@@ -57,6 +57,7 @@ The main policy definitions are in [`20261204000000_enterprise_security.sql`](./
 | `claim_guest_ticket_cooldown(text)` | `service_role` only. |
 | `consume_rate_limit(text, integer, integer)` | `service_role` only. |
 | `cleanup_expired_rate_limits()` | `service_role` only; no scheduled invocation is configured yet. |
+| `admin_search_security_audit_logs(...)` | `authenticated`; SECURITY INVOKER and table RLS limits results to admins. Used by `/admin/audit-log`. |
 
 Trigger and scheduler functions such as `prevent_profile_role_escalation`, `enforce_order_phone_rate_limit`, `set_order_completed_at`, and `refresh_tenant_open_status` are not browser RPC interfaces.
 
@@ -95,10 +96,27 @@ The new Edge Function limits use the central RPC and return HTTP 429 with `Retry
 
 The central table, RPCs, and expiry index are defined in [`20261215000001_rate_limit_buckets.sql`](./supabase/migrations/20261215000001_rate_limit_buckets.sql). Fingerprint, RPC-validation, and 429 response helpers are in [`rate-limit.ts`](./supabase/functions/_shared/rate-limit.ts). `cleanup_expired_rate_limits()` is available to `service_role` but is not yet attached to a `pg_cron` job.
 
+## Audit Event Mapping
+
+| Action | Severity | Expected `actor_role` | Writer / table |
+|---|---|---|---|
+| `PROFILE_ID_CHANGE_BLOCKED` | `high` | Profile role when available | `prevent_profile_role_escalation()` trigger / `public.profiles` |
+| `PROFILE_ROLE_CHANGE_BLOCKED` | `high` | Profile role when available | `prevent_profile_role_escalation()` trigger / `public.profiles` |
+| `CHAT_RATE_LIMIT_EXCEEDED` | `warn` | `pembeli` or `tenant` | `send_order_message` RPC / `public.order_messages` |
+| `RATE_LIMIT_DENIED_VALIDATE_NIM` | `warn` | `anon` | `validate-nim` Edge Function / `rate_limit_buckets` |
+| `NIM_PROBE_UNKNOWN` | `warn` | `anon` | `validate-nim` Edge Function / `profiles` |
+| `RATE_LIMIT_DENIED_VALIDATE_NIM_PASSWORD` | `warn` | `anon` | `validate-nim-password` Edge Function / `rate_limit_buckets` |
+| `NIM_PASSWORD_FAILED` | `warn` | `anon` | `validate-nim-password` Edge Function / `profiles` |
+| `RATE_LIMIT_DENIED_NOTIFY_CANCELLED` | `warn` | `anon` | `notify-buyer-cancelled` Edge Function / `rate_limit_buckets` |
+| `RATE_LIMIT_DENIED_LOOKUP_ORDER` | `warn` | `anon` | `lookup-guest-order` Edge Function / `rate_limit_buckets` |
+| `RATE_LIMIT_DENIED_GUEST_COMPLAINT` | `warn` | `anon` | `create-guest-complaint` Edge Function / `rate_limit_buckets` |
+
+Edge Function audit writes use the service-role client. NIM values are stored only as keyed HMACs; cancellation audit metadata stores only a 12-character token prefix. The Admin Viewer uses authenticated reads subject to the existing admin-only RLS policy.
+
 ## Known Limitations
 
 - Guest NIM password verification is currently a checkout UI gate. `create-guest-order` does not require proof that `validate-nim-password` succeeded; a direct API caller could theoretically bypass the modal. A short-lived HMAC proof token verified by both functions is a possible backend-audit follow-up.
 - Guest Ticket cooldown fingerprints include User-Agent, which a caller can change; changing IP/User-Agent can produce a different bucket.
-- `security_audit_logs` has six columns and narrow event coverage: two categories are currently recorded—profile ID/role escalation attempts (two action values) and chat rate-limit excess. New HTTP rate-limit denials are not written to this table.
+- Audit events cover selected known controls only. RLS-denied statements do not fire row triggers and are not automatically written to `security_audit_logs`; enable/configure `pg_audit` through the Supabase dashboard and review PostgreSQL logs as a manual operational step if database statement auditing is required.
 - Expired rate-limit rows reset lazily when the same bucket is used again. There is one existing `pg_cron` job for tenant operating status; the cleanup RPC exists, but no cleanup job is configured.
 - Supabase Auth limits and Cloudflare/WAF protections require deployment configuration/monitoring; this repository does not provide a complete IDS, alerting, or automated incident response pipeline.

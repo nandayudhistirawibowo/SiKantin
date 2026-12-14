@@ -1,8 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  auditRateLimitDenied,
   consumeRateLimit,
   createClientFingerprint,
   createIpHash,
+  getAuditRequestContext,
   rateLimitResponse,
   type RateLimitDecision,
 } from "../_shared/rate-limit.ts";
@@ -92,11 +94,35 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Rate limit laporan tidak dapat diperiksa." }, 500);
   }
 
-  const deniedLimits = [fingerprintLimit, ipLimit].filter((limit) => !limit.allowed);
+  const deniedLimits = [
+    {
+      decision: fingerprintLimit,
+      bucketKey: `create-guest-complaint:fp:${fingerprint}`,
+      limit: 3,
+      windowSeconds: 600,
+    },
+    {
+      decision: ipLimit,
+      bucketKey: `create-guest-complaint:ip:${ipHash}`,
+      limit: 10,
+      windowSeconds: 3600,
+    },
+  ].filter(({ decision }) => !decision.allowed);
   if (deniedLimits.length) {
     const retryAfterSeconds = Math.max(
-      ...deniedLimits.map((limit) => limit.retry_after_seconds),
+      ...deniedLimits.map(({ decision }) => decision.retry_after_seconds),
     );
+    await Promise.all(deniedLimits.map(({ decision, bucketKey, limit, windowSeconds }) =>
+      auditRateLimitDenied(
+        serviceClient,
+        "RATE_LIMIT_DENIED_GUEST_COMPLAINT",
+        bucketKey,
+        limit,
+        windowSeconds,
+        decision.retry_after_seconds,
+        getAuditRequestContext(request),
+      )
+    ));
     return rateLimitedResponse(retryAfterSeconds);
   }
 

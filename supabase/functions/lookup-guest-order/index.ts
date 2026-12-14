@@ -1,7 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  auditRateLimitDenied,
   consumeRateLimit,
   createClientFingerprint,
+  getAuditRequestContext,
   rateLimitResponse,
   type RateLimitDecision,
 } from "../_shared/rate-limit.ts";
@@ -55,6 +57,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Rate limit lookup tidak dapat diperiksa." }, 500);
   }
   if (!rateLimit.allowed) {
+    await auditRateLimitDenied(
+      serviceClient,
+      "RATE_LIMIT_DENIED_LOOKUP_ORDER",
+      `lookup-guest-order:fp:${fingerprint}`,
+      60,
+      60,
+      rateLimit.retry_after_seconds,
+      getAuditRequestContext(request),
+    );
     return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
   }
 

@@ -1,9 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  auditRateLimitDenied,
   consumeRateLimit,
   createClientFingerprint,
+  getAuditRequestContext,
+  hashAuditValue,
   rateLimitResponse,
   type RateLimitDecision,
+  writeSecurityAuditEvent,
 } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
@@ -59,6 +63,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: "Rate limit validasi NIM tidak dapat diperiksa." }, 500);
   }
   if (!rateLimit.allowed) {
+    await auditRateLimitDenied(
+      serviceClient,
+      "RATE_LIMIT_DENIED_VALIDATE_NIM",
+      `validate-nim:fp:${fingerprint}`,
+      10,
+      60,
+      rateLimit.retry_after_seconds,
+      getAuditRequestContext(request),
+    );
     return rateLimitResponse(corsHeaders, rateLimit.retry_after_seconds);
   }
 
@@ -84,6 +97,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
     .maybeSingle();
   if (error) {
     return jsonResponse({ error: `Gagal memvalidasi NIM: ${error.message}` }, 500);
+  }
+
+  if (!profile) {
+    await writeSecurityAuditEvent(serviceClient, {
+      action: "NIM_PROBE_UNKNOWN",
+      table_name: "profiles",
+      severity: "warn",
+      ...getAuditRequestContext(request),
+      metadata: { nim_hash: await hashAuditValue(nim.trim(), serviceRoleKey) },
+    });
   }
 
   return jsonResponse({

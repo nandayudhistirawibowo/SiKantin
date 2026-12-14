@@ -11,7 +11,8 @@ type AdminPage =
 	| 'kelola-menu'
 	| 'pantau-pesanan'
 	| 'laporan-keuangan'
-	| 'laporan-keluhan';
+	| 'laporan-keluhan'
+	| 'audit-log';
 
 interface Props {
 	title: string;
@@ -27,6 +28,7 @@ const navigation: { id: AdminPage; label: string; href: string }[] = [
 	{ id: 'pantau-pesanan', label: 'Pantau Pesanan', href: '/admin/pantau-pesanan' },
 	{ id: 'laporan-keuangan', label: 'Laporan Keuangan', href: '/admin/laporan-keuangan' },
 	{ id: 'laporan-keluhan', label: 'Laporan Keluhan', href: '/admin/laporan-keluhan' },
+	{ id: 'audit-log', label: 'Audit Log', href: '/admin/audit-log' },
 ];
 ---
 
