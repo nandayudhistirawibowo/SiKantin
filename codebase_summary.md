@@ -40,14 +40,15 @@
 
 - Helper rate limit terpusat: `supabase/functions/_shared/rate-limit.ts`.
 - Route utama: `sikantin-astro/src/pages/`.
-- Route utama bersifat flat: katalog tenant publik memakai `src/pages/[tenantSlug].astro` (`/<tenantSlug>`); dashboard/login tenant memakai `tenant-dashboard.astro` dan `tenant-login.astro`. Halaman mahasiswa memakai nama `mahasiswa-*.astro`, tanpa direktori `pages/mahasiswa/`; katalog mahasiswa berada pada `pages/mahasiswa-katalog/[slug].astro`. Rute statis seperti `/checkout` dan `/mahasiswa-login` berjalan bersama route tenant dinamis.
+- Route utama bersifat flat: katalog tenant publik memakai `src/pages/[tenantSlug].astro` (`/<tenantSlug>`); portal tenant memakai `/tenant-dashboard`, `/tenant-pesanan`, `/tenant-menu`, `/tenant-riwayat`, dan `/tenant-profil-toko` dengan layout bersama `src/layouts/TenantShell.astro`. Login berada di `/tenant-login`. Halaman mahasiswa memakai nama `mahasiswa-*.astro`, tanpa direktori `pages/mahasiswa/`; katalog mahasiswa berada pada `pages/mahasiswa-katalog/[slug].astro`.
 - Peta route mahasiswa: `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan` (order aktif), `/mahasiswa-riwayat` (selesai/dibatalkan), `/mahasiswa-katalog/[slug]`, `/mahasiswa-update-password`, dan `/mahasiswa-profil` (redirect ke `/profile`).
-- Autentikasi tenant: `/tenant-login` dan `/tenant-dashboard`. Tidak ada direktori `pages/tenant/`.
+- Autentikasi tenant: `/tenant-login`; semua lima route portal tenant memakai `TenantShell.astro` dan mengecek sesi/role serta tenant pemilik yang sama. Tidak ada direktori `pages/tenant/`.
 - Layout metadata umum: `sikantin-astro/src/layouts/Layout.astro`.
-- Komponen bersama: `sikantin-astro/src/components/StudentShell.astro`, `TenantCatalogShell.astro`, `TenantCatalogPage.astro`, dan `OrderChatPanel.astro`.
+- Komponen/layout bersama: `sikantin-astro/src/components/StudentShell.astro`, `sikantin-astro/src/layouts/TenantShell.astro`, `TenantCatalogShell.astro`, `TenantCatalogPage.astro`, dan `OrderChatPanel.astro`.
+- Logika browser portal tenant: `sikantin-astro/src/scripts/tenant-common.js` menyediakan konteks auth/tenant bersama; `tenant-portal.js` menginisialisasi fitur sesuai route tanpa menduplikasi handler.
 - Logika chat bersama: `sikantin-astro/src/scripts/order-chat.js`; mengelola RPC, private Realtime Broadcast, render pesan, dan lifecycle panel di sisi browser.
 - Unread Badge: `order-chat.js` melacak hitungan pesan realtime dari lawan bicara per token/order ketika panel tertutup; badge pada tombol chat di-reset saat panel dibuka. Hitungan hanya di memori frontend, tidak disimpan di database atau lintas reload.
-- Responsivitas: `StudentShell.astro` menyelaraskan drawer/sidebar pada breakpoint 768 px (HTML, CSS, dan `matchMedia`); alur Guest Tiket, Guest NIM, dan Mahasiswa menggunakan layout pelacakan yang responsif; card mahasiswa menumpuk header di mobile dan membungkus teks status. Tabel tenant membatasi scroll horizontal di wrapper.
+- Responsivitas: `StudentShell.astro` memakai sidebar pada breakpoint 768 px; `TenantShell.astro` memakai drawer mobile dan sidebar persisten mulai breakpoint `lg`. Alur Guest Tiket, Guest NIM, dan Mahasiswa menggunakan layout pelacakan yang responsif; tabel tenant membatasi scroll horizontal di wrapper.
 - Gateway WA yang aktif berada di `sikantin-astro/server/`; folder `server/` tidak berada langsung di root repo.
 - Root repo juga memiliki folder `css/`, `js/`, dan beberapa file lama. Untuk UI Astro, mulai penelusuran dari `sikantin-astro/src/`.
 - Migration yang tersedia tidak mencakup baseline lengkap pembuatan tabel inti. `DATABASE.md` merangkum kontrak aplikasi, tetapi kondisi database live tetap perlu diverifikasi sebelum perubahan skema.
@@ -69,8 +70,8 @@
 
 - **Publik/Guest**: `src/layouts/Layout.astro` menangani dokumen HTML, metadata SEO, canonical, Open Graph/Twitter, mode tema, dan slot halaman. Header publik biasanya didefinisikan oleh halaman atau `TenantCatalogShell.astro`.
 - **Mahasiswa**: `src/components/StudentShell.astro` menyediakan header, sidebar navigasi responsif, profil, logout, dan pemeriksaan sesi/role. Halaman mahasiswa merender kontennya di dalam shell ini.
-- **Tenant**: belum ada `TenantShell` bersama. Header dan tab dashboard (`Pesanan`, `Menu saya`, `Riwayat Pesanan`) berada di `src/pages/tenant-dashboard.astro`.
-- **Manajemen Menu Tenant**: tab `Menu saya` di `src/pages/tenant-dashboard.astro` mendukung tambah, edit, hapus, toggle stok, deskripsi, add-ons JSON, dan upload foto lewat authenticated Supabase client. Migration `20261204000003_tenant_menu_crud.sql` menambah kolom deskripsi dan policy folder Storage per tenant.
+- **Tenant**: `src/layouts/TenantShell.astro` menyediakan header, nav aktif, auth, logout, drawer mobile, sidebar desktop, dan link katalog publik. Route terpisah: `tenant-dashboard.astro` (statistik/pesanan terbaru), `tenant-pesanan.astro` (aksi order dan chat), `tenant-menu.astro` (CRUD menu), `tenant-riwayat.astro` (riwayat/rating/filter tanggal), dan `tenant-profil-toko.astro` (info serta upload cover).
+- **Manajemen Menu Tenant**: `src/pages/tenant-menu.astro` mendukung tambah, edit, hapus, toggle stok, add-ons JSON, dan upload foto lewat authenticated Supabase client. Form tenant tidak memakai kolom `deskripsi`; kolom database tetap ada untuk konsumen lain. Migration `20261204000003_tenant_menu_crud.sql` juga menetapkan policy folder Storage per tenant.
 - **Admin**: halaman admin memakai `src/layouts/AdminShell.astro` untuk sidebar, header, autentikasi/keluar, dan drawer responsif. Route terpisah berada di `src/pages/admin/`: `/admin/dashboard`, `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu`, `/admin/pantau-pesanan`, `/admin/laporan-keuangan`, dan `/admin/laporan-keluhan`. Dashboard merangkum jumlah order per status dan menautkan ke Pantau Pesanan; halaman itu menggabungkan status order, memfilter status/tenant, dan menyegarkan data lewat Supabase Realtime. Laporan keuangan mengambil order selesai, mengelompokkan tanggal/tenant dalam WIB, menyediakan filter periode/tenant, dan ekspor CSV. Admin Inbox memakai `src/scripts/admin-complaints.js` dengan tabel `complaints`/`complaint_replies`, filter kategori, balasan, dan notifikasi Realtime.
 - **Support ticket**: `/bantuan` menggunakan `src/scripts/guest-complaints.js` untuk INSERT keluhan Guest one-way. `/mahasiswa-pusat-bantuan` menggunakan `src/scripts/student-complaints.js` untuk membuat tiket, membaca riwayat/detail sendiri, dan menerima balasan Admin lewat Realtime. RLS ditetapkan pada migrations `20261213000000_admin_complaints_inbox.sql` dan `20261213000001_student_complaint_replies.sql`; migration harus diterapkan pada Supabase target agar kebijakan dan publikasi Realtime berlaku di deployment.
 
@@ -84,7 +85,7 @@
 - **Tombol Checkout/Keranjang**: katalog dan keranjang berada di `TenantCatalogPage.astro`; ID kartu masuk ke cart `sessionStorage`. Flow Mahasiswa juga menyimpan `sikantin_order_origin=mahasiswa-dashboard` dan `sikantin_order_catalog_path`; tombol kembali/redirect selesai menuju dashboard sesuai origin. Guest kembali ke katalog/beranda, termasuk fallback saat sessionStorage kosong.
 - **Form Checkout**: `src/pages/checkout.astro`, termasuk QRIS/tunai, Ambil/Antar, alamat delivery, dan pilihan estimasi WIB. Guest NIM memakai floating modal untuk password dashboard melalui `validate-nim-password` (`verify_jwt=false`); jika valid, nama/no_telepon profil diisi read-only. Slot waktu yang sudah lewat dianggap untuk hari berikutnya.
 - **Tiket Guest**: `src/pages/ambil-tiket-tamu.astro` memanggil public Edge Function `create-guest-ticket` (`verify_jwt=false`), yang memakai RPC `claim_guest_ticket_cooldown` dan tabel `guest_ticket_cooldowns` (service_role-only, RLS aktif). Cooldown 10 menit per fingerprint HMAC IP/User-Agent mengembalikan 429 dengan waktu tunggu. Tiket ber-expiry 5 jam disimpan di `localStorage`; interval dan storage event di `index.astro`, `checkout.astro`, serta `ambil-tiket-tamu.astro` memperbarui UI tanpa refresh. Tiket bukan data database/Auth, dan Edge Function order belum memeriksa expiry/ownership server-side.
-- **Chat order**: panel bersama di `src/components/OrderChatPanel.astro`; interaksi browser dan Realtime berada di `src/scripts/order-chat.js`. Widget tampil sebagai bottom sheet di mobile (tinggi 80dvh, safe-area) dan fixed di pojok kanan bawah desktop (380×500 px). Tombol pembeli ada di `src/pages/cek-pesanan.astro`; tombol tenant ada pada kartu order aktif di `src/pages/tenant-dashboard.astro`.
+- **Chat order**: panel bersama di `src/components/OrderChatPanel.astro`; interaksi browser dan Realtime berada di `src/scripts/order-chat.js`. Widget tampil sebagai bottom sheet di mobile (tinggi 80dvh, safe-area) dan fixed di pojok kanan bawah desktop (380×500 px). Tombol pembeli ada di `src/pages/cek-pesanan.astro`; tombol tenant ada pada kartu order aktif di `src/pages/tenant-pesanan.astro`.
 
 ## 4. Peta Database & Backend
 
@@ -136,7 +137,7 @@ File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/f
 - **Mengubah warna tombol secara luas**: tidak ada token primary global. Ubah utility class pada komponen/halaman yang memakai tombol tersebut; periksa `src/styles/global.css` untuk override lintas halaman dan CSS khusus seperti `src/styles/index.css` atau `src/styles/tenant-dashboard.css`.
 - **Menambah status pesanan**: status saat ini berupa string, bukan enum pusat. Telusuri dan sesuaikan setidaknya:
   - nilai status awal di `supabase/functions/create-guest-order/index.ts`;
-  - aksi, filter Pesanan/Riwayat, counter, dan badge di `sikantin-astro/src/pages/tenant-dashboard.astro`;
+  - aksi order di `sikantin-astro/src/pages/tenant-pesanan.astro`, riwayat/filter tanggal di `tenant-riwayat.astro`, serta counter statistik di `tenant-dashboard.astro`;
   - progres dan tampilan status di `sikantin-astro/src/pages/cek-pesanan.astro`;
   - status aktif dan riwayat mahasiswa di `sikantin-astro/src/pages/mahasiswa-status-pesanan.astro` dan `mahasiswa-riwayat.astro`;
   - aturan terkait penyelesaian/rating di migration `20261102000000_order_feedback.sql` dan notifikasi pembatalan di `supabase/functions/notify-order-rejected/index.ts`.
@@ -147,16 +148,17 @@ File function berada di `supabase/functions/<nama>/index.ts`. Helper `supabase/f
 - **Mengubah UI/logic Chat Realtime**:
   - Markup dan aksesibilitas panel: `sikantin-astro/src/components/OrderChatPanel.astro`.
   - Subscribe private Broadcast, load/send RPC, render bubble, dan lifecycle: `sikantin-astro/src/scripts/order-chat.js`.
-  - Tombol/integrasi sisi pembeli: `sikantin-astro/src/pages/cek-pesanan.astro`; sisi tenant: `sikantin-astro/src/pages/tenant-dashboard.astro`.
+  - Tombol/integrasi sisi pembeli: `sikantin-astro/src/pages/cek-pesanan.astro`; sisi tenant: `sikantin-astro/src/pages/tenant-pesanan.astro`.
   - Skema, validasi RPC, policy topic, dan trigger: `supabase/migrations/20261203000003_order_messages_chat.sql`.
   - Token order adalah bearer credential untuk tracking, pembatalan guest, riwayat chat, dan subscribe channel. Pemegang token dapat bertindak sebagai pembeli; tenant harus authenticated sebagai pemilik untuk mengirim sebagai tenant. Jangan menganggap private channel menghilangkan risiko token bocor.
   - Unread Badge diperbarui pada listener Broadcast di `order-chat.js`; periksa juga `setUnreadTargets` di halaman pembeli/tenant agar badge per order menerima target yang sesuai. Hitungan di-reset saat `open()` dan tidak persisten.
 - **Mengubah layout responsif**: cek `StudentShell.astro` bersama style pada halaman mahasiswa; breakpoint sidebar 768 px harus tetap sama antara class responsif, CSS media query, dan `matchMedia`. Untuk chat, periksa `OrderChatPanel.astro` (`dvh`, safe-area); untuk scroll tabel tenant, periksa wrapper `overflow-x-auto overscroll-x-contain`.
 - **Mengubah pembatalan order**:
   - Pembeli: UI dan pemanggilan `cancel_guest_order` di `sikantin-astro/src/pages/cek-pesanan.astro`; aturan status/reason di migration `20261203000001_cancel_guest_order.sql`; notifikasi di `supabase/functions/notify-buyer-cancelled/index.ts`.
-  - Tenant: daftar status dan update di `sikantin-astro/src/pages/tenant-dashboard.astro`; notifikasi di `supabase/functions/notify-order-rejected/index.ts`.
+  - Tenant: daftar status dan update di `sikantin-astro/src/pages/tenant-pesanan.astro`; notifikasi di `supabase/functions/notify-order-rejected/index.ts`.
 - **Menambah menu Sidebar Mahasiswa**: ubah navigasi di `sikantin-astro/src/components/StudentShell.astro`; sesuaikan route/halaman yang dituju.
-- **Menambah menu/tab Tenant**: ubah `<nav id="tenantDashboardTabs">` dan panel terkait di `sikantin-astro/src/pages/tenant-dashboard.astro`.
+- **Menambah route navigasi Tenant**: perbarui daftar nav dan `activePage` di `sikantin-astro/src/layouts/TenantShell.astro`, lalu buat route baru di `sikantin-astro/src/pages/`.
+- **Mengubah CRUD Menu Tenant**: markup berada di `tenant-menu.astro`; data/UI handler bersama berada di `src/scripts/tenant-portal.js`.
 - **Menambah/ubah skema database**: buat migration SQL baru di `supabase/migrations/`, lalu sesuaikan Edge Function, query, dan UI yang menggunakan kolom/aturan tersebut.
 
 ## 6. Testing (Playwright E2E)

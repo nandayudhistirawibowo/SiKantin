@@ -59,11 +59,11 @@ The responsive UI has been tested on mobile and desktop. The student sidebar cha
 
 Migration `../supabase/migrations/20261204000000_enterprise_security.sql` defines stricter RLS/grants, limited security audit logging, and database rate limits of five chat messages per minute per order/sender role and three orders per minute per normalized phone number. Apply and verify this migration on the target Supabase project before describing these controls as live. RLS denials are not captured by row triggers; use database logs or `pgaudit` for those events.
 
-The tenant dashboard loads `order_items.add_ons` and shows add-on names and extra prices beneath each menu item. It subscribes to tenant-filtered order INSERT/UPDATE/DELETE events so changes in another tab refresh the order list; successful local status changes refresh orders, menu data, and statistics as well.
+The tenant portal uses `TenantShell.astro` across `/tenant-dashboard` (sales stats and five recent orders), `/tenant-pesanan` (active orders/actions/chat), `/tenant-menu` (menu CRUD and stock), `/tenant-riwayat` (completed/cancelled orders, ratings, date filters), and `/tenant-profil-toko` (tenant details and cover upload). Shared auth context and page-specific behavior live in `src/scripts/tenant-common.js` and `src/scripts/tenant-portal.js`. The orders page loads `order_items.add_ons`, shows add-on names and extra prices, and subscribes to tenant-filtered order INSERT/UPDATE/DELETE events.
 
 After an order reaches `Selesai`, its token can be used to submit one 1–5 star rating and optional feedback (up to 1000 characters) for the order's tenant. Ratings and feedback are stored in `tenant_reviews`; direct guest table access is disabled, and `submit_guest_order_rating` verifies the token and completed status before saving. `orders.completed_at` is set when the order reaches `Selesai`. Public catalog pages read aggregated averages through `get_public_tenant_ratings`. Apply `20261029000001_tenant_reviews.sql`, then `20261102000000_order_feedback.sql` and `20261103000000_tenant_reviews_realtime.sql` from `../supabase/migrations` to bring the repository's review schema and Realtime publication up to date. Existing per-menu ratings are migrated to one rounded average per order.
 
-The tenant dashboard includes completed-order history with menu/add-on details, total, rating, optional feedback, and completion time. It listens for `tenant_reviews` changes to refresh that history. Sales summary filters are Today, Last 7 Days, and This Month (default Today), calculated in the browser from the tenant's loaded orders using `created_at` in `Asia/Jakarta`; cancelled orders are excluded from revenue. Applying migrations in the repository does not prove that the target Supabase project's publication, policies, or jobs are configured as intended; verify them on the live project.
+`/tenant-riwayat` shows completed-order history with menu/add-on details, total, rating, optional feedback, and completion time. It listens for `tenant_reviews` changes to refresh the history and filters by date; tenant scope is enforced by the authenticated owner query. The `/tenant-dashboard` sales summary filters Today, Last 7 Days, and This Month (default Today), calculated in the browser from the tenant's loaded orders using `created_at` in `Asia/Jakarta`; cancelled orders are excluded from revenue. Applying migrations in the repository does not prove that the target Supabase project's publication, policies, or jobs are configured as intended; verify them on the live project.
 
 Daily queue numbers increase continuously for each tenant and restart at `A-01` when the date changes in the `Asia/Jakarta` timezone. Apply `../supabase/migrations/20261029000003_restore_daily_queue_numbering.sql` to restore this behavior if the queue-cycle migration was previously applied.
 
@@ -113,7 +113,8 @@ WhatsApp session files stay in the existing `auth_info_baileys` directory outsid
 - `/cek-pesanan` — token-based order tracking
 - `/sitemap.xml` — generated public sitemap
 - `/robots.txt` — crawler directives and sitemap location
-- `/tenant-dashboard` — tenant dashboard
+- `/tenant-dashboard` — tenant home, sales stats, latest orders
+- `/tenant-pesanan`, `/tenant-menu`, `/tenant-riwayat`, `/tenant-profil-toko` — tenant portal routes
 - `/admin/login` — administrator login
 - `/admin/dashboard` — administrator overview
 - `/admin/kelola-user`, `/admin/kelola-tenant`, `/admin/kelola-menu` — administrator CRUD pages

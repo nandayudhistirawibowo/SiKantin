@@ -1,0 +1,1560 @@
+// @ts-nocheck
+	import { db, getTenantContext, showTenantShellMessage } from './tenant-common.js';
+	import { createOrderChat } from './order-chat.js';
+        const page = document.querySelector('[data-tenant-page]')?.dataset.tenantPage;
+        const ordersList = document.getElementById('ordersList');
+        const message = document.getElementById('tenantPageMessage');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const orderChat = ordersList ? createOrderChat(db) : null;
+        const notificationSound = document.getElementById('enableNotificationSound')
+            ? new Audio('https://zafuozcduvijohjnbycw.supabase.co/storage/v1/object/public/sounds/notif.mp3')
+            : null;
+        if (notificationSound) notificationSound.preload = 'auto';
+        let notificationSoundEnabled = false;
+        let activeTenantId;
+        let activeTenantOwnerId;
+        let activeTenantCoverUrl = null;
+        let tenantCoverPreviewObjectUrl = null;
+        let tenantIsOpen = false;
+        let tenantMenuItems = [];
+        let tenantOrders = [];
+        let tenantStatusChannel;
+        let refreshTimer;
+        let historyRefreshTimer;
+        let channel;
+        let reviewChannel;
+        let notificationSoundUnlocking = false;
+        let notificationSoundUnlockRequested = false;
+        const ACTIVE_ORDER_STATUSES = ['Menunggu Verifikasi', 'Menunggu', 'Diproses', 'Siap diambil'];
+        const CANCELLABLE_ORDER_STATUSES = ['Menunggu Verifikasi', 'Menunggu', 'Diproses'];
+        const HISTORY_ORDER_STATUSES = ['Selesai', 'Dibatalkan'];
+
+        window.playNotificationSound = function () {
+            if (!notificationSound || !notificationSoundEnabled) return;
+            notificationSound.volume = 1;
+            notificationSound.currentTime = 0;
+            notificationSound.play().catch((error) => {
+                console.error('Notification sound could not be played.', error);
+                notificationSoundEnabled = false;
+            });
+        };
+
+        async function unlockNotificationSound(event) {
+            if (!notificationSound || notificationSoundEnabled) return;
+            if (notificationSoundUnlocking) {
+                if (event instanceof Event) notificationSoundUnlockRequested = true;
+                return;
+            }
+            notificationSoundUnlocking = true;
+            notificationSound.volume = 0;
+            notificationSound.muted = false;
+            try {
+                await notificationSound.play();
+                notificationSound.pause();
+                notificationSound.currentTime = 0;
+                notificationSound.volume = 1;
+                notificationSoundEnabled = true;
+                document.getElementById('enableNotificationSound').hidden = true;
+                document.getElementById('soundStatus').textContent = 'Suara notifikasi aktif.';
+                document.removeEventListener('pointerdown', unlockNotificationSound);
+                document.removeEventListener('keydown', unlockNotificationSound);
+            } catch (error) {
+                notificationSound.volume = 1;
+                console.warn('Aktivasi audio notifikasi diblokir browser:', error);
+            } finally {
+                notificationSoundUnlocking = false;
+                if (notificationSoundUnlockRequested) {
+                    notificationSoundUnlockRequested = false;
+                    unlockNotificationSound();
+                }
+            }
+        }
+
+        const enableNotificationSound = document.getElementById('enableNotificationSound');
+        if (enableNotificationSound) {
+            enableNotificationSound.addEventListener('click', unlockNotificationSound);
+            document.addEventListener('pointerdown', unlockNotificationSound);
+            document.addEventListener('keydown', unlockNotificationSound);
+            unlockNotificationSound();
+        }
+
+        function showMessage(text, isError) {
+            if (!message) {
+                showTenantShellMessage(text, isError);
+                return;
+            }
+            message.textContent = text;
+            message.className = `mb-5 rounded-lg p-4 text-sm ${isError ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`;
+        }
+
+        function formatRupiah(value) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        function getJakartaDateKey(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return null;
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+            }).formatToParts(date);
+            const part = (type) => parts.find((item) => item.type === type)?.value;
+            return `${part('year')}-${part('month')}-${part('day')}`;
+        }
+
+        function getStatsDateRange(period) {
+            const today = getJakartaDateKey(new Date());
+            if (!today) return null;
+            const todayUtc = new Date(`${today}T00:00:00Z`);
+            let start = today;
+            if (period === 'last7') {
+                todayUtc.setUTCDate(todayUtc.getUTCDate() - 6);
+                start = todayUtc.toISOString().slice(0, 10);
+            } else if (period === 'month') {
+                start = `${today.slice(0, 7)}-01`;
+            }
+            return { start, end: today };
+        }
+
+        function renderTenantStats() {
+            const periodControl = document.getElementById('tenantStatsPeriod');
+            if (!periodControl) return;
+            const period = periodControl.value;
+            const range = getStatsDateRange(period);
+            if (!range) return;
+            const filteredOrders = tenantOrders.filter((order) => {
+                const orderDate = getJakartaDateKey(order.created_at);
+                return orderDate && orderDate >= range.start && orderDate <= range.end;
+            });
+            const pendingOrders = filteredOrders.filter((order) =>
+                order.status === 'Menunggu' || order.status === 'Menunggu Verifikasi'
+            );
+            const readyOrders = filteredOrders.filter((order) => order.status === 'Siap diambil');
+            document.getElementById('tenantOrderCount').textContent = String(filteredOrders.length);
+            document.getElementById('tenantPendingCount').textContent = String(pendingOrders.length);
+            document.getElementById('tenantReadyCount').textContent = String(readyOrders.length);
+            document.getElementById('tenantSalesTotal').textContent = formatRupiah(
+                filteredOrders
+                    .filter((order) => order.status !== 'Dibatalkan')
+                    .reduce((total, order) => total + Number(order.total || 0), 0)
+            );
+            const label = period === 'last7'
+                ? '7 hari terakhir'
+                : period === 'month'
+                    ? 'bulan ini'
+                    : 'hari ini';
+            document.getElementById('tenantStatsPeriodDescription').textContent =
+                `Angka berdasarkan pesanan ${label} (waktu WIB).`;
+
+        }
+
+        function renderRecentOrders(orders) {
+            const recentOrders = document.getElementById('recentOrdersList');
+            if (!recentOrders) return;
+            recentOrders.replaceChildren();
+            if (!orders.length) {
+                addText(recentOrders, 'p', 'p-5 text-sm text-slate-500', 'Belum ada pesanan.');
+                return;
+            }
+            [...orders]
+                .sort((left, right) => new Date(right.created_at) - new Date(left.created_at))
+                .slice(0, 5)
+                .forEach((order) => {
+                const row = document.createElement('article');
+                row.className = 'flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 last:border-b-0 dark:border-slate-700';
+                const details = document.createElement('div');
+                details.className = 'min-w-0';
+                addText(details, 'p', 'font-bold text-slate-800 dark:text-slate-100', `Pesanan ${order.nomor_pesanan || '—'}`);
+                addText(details, 'p', 'mt-1 text-xs text-slate-500', `Antrean ${order.nomor_antrean || '—'} · ${formatOrderDate(order.created_at)}`);
+                row.append(details);
+                addText(row, 'span', 'rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200', order.status);
+                recentOrders.append(row);
+            });
+        }
+
+        function addText(parent, tag, className, text) {
+            const element = document.createElement(tag);
+            element.className = className;
+            element.textContent = text ?? '';
+            parent.append(element);
+            return element;
+        }
+
+        function normalizeOrderAddons(value) {
+            let addons = value;
+            if (typeof addons === 'string') {
+                try {
+                    addons = JSON.parse(addons);
+                } catch (error) {
+                    console.error('Format add-on pesanan tidak valid:', error);
+                    return [];
+                }
+            }
+            if (!Array.isArray(addons)) return [];
+
+            return addons.flatMap((addon) => {
+                if (!addon || typeof addon !== 'object' || Array.isArray(addon)) return [];
+                const name = typeof addon.name === 'string' ? addon.name.trim() : '';
+                if (!name) return [];
+                const price = addon.price === null || addon.price === undefined || addon.price === ''
+                    ? null
+                    : Number(addon.price);
+                return [{ name, price: price !== null && Number.isFinite(price) ? price : null }];
+            });
+        }
+
+        function isTenantOpen(status) {
+            return status === true
+                || status === 1
+                || (typeof status === 'string' && ['true', '1'].includes(status.trim().toLowerCase()));
+        }
+
+        function formatScheduleTime(value) {
+            return value ? value.slice(0, 5) : null;
+        }
+
+        function formatDesiredOrderTime(value) {
+            if (typeof value !== 'string') return null;
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return null;
+            return new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Jakarta',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23'
+            }).format(date);
+        }
+
+        function updateTenantScheduleInfo(tenant) {
+            const scheduleInfo = document.getElementById('tenantScheduleInfo');
+            if (!scheduleInfo) return;
+            const openTime = formatScheduleTime(tenant.jam_buka);
+            const closeTime = formatScheduleTime(tenant.jam_tutup);
+            if (openTime && closeTime) {
+                const overrideUntil = tenant.override_until
+                    ? new Intl.DateTimeFormat('id-ID', {
+                        timeZone: 'Asia/Jakarta',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hourCycle: 'h23'
+                    }).format(new Date(tenant.override_until))
+                    : null;
+                scheduleInfo.textContent = `Jadwal otomatis ${openTime}–${closeTime} WIB${overrideUntil ? ` · Override sampai ${overrideUntil} WIB` : ''}`;
+            } else {
+                scheduleInfo.textContent = 'Jadwal otomatis belum diatur admin.';
+            }
+        }
+
+        function setTenantOpenStatus(isOpen, tenant = {}) {
+            tenantIsOpen = isTenantOpen(isOpen);
+            const button = document.getElementById('tenantOpenStatus');
+            if (!button) return;
+            button.classList.toggle('is-closed', !tenantIsOpen);
+            document.getElementById('tenantOpenStatusLabel').textContent = tenantIsOpen ? 'Tutup Manual' : 'Buka Manual';
+            button.setAttribute('aria-label', `${tenantIsOpen ? 'Tutup' : 'Buka'} kantin secara manual.`);
+            updateTenantScheduleInfo(tenant);
+        }
+
+        function setTenantDashboardUnavailable(statusLabel, connectionLabel, messageText, isError = true) {
+            const statusLabelElement = document.getElementById('tenantOpenStatusLabel');
+            if (statusLabelElement) statusLabelElement.textContent = statusLabel;
+            const statusButton = document.getElementById('tenantOpenStatus');
+            if (statusButton) statusButton.disabled = true;
+            if (connectionStatus) connectionStatus.textContent = connectionLabel;
+            if (messageText) showMessage(messageText, isError);
+        }
+
+        function subscribeToTenantStatus(ownerId) {
+            const statusRealtime = document.getElementById('tenantStatusRealtime');
+            if (typeof ownerId !== 'string' || !ownerId.trim()) {
+                if (statusRealtime) statusRealtime.textContent = 'Tenant belum dimuat.';
+                return;
+            }
+
+            tenantStatusChannel = db
+                .channel(`tenant-status-${ownerId}`)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'tenants',
+                    filter: `pemilik_id=eq.${ownerId}`
+                }, (payload) => {
+                    if (payload.new?.pemilik_id !== ownerId
+                        || !Object.prototype.hasOwnProperty.call(payload.new, 'status_buka')) return;
+                    setTenantOpenStatus(payload.new.status_buka, payload.new);
+                })
+                .subscribe((status, error) => {
+                    if (statusRealtime) statusRealtime.textContent = status === 'SUBSCRIBED'
+                        ? 'Realtime status kantin aktif.'
+                        : error
+                            ? `Realtime status ${status}: ${error.message}`
+                            : `Realtime status kantin: ${status}`;
+                    if (status !== 'SUBSCRIBED') {
+                        console.error('Realtime status tenant:', status, error);
+                    }
+                });
+        }
+
+        async function toggleTenantOpenStatus() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) {
+                showMessage('Status tenant belum dapat diperbarui karena data tenant belum dimuat.', true);
+                return;
+            }
+            const nextStatus = !tenantIsOpen;
+            const button = document.getElementById('tenantOpenStatus');
+            button.disabled = true;
+            const { error } = await db.rpc('set_tenant_manual_status', {
+                p_tenant_id: activeTenantId,
+                p_status_buka: nextStatus
+            });
+            button.disabled = false;
+            if (error) {
+                showMessage(`Status tenant gagal diperbarui: ${error.message}`, true);
+                return;
+            }
+            const { data: tenant, error: tenantError } = await db
+                .from('tenants')
+                .select('jam_buka, jam_tutup, override_until')
+                .eq('id', activeTenantId)
+                .single();
+            if (tenantError) {
+                showMessage(`Status berubah, tetapi jadwal override gagal dimuat: ${tenantError.message}`, true);
+                return;
+            }
+            setTenantOpenStatus(nextStatus, { ...tenant, status_buka: nextStatus });
+            const overrideUntil = tenant.override_until
+                ? new Intl.DateTimeFormat('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hourCycle: 'h23'
+                }).format(new Date(tenant.override_until))
+                : null;
+            showMessage(
+                `Tenant sekarang ${nextStatus ? 'buka' : 'tutup'} secara manual${overrideUntil ? ` sampai ${overrideUntil} WIB` : ' hingga jadwal otomatis dikonfigurasi'}.`,
+                false
+            );
+        }
+
+        function setTenantCoverPreview(url) {
+            const preview = document.getElementById('tenantCoverPreview');
+            const placeholder = document.getElementById('tenantCoverPlaceholder');
+            preview.hidden = !url;
+            placeholder.hidden = Boolean(url);
+            if (url) preview.src = url;
+            else preview.removeAttribute('src');
+        }
+
+        function setTenantCoverMessage(text, isError = false) {
+            const coverMessage = document.getElementById('tenantCoverMessage');
+            coverMessage.textContent = text;
+            coverMessage.className = `rounded-xl p-3 text-sm ${isError
+                ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200'
+                : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-200'}`;
+        }
+
+        function clearTenantCoverMessage() {
+            const coverMessage = document.getElementById('tenantCoverMessage');
+            coverMessage.textContent = '';
+            coverMessage.className = 'hidden rounded-xl p-3 text-sm';
+        }
+
+        function validateTenantCoverPhoto(file) {
+            if (!file) throw new Error('Pilih foto cover terlebih dahulu.');
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                throw new Error('Gunakan foto PNG, JPEG, atau WebP.');
+            }
+            if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran foto maksimal 5 MB.');
+        }
+
+        function getOwnedTenantCoverPath(imageUrl) {
+            if (typeof imageUrl !== 'string' || !imageUrl || !activeTenantId) return null;
+            let url;
+            try {
+                url = new URL(imageUrl);
+            } catch {
+                return null;
+            }
+            const marker = '/storage/v1/object/public/tenant-covers/';
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex < 0) return null;
+            let path;
+            try {
+                path = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+            } catch {
+                return null;
+            }
+            return path.startsWith(`${activeTenantId}-`) ? path : null;
+        }
+
+        async function removeTenantCoverPath(path) {
+            const { error } = await db.storage.from('tenant-covers').remove([path]);
+            return error ? `Gagal membersihkan foto cover: ${error.message}` : null;
+        }
+
+        async function saveTenantCover(event) {
+            event.preventDefault();
+            clearTenantCoverMessage();
+            const file = document.getElementById('tenantCoverFile').files?.[0] || null;
+            const submitButton = document.getElementById('saveTenantCoverButton');
+            let uploadedPath = null;
+            submitButton.disabled = true;
+            submitButton.textContent = 'Mengunggah...';
+            try {
+                if (!activeTenantId || !activeTenantOwnerId) {
+                    throw new Error('Data tenant belum siap. Muat ulang dashboard lalu coba lagi.');
+                }
+                validateTenantCoverPhoto(file);
+                const extension = {
+                    'image/png': 'png',
+                    'image/jpeg': 'jpg',
+                    'image/webp': 'webp'
+                }[file.type];
+                const destinationPath = `${activeTenantId}-${Date.now()}.${extension}`;
+
+                const { data: uploadData, error: uploadError } = await db.storage
+                    .from('tenant-covers')
+                    .upload(destinationPath, file, {
+                        cacheControl: '3600',
+                        contentType: file.type,
+                        upsert: false
+                    });
+                if (uploadError) throw new Error(`Foto cover gagal diunggah: ${uploadError.message}`);
+                if (!uploadData?.path) throw new Error('Foto cover berhasil diunggah tetapi lokasinya tidak diterima.');
+                uploadedPath = uploadData.path;
+
+                const { data: publicData } = db.storage.from('tenant-covers').getPublicUrl(uploadData.path);
+                if (!publicData?.publicUrl) throw new Error('URL publik foto cover tidak tersedia.');
+
+                const { data: updatedTenant, error: updateError } = await db
+                    .from('tenants')
+                    .update({ foto_url: publicData.publicUrl })
+                    .eq('id', activeTenantId)
+                    .eq('pemilik_id', activeTenantOwnerId)
+                    .select('id')
+                    .maybeSingle();
+                if (updateError) throw new Error(`Foto cover gagal disimpan: ${updateError.message}`);
+                if (!updatedTenant?.id) throw new Error('Tenant tidak ditemukan atau tidak dapat diperbarui oleh akun ini.');
+
+                const previousPath = getOwnedTenantCoverPath(activeTenantCoverUrl);
+                activeTenantCoverUrl = publicData.publicUrl;
+                setTenantCoverPreview(activeTenantCoverUrl);
+                document.getElementById('tenantCoverFile').value = '';
+                if (tenantCoverPreviewObjectUrl) URL.revokeObjectURL(tenantCoverPreviewObjectUrl);
+                tenantCoverPreviewObjectUrl = null;
+
+                let cleanupMessage = null;
+                if (previousPath && previousPath !== uploadedPath) {
+                    try {
+                        cleanupMessage = await removeTenantCoverPath(previousPath);
+                    } catch (error) {
+                        cleanupMessage = `Foto cover tersimpan, tetapi cover lama gagal dibersihkan: ${error.message || error}`;
+                    }
+                }
+                setTenantCoverMessage(
+                    cleanupMessage ? `Foto cover berhasil diperbarui. ${cleanupMessage}` : 'Foto cover berhasil diperbarui.',
+                    Boolean(cleanupMessage)
+                );
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan foto cover.';
+                let cleanupMessage = null;
+                if (uploadedPath) {
+                    try {
+                        cleanupMessage = await removeTenantCoverPath(uploadedPath);
+                    } catch (cleanupError) {
+                        cleanupMessage = `Foto cover baru gagal dibersihkan: ${cleanupError.message || cleanupError}`;
+                    }
+                }
+                setTenantCoverMessage([errorMessage, cleanupMessage].filter(Boolean).join(' '), true);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Simpan Foto Cover';
+            }
+        }
+
+        function formatOrderDate(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime())
+                ? '-'
+                : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+        }
+
+        function renderTenantMenu(menuItems) {
+            const menuList = document.getElementById('tenantMenuList');
+            tenantMenuItems = Array.isArray(menuItems) ? menuItems : [];
+            menuList.replaceChildren();
+            if (!tenantMenuItems.length) {
+                addText(menuList, 'p', 'text-sm text-slate-500', 'Belum ada menu yang terdaftar.');
+                return;
+            }
+            tenantMenuItems.forEach((item) => {
+                const row = document.createElement('article');
+                row.className = 'tenant-menu-item ui-enter bg-white dark:bg-slate-900';
+                if (item.foto_url) {
+                    const image = document.createElement('img');
+                    image.src = item.foto_url;
+                    image.alt = item.nama_menu;
+                    image.loading = 'lazy';
+                    row.append(image);
+                } else {
+                    addText(row, 'span', 'flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-2xl', '🍱');
+                }
+                const details = document.createElement('div');
+                details.className = 'min-w-0 flex-1';
+                addText(details, 'p', 'truncate text-sm font-bold text-slate-800 dark:text-slate-100', item.nama_menu);
+                addText(details, 'p', 'mt-1 text-xs text-slate-500 dark:text-slate-400', item.kategori || 'Menu kantin');
+                addText(details, 'p', 'mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200', formatRupiah(item.harga));
+                row.append(details);
+                addText(
+                    row,
+                    'span',
+                    `shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${item.tersedia ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`,
+                    item.tersedia ? 'Tersedia' : 'Habis'
+                );
+                const actions = document.createElement('div');
+                actions.className = 'flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 sm:justify-end';
+                const toggleButton = document.createElement('button');
+                toggleButton.type = 'button';
+                toggleButton.dataset.menuAction = 'toggle-stock';
+                toggleButton.dataset.menuId = item.id;
+                toggleButton.className = `min-h-11 rounded-lg border px-3 py-2 text-xs font-bold transition disabled:cursor-wait disabled:opacity-60 ${item.tersedia ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'}`;
+                toggleButton.textContent = item.tersedia ? 'Tandai Habis' : 'Tandai Tersedia';
+                toggleButton.setAttribute('aria-label', `${item.tersedia ? 'Tandai habis' : 'Tandai tersedia'}: ${item.nama_menu}`);
+                actions.append(toggleButton);
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.dataset.menuAction = 'edit';
+                editButton.dataset.menuId = item.id;
+                editButton.className = 'min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100 disabled:cursor-wait disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200';
+                editButton.textContent = 'Edit';
+                actions.append(editButton);
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.dataset.menuAction = 'delete';
+                deleteButton.dataset.menuId = item.id;
+                deleteButton.className = 'min-h-11 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 transition hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200';
+                deleteButton.textContent = 'Hapus';
+                actions.append(deleteButton);
+                row.append(actions);
+                menuList.append(row);
+            });
+        }
+
+        function setTenantMenuFormMessage(text, isError) {
+            const formMessage = document.getElementById('tenantMenuFormMessage');
+            formMessage.textContent = text;
+            formMessage.className = `rounded-xl p-3 text-sm ${isError ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200' : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-200'}`;
+        }
+
+        function clearTenantMenuFormMessage() {
+            const formMessage = document.getElementById('tenantMenuFormMessage');
+            formMessage.textContent = '';
+            formMessage.className = 'hidden rounded-xl p-3 text-sm';
+        }
+
+        function addTenantAddOnRow(addon = {}) {
+            const container = document.getElementById('tenantAddOnsContainer');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-[minmax(0,1fr)_minmax(5rem,7.5rem)_auto] items-center gap-2';
+
+            const id = document.createElement('input');
+            id.type = 'hidden';
+            id.dataset.addonId = '';
+            id.value = addon.id || '';
+
+            const name = document.createElement('input');
+            name.type = 'text';
+            name.maxLength = 120;
+            name.placeholder = 'Nama Add-On (misal: Extra Telur)';
+            name.setAttribute('aria-label', 'Nama add-on');
+            name.dataset.addonName = '';
+            name.value = addon.name || '';
+            name.className = 'min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+
+            const price = document.createElement('input');
+            price.type = 'number';
+            price.min = '0';
+            price.step = '1';
+            price.placeholder = 'Harga (misal: 3000)';
+            price.setAttribute('aria-label', 'Harga add-on');
+            price.dataset.addonPrice = '';
+            price.value = addon.price ?? '';
+            price.className = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Hapus';
+            remove.setAttribute('aria-label', 'Hapus add-on');
+            remove.className = 'rounded-lg px-2 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950';
+            remove.addEventListener('click', () => row.remove());
+
+            row.append(id, name, price, remove);
+            container.append(row);
+        }
+
+        function setTenantMenuAddons(addons = []) {
+            const container = document.getElementById('tenantAddOnsContainer');
+            container.replaceChildren();
+            addons.forEach((addon) => addTenantAddOnRow(addon));
+        }
+
+        function openTenantMenuDialog(item = null) {
+            const form = document.getElementById('tenantMenuForm');
+            form.reset();
+            clearTenantMenuFormMessage();
+            document.getElementById('tenantMenuId').value = item?.id || '';
+            document.getElementById('tenantMenuDialogTitle').textContent = item ? 'Edit Menu' : 'Tambah Menu Baru';
+            document.getElementById('tenantMenuName').value = item?.nama_menu || '';
+            document.getElementById('tenantMenuPrice').value = item?.harga ?? '';
+            document.getElementById('tenantMenuCategory').value = item?.kategori || '';
+            setTenantMenuAddons(Array.isArray(item?.add_ons) ? item.add_ons : []);
+            document.getElementById('tenantMenuPhotoHelp').textContent = item?.foto_url
+                ? 'Foto saat ini tersimpan. Pilih file baru jika ingin menggantinya (PNG, JPEG, atau WebP, maks. 5 MB).'
+                : 'PNG, JPEG, atau WebP, maksimal 5 MB.';
+            document.getElementById('tenantMenuDialog').showModal();
+            document.getElementById('tenantMenuName').focus();
+        }
+
+        function readTenantMenuAddons() {
+            const rows = document.getElementById('tenantAddOnsContainer').children;
+            const addons = [];
+            for (const row of rows) {
+                const name = row.querySelector('[data-addon-name]').value.trim();
+                const rawPrice = row.querySelector('[data-addon-price]').value;
+                if (!name && !rawPrice) continue;
+                const price = Number(rawPrice);
+                if (!name || name.length > 120) {
+                    throw new Error('Nama setiap add-on wajib diisi dan maksimal 120 karakter.');
+                }
+                if (rawPrice === '' || !Number.isSafeInteger(price) || price < 0) {
+                    throw new Error(`Harga add-on "${name}" harus berupa bilangan bulat minimal 0.`);
+                }
+                addons.push({
+                    id: row.querySelector('[data-addon-id]').value || crypto.randomUUID(),
+                    name,
+                    price
+                });
+            }
+            if (addons.length > 20) throw new Error('Maksimal 20 add-on per menu.');
+            return addons;
+        }
+
+        function readTenantMenuFields() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) {
+                throw new Error('Tenant belum terverifikasi. Muat ulang dashboard dan coba lagi.');
+            }
+            const namaMenu = document.getElementById('tenantMenuName').value.trim();
+            const kategori = document.getElementById('tenantMenuCategory').value.trim();
+            const hargaInput = document.getElementById('tenantMenuPrice').value;
+            const harga = Number(hargaInput);
+            if (!namaMenu || namaMenu.length > 120) throw new Error('Nama menu wajib diisi dan maksimal 120 karakter.');
+            if (!kategori || kategori.length > 80) throw new Error('Kategori wajib diisi dan maksimal 80 karakter.');
+            if (!hargaInput || !Number.isSafeInteger(harga) || harga < 0) {
+                throw new Error('Harga harus berupa bilangan bulat yang valid.');
+            }
+            return {
+                tenant_id: activeTenantId,
+                nama_menu: namaMenu,
+                harga,
+                kategori,
+                add_ons: readTenantMenuAddons()
+            };
+        }
+
+        function validateTenantMenuPhoto(file) {
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                throw new Error('Gunakan foto PNG, JPEG, atau WebP.');
+            }
+            if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran foto maksimal 5 MB.');
+        }
+
+        async function removeTenantMenuImagePath(path) {
+            const { error } = await db.storage.from('menu-images').remove([path]);
+            return error ? `Gagal membersihkan foto: ${error.message}` : null;
+        }
+
+        function getOwnedTenantMenuImagePath(imageUrl) {
+            if (typeof imageUrl !== 'string' || !imageUrl) return null;
+            let url;
+            try {
+                url = new URL(imageUrl);
+            } catch {
+                return null;
+            }
+            const marker = '/storage/v1/object/public/menu-images/';
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex < 0) return null;
+            let path;
+            try {
+                path = url.pathname
+                    .slice(markerIndex + marker.length)
+                    .split('/')
+                    .map(decodeURIComponent)
+                    .join('/');
+            } catch {
+                return null;
+            }
+            return path.split('/')[0] === activeTenantId ? path : null;
+        }
+
+        async function removeTenantMenuImage(imageUrl) {
+            const path = getOwnedTenantMenuImagePath(imageUrl);
+            return path ? removeTenantMenuImagePath(path) : null;
+        }
+
+        async function uploadTenantMenuPhoto(file) {
+            validateTenantMenuPhoto(file);
+            const extensionByType = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+            const path = `${activeTenantId}/${crypto.randomUUID()}.${extensionByType[file.type]}`;
+            const { data, error } = await db.storage.from('menu-images').upload(path, file, {
+                cacheControl: '3600',
+                contentType: file.type,
+                upsert: false
+            });
+            if (error) throw new Error(`Foto gagal diunggah: ${error.message}`);
+            if (!data?.path) throw new Error('Foto berhasil diunggah tetapi lokasi penyimpanannya tidak diterima.');
+            const { data: publicUrl } = db.storage.from('menu-images').getPublicUrl(data.path);
+            if (!publicUrl?.publicUrl) {
+                const cleanupError = await removeTenantMenuImagePath(data.path);
+                throw new Error(`URL foto tidak tersedia.${cleanupError ? ` ${cleanupError}` : ''}`);
+            }
+            return { path: data.path, url: publicUrl.publicUrl };
+        }
+
+        async function refreshTenantMenuAfterMutation(successMessage, cleanupMessage = null) {
+            let refreshed;
+            try {
+                refreshed = await loadTenantMenu();
+            } catch (error) {
+                const refreshError = error instanceof Error ? error.message : 'kesalahan jaringan tidak diketahui';
+                showMessage(
+                    `Perubahan menu tersimpan, tetapi daftar gagal dimuat ulang: ${refreshError}${cleanupMessage ? ` ${cleanupMessage}` : ''}`,
+                    true
+                );
+                return;
+            }
+            if (!refreshed) {
+                if (cleanupMessage) showMessage(`${message.textContent} ${cleanupMessage}`, true);
+                return;
+            }
+            showMessage(
+                cleanupMessage ? `${successMessage} ${cleanupMessage}` : successMessage,
+                Boolean(cleanupMessage)
+            );
+        }
+
+        function setTenantMenuCardBusy(button, isBusy) {
+            button.closest('.tenant-menu-item')?.querySelectorAll('button[data-menu-action]').forEach((action) => {
+                action.disabled = isBusy;
+            });
+        }
+
+        async function saveTenantMenu(event) {
+            event.preventDefault();
+            const submitButton = document.getElementById('saveTenantMenuButton');
+            const closeButtons = [
+                document.getElementById('closeTenantMenuDialog'),
+                document.getElementById('cancelTenantMenuDialog')
+            ];
+            const id = document.getElementById('tenantMenuId').value.trim();
+            const existingItem = id ? tenantMenuItems.find((item) => item.id === id) : null;
+            if (id && !existingItem) {
+                setTenantMenuFormMessage('Menu tidak ditemukan pada daftar terbaru. Muat ulang lalu coba lagi.', true);
+                return;
+            }
+            const file = document.getElementById('tenantMenuPhoto').files?.[0] || null;
+            let uploadedImage = null;
+            let fields;
+            let mutationSucceeded = false;
+            clearTenantMenuFormMessage();
+            submitButton.disabled = true;
+            closeButtons.forEach((button) => {
+                button.disabled = true;
+            });
+            submitButton.textContent = file ? 'Mengunggah foto...' : 'Menyimpan...';
+            try {
+                fields = readTenantMenuFields();
+                validateTenantMenuPhoto(file);
+                if (file) {
+                    uploadedImage = await uploadTenantMenuPhoto(file);
+                    fields.foto_url = uploadedImage.url;
+                    submitButton.textContent = 'Menyimpan menu...';
+                }
+                if (id) {
+                    const { data, error } = await db
+                        .from('menu_items')
+                        .update(fields)
+                        .eq('id', id)
+                        .eq('tenant_id', activeTenantId)
+                        .select('id')
+                        .maybeSingle();
+                    if (error) throw new Error(`Menu gagal diperbarui: ${error.message}`);
+                    if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat diperbarui oleh akun ini.');
+                } else {
+                    const { data, error } = await db
+                        .from('menu_items')
+                        .insert({ ...fields, tersedia: true, waktu_persiapan: 0 })
+                        .select('id')
+                        .maybeSingle();
+                    if (error) throw new Error(`Menu gagal ditambahkan: ${error.message}`);
+                    if (!data?.id) throw new Error('Menu gagal ditambahkan: ID menu baru tidak diterima.');
+                }
+                mutationSucceeded = true;
+            } catch (error) {
+                let cleanupMessage = null;
+                if (uploadedImage?.path) {
+                    try {
+                        cleanupMessage = await removeTenantMenuImagePath(uploadedImage.path);
+                    } catch (cleanupError) {
+                        cleanupMessage = `Foto baru gagal dibersihkan: ${cleanupError.message || cleanupError}`;
+                    }
+                }
+                const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan menu.';
+                setTenantMenuFormMessage([errorMessage, cleanupMessage].filter(Boolean).join(' '), true);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Simpan Menu';
+                closeButtons.forEach((button) => {
+                    button.disabled = false;
+                });
+            }
+            if (!mutationSucceeded) return;
+            document.getElementById('tenantMenuDialog').close();
+            let cleanupMessage = null;
+            if (uploadedImage && existingItem?.foto_url) {
+                try {
+                    cleanupMessage = await removeTenantMenuImage(existingItem.foto_url);
+                } catch (error) {
+                    cleanupMessage = `Menu tersimpan, tetapi foto lama gagal dihapus: ${error.message || error}`;
+                }
+            }
+            await refreshTenantMenuAfterMutation(`Menu berhasil ${id ? 'diperbarui' : 'ditambahkan'}.`, cleanupMessage);
+        }
+
+        async function toggleTenantMenuAvailability(item, button) {
+            setTenantMenuCardBusy(button, true);
+            try {
+                const { data, error } = await db
+                    .from('menu_items')
+                    .update({ tersedia: !item.tersedia })
+                    .eq('id', item.id)
+                    .eq('tenant_id', activeTenantId)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw new Error(`Status stok gagal diubah: ${error.message}`);
+                if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat diubah oleh akun ini.');
+                await refreshTenantMenuAfterMutation(`Status "${item.nama_menu}" diubah menjadi ${item.tersedia ? 'Habis' : 'Tersedia'}.`);
+            } catch (error) {
+                showMessage(error instanceof Error ? error.message : 'Terjadi kesalahan saat mengubah status stok.', true);
+            } finally {
+                setTenantMenuCardBusy(button, false);
+            }
+        }
+
+        async function deleteTenantMenu(item, button) {
+            if (!window.confirm(`Hapus menu "${item.nama_menu}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+            setTenantMenuCardBusy(button, true);
+            try {
+                const { data, error } = await db
+                    .from('menu_items')
+                    .delete()
+                    .eq('id', item.id)
+                    .eq('tenant_id', activeTenantId)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw new Error(`Menu gagal dihapus: ${error.message}`);
+                if (!data?.id) throw new Error('Menu tidak ditemukan atau tidak dapat dihapus oleh akun ini.');
+                let cleanupMessage = null;
+                try {
+                    cleanupMessage = await removeTenantMenuImage(item.foto_url);
+                } catch (error) {
+                    cleanupMessage = `Menu terhapus, tetapi foto gagal dihapus: ${error.message || error}`;
+                }
+                await refreshTenantMenuAfterMutation(`Menu "${item.nama_menu}" berhasil dihapus.`, cleanupMessage);
+            } catch (error) {
+                showMessage(error instanceof Error ? error.message : 'Terjadi kesalahan saat menghapus menu.', true);
+            } finally {
+                setTenantMenuCardBusy(button, false);
+            }
+        }
+
+        document.getElementById('tenantMenuList')?.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest('button[data-menu-action]');
+            if (!button || button.disabled) return;
+            const item = tenantMenuItems.find((menu) => menu.id === button.dataset.menuId);
+            if (!item) {
+                showMessage('Menu tidak ditemukan pada daftar terbaru. Muat ulang daftar menu.', true);
+                loadTenantMenu().catch((error) => {
+                    showMessage(`Gagal memuat ulang daftar menu: ${error.message || error}`, true);
+                });
+                return;
+            }
+            if (button.dataset.menuAction === 'edit') {
+                openTenantMenuDialog(item);
+            } else if (button.dataset.menuAction === 'toggle-stock') {
+                toggleTenantMenuAvailability(item, button);
+            } else if (button.dataset.menuAction === 'delete') {
+                deleteTenantMenu(item, button);
+            }
+        });
+
+        async function updateOrder(order, status, rejectionReason, actionButton) {
+            if (
+                typeof activeTenantId !== 'string'
+                || !activeTenantId.trim()
+                || typeof order?.id !== 'string'
+                || !order.id.trim()
+                || order.tenant_id !== activeTenantId
+            ) {
+                showMessage('ID pesanan atau tenant tidak valid. Muat ulang daftar pesanan dan coba lagi.', true);
+                return;
+            }
+            if (status === 'Dibatalkan' && !CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
+                await loadOrders();
+                return;
+            }
+            if (status === 'Dibatalkan' && (!rejectionReason || rejectionReason.length > 500)) {
+                showMessage('Alasan pembatalan wajib diisi dan maksimal 500 karakter.', true);
+                return;
+            }
+            const changes = { status };
+            if (status === 'Dibatalkan') changes.alasan_pembatalan = rejectionReason;
+            if (actionButton) actionButton.disabled = true;
+            let updatedOrder;
+            let error;
+            try {
+                let updateRequest = db
+                    .from('orders')
+                    .update(changes)
+                    .eq('id', order.id)
+                    .eq('tenant_id', activeTenantId);
+                if (status === 'Dibatalkan') {
+                    updateRequest = updateRequest.in('status', CANCELLABLE_ORDER_STATUSES);
+                }
+                ({ data: updatedOrder, error } = await updateRequest.select('id').maybeSingle());
+            } catch (requestError) {
+                console.error(`Permintaan update status pesanan ${order.id} gagal:`, requestError);
+                if (actionButton) actionButton.disabled = false;
+                const errorMessage = requestError instanceof Error ? requestError.message : String(requestError);
+                showMessage(`Status pesanan gagal diperbarui: ${errorMessage}`, true);
+                return;
+            }
+            if (error) {
+                console.error('Update status pesanan gagal.', {
+                    orderId: order.id,
+                    tenantId: activeTenantId,
+                    requestedStatus: status,
+                    code: error.code,
+                    message: error.message,
+                    details: error.details,
+                    hint: error.hint,
+                    error,
+                });
+                if (actionButton) actionButton.disabled = false;
+                const errorDetails = [error.message, error.details, error.hint, error.code && `Kode: ${error.code}`]
+                    .filter(Boolean)
+                    .join(' — ');
+                showMessage(`Status pesanan gagal diperbarui: ${errorDetails}`, true);
+                return;
+            }
+            if (!updatedOrder) {
+                console.error('Update tidak mengembalikan baris pesanan.', {
+                    orderId: order.id,
+                    tenantId: activeTenantId,
+                    requestedStatus: status,
+                    currentStatus: order.status,
+                    explanation: 'ID/tenant tidak cocok, atau policy UPDATE/SELECT RLS tidak mengizinkan baris.',
+                });
+                if (actionButton) actionButton.disabled = false;
+                showMessage(
+                    `Status pesanan ${order.nomor_pesanan} tidak berubah: database tidak mengembalikan baris yang cocok. Periksa ID pesanan, tenant, dan policy SELECT/UPDATE RLS yang aktif.`,
+                    true
+                );
+                await loadOrders();
+                return;
+            }
+            const localOrder = tenantOrders.find((item) => item.id === order.id);
+            if (localOrder) {
+                localOrder.status = status;
+                if (status === 'Dibatalkan') localOrder.alasan_pembatalan = rejectionReason;
+                renderOrders(tenantOrders);
+            }
+            if (status === 'Dibatalkan') {
+                try {
+                    const { data: notification, error: notificationError } = await db.functions.invoke('notify-order-rejected', {
+                        body: { order_id: order.id }
+                    });
+                    if (notificationError) {
+                        console.error('WhatsApp pembatalan pesanan gagal dikirim:', notificationError);
+                        showMessage(
+                            `Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim: ${notificationError.message}`,
+                            true
+                        );
+                    } else if (notification?.success !== true) {
+                        showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim.`, true);
+                    } else {
+                        showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan dan WhatsApp berhasil dikirim.`, false);
+                    }
+                } catch (notificationError) {
+                    console.error('Permintaan WhatsApp pembatalan pesanan gagal:', notificationError);
+                    showMessage(`Pesanan ${order.nomor_pesanan} dibatalkan, tetapi WhatsApp gagal dikirim.`, true);
+                }
+            } else {
+                showMessage(`Status pesanan ${order.nomor_pesanan} diperbarui menjadi ${status}.`, false);
+            }
+            await Promise.all([loadOrders(), loadTenantMenu()]);
+        }
+
+        ordersList?.addEventListener('click', async (event) => {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest('button[data-order-action]');
+            if (!button || !ordersList.contains(button)) return;
+
+            const orderId = button.dataset.orderId;
+            if (!orderId) {
+                console.error('Tombol tindakan pesanan tidak memiliki ID pesanan.');
+                showMessage('ID pesanan tidak ditemukan. Muat ulang daftar pesanan.', true);
+                return;
+            }
+            const order = tenantOrders.find((item) => item.id === orderId);
+            if (!order) {
+                console.error(`Pesanan ${orderId} tidak ditemukan pada daftar yang sedang ditampilkan.`);
+                showMessage('Data pesanan sudah berubah. Daftar pesanan sedang dimuat ulang.', true);
+                loadOrders();
+                return;
+            }
+
+            if (button.dataset.orderAction === 'chat-buyer') {
+                if (typeof order.token_pesanan !== 'string' || !order.token_pesanan.trim()) {
+                    showMessage('Token pesanan tidak tersedia. Muat ulang daftar pesanan.', true);
+                    return;
+                }
+                orderChat.open(order.token_pesanan, 'tenant');
+                return;
+            }
+
+            if (button.dataset.orderAction === 'cancel-order') {
+                if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                    showMessage('Pesanan ini sudah tidak dapat dibatalkan.', true);
+                    await loadOrders();
+                    return;
+                }
+                const enteredReason = window.prompt('Alasan Pembatalan');
+                if (enteredReason === null) return;
+                const rejectionReason = enteredReason.trim();
+                if (!rejectionReason || rejectionReason.length > 500) {
+                    showMessage('Alasan pembatalan wajib diisi dan maksimal 500 karakter.', true);
+                    return;
+                }
+                await updateOrder(order, 'Dibatalkan', rejectionReason, button);
+                return;
+            }
+
+            const nextStatus = button.dataset.nextStatus;
+            if (!nextStatus) {
+                console.error(`Tombol tindakan pesanan ${orderId} tidak memiliki status tujuan.`);
+                showMessage('Status tujuan pesanan tidak ditemukan. Muat ulang daftar pesanan.', true);
+                return;
+            }
+            updateOrder(order, nextStatus, undefined, button);
+        });
+
+        function renderOrders(orders) {
+            tenantOrders = orders;
+            if (document.getElementById('tenantStatsPeriod')) renderTenantStats();
+
+            const activeOrders = orders.filter((order) => ACTIVE_ORDER_STATUSES.includes(order.status));
+            ordersList.replaceChildren();
+            if (!activeOrders.length) {
+                orderChat?.setUnreadTargets([]);
+                addText(ordersList, 'p', 'p-6 text-sm text-slate-500', 'Belum ada pesanan aktif.');
+                return;
+            }
+
+            const chatTargets = [];
+            activeOrders.forEach((order) => {
+                if (typeof order.id !== 'string' || !order.id.trim()) {
+                    console.error('Pesanan diabaikan saat dirender karena ID tidak valid.');
+                    return;
+                }
+                const row = document.createElement('article');
+                row.className = 'tenant-order-row ui-enter';
+                row.dataset.orderId = order.id;
+                const identity = document.createElement('div');
+                identity.className = 'min-w-[12rem] flex-1';
+                addText(
+                    identity,
+                    'p',
+                    'mb-2 inline-flex items-center rounded-lg border border-amber-200 bg-amber-100 px-3 py-1.5 text-base font-black tracking-wide text-amber-900',
+                    `ANTREAN ${order.nomor_antrean || 'Belum tersedia'}`
+                );
+                addText(identity, 'h3', 'text-sm font-extrabold text-slate-900', `Pesanan ${order.nomor_pesanan}`);
+                const customer = document.createElement('p');
+                customer.className = 'mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700';
+                if (order.mahasiswa_id == null) {
+                    addText(customer, 'span', 'rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600', 'Guest');
+                } else {
+                    addText(customer, 'span', 'rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700', 'Mahasiswa');
+                    addText(customer, 'span', '', order.nama_mahasiswa || 'Mahasiswa');
+                }
+                identity.append(customer);
+                if (order.phone) {
+                    addText(identity, 'p', 'mt-1 text-xs text-slate-500', order.phone);
+                }
+                const itemDetails = document.createElement('div');
+                itemDetails.className = 'mt-2 space-y-2 text-xs text-slate-600';
+                if (order.order_items?.length) {
+                    order.order_items.forEach((item) => {
+                        const itemDetail = document.createElement('div');
+                        addText(
+                            itemDetail,
+                            'p',
+                            'font-semibold text-slate-700',
+                            `${item.nama_menu} × ${item.jumlah}${item.catatan ? ` (${item.catatan})` : ''}`
+                        );
+                        const addons = normalizeOrderAddons(item.add_ons);
+                        if (addons.length) {
+                            const addonList = document.createElement('ul');
+                            addonList.className = 'ml-4 mt-1 space-y-0.5 pl-2 text-slate-600';
+                            addons.forEach((addon) => {
+                                const addonPrice = addon.price === null
+                                    ? null
+                                    : addon.price === 0
+                                        ? 'Gratis'
+                                        : `+ ${formatRupiah(addon.price)}`;
+                                addText(
+                                    addonList,
+                                    'li',
+                                    '',
+                                    `- ${addon.name}${addonPrice ? ` (${addonPrice})` : ''}`
+                                );
+                            });
+                            itemDetail.append(addonList);
+                        }
+                        itemDetails.append(itemDetail);
+                    });
+                } else {
+                    addText(itemDetails, 'p', '', 'Rincian menu tidak tersedia.');
+                }
+                identity.append(itemDetails);
+                const isDelivery = order.tipe_pesanan === 'antar';
+                const orderTypeBadge = isDelivery
+                    ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800', 'Antar')
+                    : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-slate-700', 'Ambil');
+                orderTypeBadge.setAttribute('aria-label', `Tipe pesanan: ${isDelivery ? 'Antar' : 'Ambil'}`);
+                const desiredTime = formatDesiredOrderTime(order.waktu_diinginkan);
+                if (desiredTime) {
+                    addText(identity, 'span', 'ml-2 mt-2 inline-flex rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-800', `Estimasi: ${desiredTime} WIB`);
+                }
+                if (isDelivery) {
+                    const deliveryAddressCard = document.createElement('div');
+                    deliveryAddressCard.className = 'mt-2 min-w-0 rounded-lg border border-slate-600 bg-slate-800/80 p-2';
+                    addText(deliveryAddressCard, 'span', 'block text-xs font-medium text-slate-400', 'Alamat pengantaran:');
+                    addText(
+                        deliveryAddressCard,
+                        'span',
+                        'block min-w-0 break-words text-sm font-semibold text-slate-100',
+                        order.alamat_antar || 'Alamat belum tersedia.'
+                    );
+                    identity.append(deliveryAddressCard);
+                }
+                const paymentBadge = order.metode_pembayaran === 'tunai'
+                    ? addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-800', 'Tunai')
+                    : addText(identity, 'span', 'mt-2 inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-extrabold text-blue-800', 'QRIS');
+                paymentBadge.setAttribute('aria-label', `Metode pembayaran: ${order.metode_pembayaran === 'tunai' ? 'Tunai' : 'QRIS'}`);
+                if (order.status === 'Dibatalkan' && order.alasan_pembatalan) {
+                    addText(identity, 'p', 'mt-2 rounded-md bg-rose-50 p-2 text-xs text-rose-700', `Alasan penolakan: ${order.alasan_pembatalan}`);
+                }
+                if (order.status === 'Menunggu Verifikasi') {
+                    addText(identity, 'p', 'mt-3 text-xs text-slate-500', 'Periksa nominal dan detail bukti transfer sebelum memverifikasi pembayaran.');
+                    if (order.bukti_transfer) {
+                        const proofLink = document.createElement('a');
+                        proofLink.href = order.bukti_transfer;
+                        proofLink.target = '_blank';
+                        proofLink.rel = 'noopener noreferrer';
+                        proofLink.className = 'mt-3 inline-block';
+                        const proofImage = document.createElement('img');
+                        proofImage.src = order.bukti_transfer;
+                        proofImage.alt = `Bukti transfer pesanan ${order.nomor_pesanan}`;
+                        proofImage.loading = 'lazy';
+                        proofImage.className = 'max-h-48 max-w-full rounded-lg border border-slate-200 object-contain';
+                        proofLink.append(proofImage);
+                        identity.append(proofLink);
+                    } else {
+                        addText(identity, 'p', 'mt-3 text-xs font-semibold text-rose-600', 'Bukti transfer belum tersedia.');
+                    }
+                }
+                row.append(identity);
+                const statusColor = order.status === 'Siap diambil'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : order.status === 'Selesai'
+                        ? 'bg-slate-100 text-slate-600'
+                        : order.status === 'Dibatalkan'
+                            ? 'bg-rose-50 text-rose-700'
+                            : 'bg-amber-50 text-amber-800';
+                const status = addText(row, 'span', `rounded-full px-3 py-1 text-xs font-bold ${statusColor}`, order.status);
+                status.setAttribute('aria-label', `Status: ${order.status}`);
+                addText(row, 'p', 'min-w-24 text-sm font-extrabold text-slate-900', formatRupiah(order.total));
+                const actions = document.createElement('div');
+                actions.className = 'flex flex-wrap items-center gap-2';
+                if (order.status === 'Menunggu Verifikasi') {
+                    const verifyButton = document.createElement('button');
+                    verifyButton.type = 'button';
+                    verifyButton.className = 'tenant-order-action';
+                    verifyButton.textContent = 'Verifikasi Pembayaran';
+                    verifyButton.dataset.orderAction = 'update-status';
+                    verifyButton.dataset.orderId = order.id;
+                    verifyButton.dataset.nextStatus = 'Diproses';
+                    actions.append(verifyButton);
+
+                } else if (order.status === 'Menunggu') {
+                    const action = document.createElement('button');
+                    action.type = 'button';
+                    action.className = 'tenant-order-action';
+                    action.textContent = order.metode_pembayaran === 'tunai' ? 'Terima & Proses' : 'Terima Pesanan';
+                    action.dataset.orderAction = 'update-status';
+                    action.dataset.orderId = order.id;
+                    action.dataset.nextStatus = 'Diproses';
+                    actions.append(action);
+                } else if (order.status === 'Diproses') {
+                    const action = document.createElement('button');
+                    action.type = 'button';
+                    action.className = 'tenant-order-action';
+                    action.textContent = 'Siap Diambil';
+                    action.dataset.orderAction = 'update-status';
+                    action.dataset.orderId = order.id;
+                    action.dataset.nextStatus = 'Siap diambil';
+                    actions.append(action);
+                } else if (order.status === 'Siap diambil') {
+                    const action = document.createElement('button');
+                    action.type = 'button';
+                    action.className = 'tenant-order-action bg-emerald-600 hover:bg-emerald-700';
+                    action.textContent = 'Selesaikan Pesanan';
+                    action.dataset.orderAction = 'update-status';
+                    action.dataset.orderId = order.id;
+                    action.dataset.nextStatus = 'Selesai';
+                    actions.append(action);
+                }
+                if (CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+                    const cancelButton = document.createElement('button');
+                    cancelButton.type = 'button';
+                    cancelButton.className = 'tenant-order-action bg-rose-600 hover:bg-rose-700';
+                    cancelButton.textContent = 'Batalkan';
+                    cancelButton.dataset.orderAction = 'cancel-order';
+                    cancelButton.dataset.orderId = order.id;
+                    actions.append(cancelButton);
+                }
+                const chatButton = document.createElement('button');
+                chatButton.type = 'button';
+                chatButton.className = 'tenant-order-action relative bg-slate-700 hover:bg-slate-800';
+                chatButton.textContent = 'Chat Pembeli';
+                chatButton.dataset.orderAction = 'chat-buyer';
+                chatButton.dataset.orderId = order.id;
+                const unreadBadge = document.createElement('span');
+                unreadBadge.className = 'absolute -right-1 -top-1 hidden min-h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-bold leading-none text-white';
+                unreadBadge.setAttribute('aria-live', 'polite');
+                unreadBadge.setAttribute('aria-label', '0 pesan belum dibaca');
+                chatButton.append(unreadBadge);
+                if (typeof order.token_pesanan === 'string') {
+                    chatTargets.push({
+                        token: order.token_pesanan,
+                        role: 'tenant',
+                        badge: unreadBadge,
+                    });
+                }
+                actions.append(chatButton);
+                row.append(actions);
+                ordersList.append(row);
+            });
+            orderChat?.setUnreadTargets(chatTargets);
+        }
+
+        async function loadOrders() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
+            const { data: orders, error } = await db
+                .from('orders')
+                .select('id, tenant_id, token_pesanan, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
+                .eq('tenant_id', activeTenantId)
+                .order('id', { ascending: false });
+            if (error) {
+                showMessage(`Gagal memuat pesanan: ${error.message}`, true);
+                return;
+            }
+            const loadedOrders = orders || [];
+            if (ordersList) {
+                renderOrders(loadedOrders);
+            } else {
+                tenantOrders = loadedOrders;
+                renderTenantStats();
+                renderRecentOrders(loadedOrders);
+            }
+        }
+
+        async function loadOrderHistory() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
+            const historyBody = document.getElementById('tenantHistoryBody');
+            if (!historyBody) return;
+            const { data: orders, error } = await db
+                .from('orders')
+                .select('id, nomor_pesanan, nomor_antrean, status, alasan_pembatalan, created_at, completed_at, nama_mahasiswa, total, order_items(id, nama_menu, jumlah, add_ons), tenant_reviews!tenant_reviews_order_id_fkey(rating, feedback_text)')
+                .eq('tenant_id', activeTenantId)
+                .in('status', HISTORY_ORDER_STATUSES)
+                .order('completed_at', { ascending: false, nullsFirst: false });
+            historyBody.replaceChildren();
+            if (error) {
+                const row = document.createElement('tr');
+                const cell = addText(row, 'td', 'px-5 py-4 text-sm text-rose-600', `Gagal memuat riwayat pesanan: ${error.message}`);
+                cell.colSpan = 6;
+                historyBody.append(row);
+                return;
+            }
+            const dateFrom = document.getElementById('historyDateFrom')?.value || '';
+            const dateTo = document.getElementById('historyDateTo')?.value || '';
+            const historyOrders = (orders || []).filter((order) => {
+                if (!HISTORY_ORDER_STATUSES.includes(order.status)) return false;
+                const date = getJakartaDateKey(order.completed_at || order.created_at);
+                return date && (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
+            });
+            if (!historyOrders.length) {
+                const row = document.createElement('tr');
+                const cell = addText(row, 'td', 'px-5 py-4 text-sm text-slate-500', 'Belum ada riwayat pesanan.');
+                cell.colSpan = 6;
+                historyBody.append(row);
+                return;
+            }
+            historyOrders.forEach((order) => {
+                const row = document.createElement('tr');
+                const queueCell = document.createElement('td');
+                queueCell.className = 'px-5 py-4';
+                addText(queueCell, 'p', 'font-extrabold text-amber-900', `ANTREAN ${order.nomor_antrean || '-'}`);
+                addText(queueCell, 'p', 'mt-1 text-xs font-semibold text-slate-500', order.nomor_pesanan || '-');
+                const isCancelled = order.status === 'Dibatalkan';
+                addText(
+                    queueCell,
+                    'span',
+                    isCancelled
+                        ? 'mt-2 inline-flex max-w-full items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700'
+                        : 'mt-2 inline-flex max-w-full items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700',
+                    order.status
+                );
+                if (isCancelled && typeof order.alasan_pembatalan === 'string' && order.alasan_pembatalan.trim()) {
+                    addText(
+                        queueCell,
+                        'p',
+                        'mt-2 max-w-xs break-words whitespace-pre-wrap text-xs text-rose-700',
+                        `Alasan: ${order.alasan_pembatalan.trim()}`
+                    );
+                }
+                row.append(queueCell);
+                addText(row, 'td', 'whitespace-nowrap px-5 py-4 text-slate-600', formatOrderDate(order.completed_at || order.created_at));
+                addText(row, 'td', 'px-5 py-4 text-slate-700', order.nama_mahasiswa || 'Mahasiswa');
+                const menuCell = document.createElement('td');
+                menuCell.className = 'max-w-sm px-5 py-4';
+                const menuList = document.createElement('ul');
+                menuList.className = 'space-y-2';
+                (order.order_items || []).forEach((item) => {
+                    const menuRow = document.createElement('li');
+                    addText(menuRow, 'p', 'font-semibold text-slate-800', `${item.nama_menu} × ${item.jumlah}`);
+                    const addons = normalizeOrderAddons(item.add_ons);
+                    if (addons.length) {
+                        const addonText = addons.map((addon) => {
+                            const price = addon.price === null ? '' : addon.price === 0 ? ' (Gratis)' : ` (+${formatRupiah(addon.price)})`;
+                            return `${addon.name}${price}`;
+                        }).join(', ');
+                        addText(menuRow, 'p', 'mt-1 text-xs text-slate-500', `Add-on: ${addonText}`);
+                    }
+                    menuList.append(menuRow);
+                });
+                menuCell.append(menuList);
+                row.append(menuCell);
+                addText(row, 'td', 'whitespace-nowrap px-5 py-4 font-semibold text-slate-800', formatRupiah(order.total));
+                const reviewCell = document.createElement('td');
+                reviewCell.className = 'max-w-sm px-5 py-4';
+                const review = Array.isArray(order.tenant_reviews) ? order.tenant_reviews[0] : order.tenant_reviews;
+                addText(reviewCell, 'p', 'font-bold text-amber-700', review?.rating ? `${review.rating} / 5 ★` : 'Belum ada rating');
+                addText(reviewCell, 'p', 'mt-1 break-words whitespace-pre-wrap text-slate-600', review?.feedback_text || 'Belum ada saran atau masukan.');
+                row.append(reviewCell);
+                historyBody.append(row);
+            });
+        }
+
+        async function loadTenantMenu() {
+            if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return false;
+            const menuList = document.getElementById('tenantMenuList');
+            if (!menuList) return true;
+            const { data: menuItems, error } = await db
+                .from('menu_items')
+                .select('id, nama_menu, kategori, harga, tersedia, foto_url, add_ons')
+                .eq('tenant_id', activeTenantId)
+                .order('nama_menu');
+            if (error) {
+                showMessage(`Gagal memuat menu kantin: ${error.message}`, true);
+                return false;
+            }
+            renderTenantMenu(menuItems || []);
+            return true;
+        }
+
+        function scheduleRefresh() {
+            window.clearTimeout(refreshTimer);
+            refreshTimer = window.setTimeout(loadOrders, 200);
+        }
+
+        function scheduleHistoryRefresh() {
+            window.clearTimeout(historyRefreshTimer);
+            historyRefreshTimer = window.setTimeout(() => {
+                loadOrderHistory().catch((error) => {
+                    console.error('Gagal memperbarui riwayat feedback:', error);
+                });
+            }, 200);
+        }
+
+        async function initialize() {
+            const context = await getTenantContext();
+            if (!context) return;
+            const { session, tenant } = context;
+            activeTenantId = tenant.id;
+            activeTenantOwnerId = session.user.id;
+            activeTenantCoverUrl = tenant.foto_url || null;
+            const setText = (id, value) => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = value;
+            };
+            setText('tenantProfileName', tenant.nama_tenant || '—');
+            setText('tenantProfileLocation', tenant.lokasi || 'Lokasi belum diatur.');
+            setText('tenantProfileHours', tenant.jam_operasional || 'Jam operasional belum diatur.');
+
+            const menuButton = document.getElementById('addTenantMenuButton');
+            if (menuButton) menuButton.disabled = false;
+            const coverButton = document.getElementById('saveTenantCoverButton');
+            if (coverButton) coverButton.disabled = false;
+            if (document.getElementById('tenantCoverPreview')) setTenantCoverPreview(activeTenantCoverUrl);
+
+            if (page === 'beranda') {
+                setTenantOpenStatus(tenant.status_buka, tenant);
+                const openStatusButton = document.getElementById('tenantOpenStatus');
+                if (openStatusButton) openStatusButton.disabled = false;
+                subscribeToTenantStatus(session.user.id);
+            }
+
+            if (['beranda', 'pesanan', 'riwayat'].includes(page)) {
+                channel = db
+                    .channel(`tenant-orders-${activeTenantId}`)
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'orders',
+                        filter: `tenant_id=eq.${activeTenantId}`
+                    }, (payload) => {
+                        if (payload.eventType === 'INSERT' && payload.new?.tenant_id === activeTenantId) {
+                            window.playNotificationSound?.();
+                        }
+                        const changedTenantId = payload.new?.tenant_id || payload.old?.tenant_id;
+                        if (changedTenantId && changedTenantId !== activeTenantId) return;
+                        if (page === 'riwayat') scheduleHistoryRefresh();
+                        else scheduleRefresh();
+                    })
+                    .subscribe((status, error) => {
+                        if (connectionStatus) {
+                            connectionStatus.textContent = status === 'SUBSCRIBED'
+                                ? 'Realtime aktif'
+                                : error
+                                    ? `Realtime ${status}: ${error.message}`
+                                    : `Realtime: ${status}`;
+                        }
+                        if (status !== 'SUBSCRIBED') console.error('Realtime pesanan tenant:', status, error);
+                    });
+            }
+
+            if (page === 'riwayat') {
+                reviewChannel = db
+                    .channel(`tenant-reviews-${activeTenantId}`)
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'tenant_reviews',
+                        filter: `tenant_id=eq.${activeTenantId}`,
+                    }, (payload) => {
+                        const changedTenantId = payload.new?.tenant_id || payload.old?.tenant_id;
+                        if (changedTenantId === activeTenantId) scheduleHistoryRefresh();
+                    })
+                    .subscribe((status, error) => {
+                        if (status !== 'SUBSCRIBED') console.error('Realtime feedback tenant:', status, error);
+                    });
+            }
+
+            const tenantOpenStatus = document.getElementById('tenantOpenStatus');
+            tenantOpenStatus?.addEventListener('click', toggleTenantOpenStatus);
+            document.getElementById('tenantStatsPeriod')?.addEventListener('change', renderTenantStats);
+            document.getElementById('addTenantMenuButton')?.addEventListener('click', () => openTenantMenuDialog());
+            document.getElementById('addTenantAddOnBtn')?.addEventListener('click', () => addTenantAddOnRow());
+            document.getElementById('tenantCoverForm')?.addEventListener('submit', saveTenantCover);
+            document.getElementById('tenantCoverFile')?.addEventListener('change', (event) => {
+                clearTenantCoverMessage();
+                if (tenantCoverPreviewObjectUrl) URL.revokeObjectURL(tenantCoverPreviewObjectUrl);
+                tenantCoverPreviewObjectUrl = null;
+                const file = event.currentTarget.files?.[0];
+                if (file && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                    tenantCoverPreviewObjectUrl = URL.createObjectURL(file);
+                    setTenantCoverPreview(tenantCoverPreviewObjectUrl);
+                } else {
+                    setTenantCoverPreview(activeTenantCoverUrl);
+                }
+            });
+            document.getElementById('tenantCoverPreview')?.addEventListener('error', () => {
+                setTenantCoverPreview(null);
+                if (activeTenantCoverUrl) {
+                    setTenantCoverMessage('Pratinjau foto cover tidak dapat dimuat. Pilih foto baru untuk menggantinya.', true);
+                }
+            });
+            document.getElementById('tenantMenuForm')?.addEventListener('submit', saveTenantMenu);
+            document.getElementById('closeTenantMenuDialog')?.addEventListener('click', () => {
+                document.getElementById('tenantMenuDialog').close();
+            });
+            document.getElementById('cancelTenantMenuDialog')?.addEventListener('click', () => {
+                document.getElementById('tenantMenuDialog').close();
+            });
+            document.getElementById('tenantMenuDialog')?.addEventListener('click', (event) => {
+                if (event.target === event.currentTarget && !document.getElementById('saveTenantMenuButton').disabled) {
+                    event.currentTarget.close();
+                }
+            });
+            document.getElementById('tenantMenuDialog')?.addEventListener('cancel', (event) => {
+                if (document.getElementById('saveTenantMenuButton').disabled) event.preventDefault();
+            });
+            document.getElementById('historyDateFrom')?.addEventListener('change', loadOrderHistory);
+            document.getElementById('historyDateTo')?.addEventListener('change', loadOrderHistory);
+            document.getElementById('historyDateReset')?.addEventListener('click', () => {
+                document.getElementById('historyDateFrom').value = '';
+                document.getElementById('historyDateTo').value = '';
+                loadOrderHistory();
+            });
+
+            window.addEventListener('pagehide', () => {
+                window.clearTimeout(refreshTimer);
+                window.clearTimeout(historyRefreshTimer);
+                if (channel) db.removeChannel(channel);
+                if (reviewChannel) db.removeChannel(reviewChannel);
+                if (tenantStatusChannel) db.removeChannel(tenantStatusChannel);
+            });
+
+            if (page === 'beranda' || page === 'pesanan') await loadOrders();
+            if (page === 'menu') await loadTenantMenu();
+            if (page === 'riwayat') await loadOrderHistory();
+        }
+
+        initialize().catch((error) => {
+            console.error('Gagal menginisialisasi halaman tenant:', error);
+            showTenantShellMessage(
+                error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat halaman tenant.'
+            );
+        });
