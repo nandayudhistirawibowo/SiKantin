@@ -68,6 +68,7 @@ SiKantin UYM menyatukan katalog tenant dan menu dengan alur pemesanan web. Setel
 - Memilih pembayaran QRIS atau tunai di kasir. QRIS mewajibkan unggah bukti transfer; tunai tidak memerlukan unggahan bukti.
 - Melihat konfirmasi, nomor pesanan, nomor antrean, dan token.
 - Membuka halaman **Cek Pesanan** dengan token untuk melihat item, total, status, dan pembaruan realtime; membuka chat dengan tenant dan membatalkan pesanan yang masih berstatus `Menunggu Verifikasi` atau `Menunggu` dengan alasan.
+- Setelah order sukses, banner di `/cek-pesanan` mengingatkan pembeli Guest maupun Mahasiswa agar menyimpan token; pembeli dapat menyalin token atau menutup banner.
 - Halaman Cek Pesanan menampilkan skeleton saat token diperiksa, penanda sukses di dalam card saat order ditemukan, serta pesan error pada area lookup saat gagal. Token dapat disalin dari ikon di dalam input; ikon berubah menjadi centang hijau sementara setelah berhasil disalin.
 - Melihat judul dan subteks status dinamis sesuai fase dan tipe Ambil/Antar. Pada status `Diproses`, countdown estimasi diperbarui setiap 60 detik tanpa refresh; jika `waktu_diinginkan` tidak tersedia, UI memakai `created_at + 15 menit`.
 - Untuk pesanan Antar berstatus `Siap diambil`, halaman pelacakan menunjukkan instruksi pengantaran, ikon delivery, pesan “Pesanan sedang diantar ke lokasi Anda.”, label stepper “Diantar”, dan status “Segera Diantar”. Tampilan pickup tetap memakai ikon dan teks Ambil.
@@ -97,8 +98,10 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 ### 6.3 Pemilik Tenant
 
 - Login ke dashboard dan hanya mengelola data tenant yang terkait dengan akunnya.
+- Menggunakan portal lima halaman dengan `TenantShell.astro`: `/tenant-dashboard`, `/tenant-pesanan`, `/tenant-menu`, `/tenant-riwayat`, dan `/tenant-profil-toko`; layout menyediakan drawer mobile dan sidebar desktop.
 - Melihat ringkasan pendapatan dan jumlah pesanan dengan filter Hari Ini, 7 Hari Terakhir, atau Bulan Ini. Periode menggunakan `created_at` berdasarkan tanggal WIB; pendapatan tidak mencakup pesanan dibatalkan.
-- Melihat pesanan baru, detail order, pesanan yang perlu diproses, pesanan siap diambil, dan riwayat order selesai beserta menu/add-on, rating, dan saran pelanggan.
+- Dashboard menampilkan **Pesanan Aktif Sekarang** dengan empat status aktif (`Menunggu Verifikasi`, `Menunggu`, `Diproses`, `Siap diambil`), kartu antrean/status yang menonjol, waktu WIB, empty state, dan pembaruan realtime. Riwayat selesai/dibatalkan tersedia terpisah.
+- Melihat detail order, menu/add-on, rating, dan saran pelanggan; mengelola menu dari halaman Menu Saya.
 - Memeriksa detail pesanan serta bukti pembayaran QRIS yang diunggah.
 - Melihat badge Ambil/Antar, alamat pengantaran bila ada, dan estimasi waktu pesanan.
 - Untuk pesanan QRIS, melakukan tindakan verifikasi manual pada dashboard tenant: menerima ke proses atau membatalkan dengan alasan. Pesanan tunai mulai berstatus `Menunggu` dan dapat diterima untuk diproses.
@@ -107,6 +110,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 - Membuka chat pembeli pada kartu pesanan aktif dan menerima/mengirim pesan realtime.
 - Melihat badge unread per order saat pembeli mengirim pesan ketika panel chat untuk order tersebut tertutup; badge direset saat chat dibuka.
 - Mengelola ketersediaan dan informasi menu tenant pada cakupan akses yang diberikan aplikasi.
+- Mengunggah foto cover toko dari Profil Toko. Form menu tenant tidak menggunakan field Deskripsi, meskipun kolom `menu_items.deskripsi` masih ada di database.
 - Membuka/menutup tenant secara manual. Jika jadwal tersedia, status manual berlaku sampai perubahan jadwal berikutnya.
 - Melihat pembaruan status pesanan dan status operasional melalui realtime.
 
@@ -119,7 +123,7 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 - Mengelola menu, harga, ketersediaan, gambar, dan add-on.
 - Memantau jumlah pesanan berdasarkan status di dashboard dan membuka satu halaman Pantau Pesanan dengan filter status (semua, masuk, diproses, selesai, dibatalkan), filter tenant, serta pembaruan daftar melalui Supabase Realtime.
 - Melihat laporan pendapatan dari order `Selesai`, dengan filter periode (`Semua`, hari ini, kemarin, minggu kalender sebelumnya, bulan kalender sebelumnya, dan tahun kalender sebelumnya) serta tenant; tanggal dihitung dalam zona `Asia/Jakarta` dan laporan dapat diunduh sebagai CSV.
-- Mengelola inbox keluhan Guest/Mahasiswa di `/admin/laporan-keluhan`: daftar dan detail dua kolom, filter kategori, notifikasi Realtime untuk keluhan baru, serta balasan tersimpan pada `complaint_replies`.
+- Mengelola inbox keluhan Guest/Mahasiswa di `/admin/laporan-keluhan`: daftar dan detail dua kolom, filter kategori, notifikasi Realtime, balasan pada `complaint_replies`, serta penghapusan keluhan dengan konfirmasi. Penghapusan memicu cascade balasan dan event Realtime menyegarkan daftar/tab admin lain.
 - Memicu reset password mahasiswa melalui Edge Function `admin-reset-password`; endpoint memverifikasi role admin dan hanya menerima target ber-role mahasiswa.
 - Reset admin menetapkan password menjadi NIM dan mengembalikan nilainya di respons; NIM mudah diketahui, sehingga kredensial ini berisiko dan mahasiswa harus segera menggantinya.
 - **Batasan verifikasi pembayaran:** implementasi yang tersedia menempatkan tindakan verifikasi bukti QRIS di dashboard tenant. Dashboard admin belum menyediakan tindakan verifikasi pembayaran. Jangan mempresentasikan verifikasi pembayaran sebagai fitur admin yang sudah tersedia.
@@ -129,6 +133,14 @@ Route portal mahasiswa memakai nama flat, antara lain `/mahasiswa-login`, `/maha
 - Katalog tenant publik menggunakan dynamic route Astro `src/pages/[tenantSlug].astro`, menghasilkan URL `/<tenantSlug>` dan mencari tenant berdasarkan nilai slug dari URL.
 - Route statis seperti `/checkout`, `/cek-pesanan`, `/mahasiswa-login`, `/tenant-login`, dan `/tenant-dashboard` tetap menjadi endpoint masing-masing; katalog tenant menggunakan route dinamis sebagai fallback untuk slug.
 - Login dan dashboard tenant menggunakan route datar `/tenant-login` dan `/tenant-dashboard`, tanpa direktori route `/tenant/`.
+- Lima halaman tenant berbagi `TenantShell.astro`; navigasi memakai drawer mobile dan sidebar pada desktop.
+- Katalog publik menampilkan `tenants.foto_url` sebagai hero dengan overlay gradient dan menggunakan gradient fallback bila cover belum ada.
+- Pemilik tenant yang membuka katalog tenant sendiri melalui sesi dan RPC `is_tenant_owner` mendapatkan Mode Preview: kontrol cart/qty/add-on disembunyikan, navigasi kembali menuju dashboard, dan penyimpanan cart checkout dijaga. Pengunjung non-pemilik tetap dapat memesan normal.
+
+### 6.6 Panduan Peran Landing
+
+- Kunjungan awal ke `/` menampilkan modal Panduan Peran dengan empat jalur: Pemilik Tenant, Mahasiswa, Tamu dengan NIM, dan Tamu Umum.
+- Modal dapat ditutup dengan tombol, Escape, backdrop, atau pilihan peran. Focus trap menjaga navigasi keyboard di dalam dialog; `pageshow` membukanya kembali saat kembali ke halaman bila pilihan belum dipersistenkan. Tampilan responsif telah diperiksa pada lebar mobile 390 px. Checkbox "Jangan tampilkan lagi" menyimpan `sikantin_role_guide_dismissed=1` di `localStorage`; penutupan tanpa checkbox tidak persisten. Kartu Tamu dengan NIM mengarah ke panel discovery katalog yang sudah tersedia.
 
 ## 7. Aturan Produk dan Operasional
 
@@ -209,7 +221,8 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Migration tersebut membatasi pengiriman chat hingga lima pesan per menit per order dan per peran pengirim, serta membatasi pembuatan order hingga tiga order per menit per nomor telepon yang dinormalisasi.
 - Audit log mencatat percobaan perubahan ID/role profil yang dicegah dan pelanggaran rate limit chat. Penolakan RLS tidak otomatis dicatat oleh trigger tabel; kegagalan tersebut memerlukan pemeriksaan log PostgreSQL/Supabase atau `pgaudit`.
 - Fase 2a menambahkan `rate_limit_buckets`, RPC `consume_rate_limit`, dan `cleanup_expired_rate_limits()` untuk membatasi `validate-nim`, `validate-nim-password`, `notify-buyer-cancelled`, dan `lookup-guest-order`; Fase 2b menambahkan rate limit pada `create-guest-complaint` serta mencabut INSERT langsung anon ke `complaints`.
-- Migration `20261216000001_recycle_temporary_data.sql` menambahkan cleanup data temporary mingguan (Minggu 03:00 WIB). Order guest ticket final dan guest complaints disimpan 7 hari; guest NIM orders dan mahasiswa complaints dipertahankan sebagai audit trail. `tenant_reviews` tetap hidup setelah order dihapus melalui FK `ON DELETE SET NULL`; expired rate-limit buckets dibersihkan hourly dan expired ticket cooldowns ikut dibersihkan mingguan. Admin dapat memicu cleanup manual melalui `admin_recycle_now()`.
+- C1 (`20261216000000_decouple_tenant_reviews.sql`) memindahkan primary key review ke `id`, membuat `order_id` nullable dan unique dengan FK `ON DELETE SET NULL`, serta menyimpan snapshot `reviewer_type`, `reviewer_nama`, dan `order_snapshot`; review bertahan saat order direcycle.
+- C2 (`20261216000001_recycle_temporary_data.sql`) menyediakan `recycle_temporary_data()` untuk `service_role` dan `admin_recycle_now()` dengan pemeriksaan admin. Job `recycle-temporary-data-weekly` berjalan Minggu 03:00 WIB (`0 20 * * 6` UTC), menghapus guest-ticket orders berstatus final dan guest complaints setelah tujuh hari; `cleanup-rate-limit-hourly` menjalankan cleanup bucket expired setiap jam. Guest NIM orders dan mahasiswa complaints dipertahankan sebagai audit trail; expired ticket cooldowns ikut dibersihkan mingguan.
 - Fase 3 memperkaya `security_audit_logs` dengan severity, metadata, user agent, dan actor role; event denial Edge Function terpilih ditampilkan Admin Viewer `/admin/audit-log` dengan filter, pagination, dan Realtime.
 - Keberadaan migration di repository tidak membuktikan migration sudah diterapkan atau diuji pada Supabase live. Status deployment, policy, trigger, dan rate limit harus diverifikasi pada project target.
 
@@ -228,6 +241,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 
 ## 9. Kebutuhan Nonfungsional
 
+- **Konsistensi dan responsivitas UI:** greeting tenant memakai nama profil dan emoji `🖐️`, greeting mahasiswa `👋`, sedangkan dashboard admin tetap berorientasi operasional; kelas `.emoji` menyediakan fallback font lintas OS. Audit terhadap baseline target sentuh 44 px mencakup 33 file dan mencatat empat kelompok kritis (landing nav 42 px, catalog quantity 32 px, verifikasi NIM sekitar 40 px, tenant nav 42 px) serta enam kelompok menengah (back links, password toggles, pagination, filter, dan empty-state CTAs). Aturan dark mode dashboard tenant berada di luar media query reduced-motion. Regression website Playwright sesudah polish lulus 5/5.
 - **Responsif:** alur Guest Tiket, Guest NIM, dan Mahasiswa memiliki UI pelacakan yang responsif; card status membungkus teks dan menata header secara vertikal di mobile serta berjajar pada desktop. Sidebar mahasiswa memakai breakpoint 768 px yang sama pada markup, CSS, dan `matchMedia`; Floating Chat Widget menjadi bottom sheet di mobile dan fixed di pojok kanan bawah pada desktop, dengan tinggi `80dvh`/safe-area untuk mobile dan ukuran desktop sekitar 380×500 px. Tabel tenant dapat digeser secara horizontal; tombol aksi penting memiliki target sentuh minimum 44 px.
 - **Aksesibilitas:** kontrol menggunakan label, fokus keyboard, status live yang relevan, dan mempertimbangkan `prefers-reduced-motion`.
 - **Keamanan:** jangan mengekspos service-role key ke browser; role dan hak akses database ditegakkan server-side/RLS.

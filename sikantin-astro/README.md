@@ -1,6 +1,6 @@
 # SiKantin UYM Astro
 
-> **Last updated: 15 December 2026** — security and Playwright E2E milestone.
+> **Last updated: 16 December 2026** — tenant portal, role guide, and UX polish milestone.
 
 ## Astro application
 
@@ -14,9 +14,20 @@ npm run preview
 
 The app uses Astro's Vercel adapter for the dynamic public tenant catalog route `/<tenantSlug>` and `/sitemap.xml`. Static routes such as `/checkout`, `/mahasiswa-login`, and `/tenant-login` take precedence over the tenant-slug fallback. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the app environment when deploying to another Supabase project.
 
+## Main Features
+
+- The landing page shows a first-visit Role Guide for Tenant Owners, Students, NIM Guests, and General Guests; the opt-out choice can be stored in `localStorage`.
+- Admins can delete complaints from the inbox; related replies are removed by FK cascade and Realtime refreshes other admin tabs.
+- Tenant owners can view their public catalog in view-only Preview Mode without cart or ordering controls; other visitors can order normally.
+- Public catalogs use the tenant cover image as a hero, with a gradient fallback.
+- The tenant dashboard emphasizes **Pesanan Aktif Sekarang** (currently active orders), separate from order history.
+- The tenant portal has five routes (`/tenant-dashboard`, `/tenant-pesanan`, `/tenant-menu`, `/tenant-riwayat`, `/tenant-profil-toko`) sharing a responsive `TenantShell`.
+- After a successful order, `/cek-pesanan` shows a banner reminding the buyer to save the token and provides a copy action.
+- The tenant menu form does not use the `deskripsi` field; the database column remains available for other uses.
+
 ## Testing (Playwright E2E)
 
-The suite contains 4 security tests and 5 website tests; all 9 last passed on 15 December 2026. Install Chromium and create a local test environment from the template before running it:
+The suite contains 4 security tests and 5 website tests; all 9 last passed on 15 December 2026. The website regression after UX polish passed 5/5. Install Chromium and create a local test environment from the template before running it:
 
 ```powershell
 Copy-Item .env.test.example .env.test.local
@@ -47,7 +58,7 @@ For an `antar` order with status `Siap diambil`, the tracking page renders “Se
 
 The catalog displays `Tersedia` and `Habis` badges and disables controls for unavailable items. Migration `../supabase/migrations/20261204000002_public_menu_stock_visibility.sql` allows `anon` and `authenticated` to read either stock state when the related tenant exists. Apply it to the target Supabase project for unavailable rows to appear in public catalogs; checkout still rejects unavailable items server-side.
 
-The tenant dashboard supports menu create, edit, delete, stock toggling, optional descriptions, and add-ons. Apply `../supabase/migrations/20261204000003_tenant_menu_crud.sql` before deploying it; the migration adds `menu_items.deskripsi` and scopes `menu-images` writes to the authenticated tenant's own tenant-ID folder while retaining admin access and public reads. Apply `../supabase/migrations/20261204000004_menu_items_realtime.sql` to publish menu updates for live catalog stock synchronization.
+The tenant dashboard supports menu create, edit, delete, stock toggling, and add-ons; the tenant form does not use the database `deskripsi` column. Apply `../supabase/migrations/20261204000003_tenant_menu_crud.sql` before deploying it; the migration adds `menu_items.deskripsi` and scopes `menu-images` writes to the authenticated tenant's own tenant-ID folder while retaining admin access and public reads. Apply `../supabase/migrations/20261204000004_menu_items_realtime.sql` to publish menu updates for live catalog stock synchronization.
 
 Buyers can cancel orders in `Menunggu Verifikasi` or `Menunggu` from `/cek-pesanan` using the order token. The `cancel_guest_order` database RPC checks the status and records the required cancellation reason. Tenant owners can cancel orders through the tenant dashboard while they are `Menunggu Verifikasi`, `Menunggu`, or `Diproses`; the dashboard then attempts to send the buyer a WhatsApp notification.
 
@@ -59,7 +70,13 @@ The responsive UI has been tested on mobile and desktop. The student sidebar cha
 
 Migration `../supabase/migrations/20261204000000_enterprise_security.sql` defines stricter RLS/grants, limited security audit logging, and database rate limits of five chat messages per minute per order/sender role and three orders per minute per normalized phone number. Apply and verify this migration on the target Supabase project before describing these controls as live. RLS denials are not captured by row triggers; use database logs or `pgaudit` for those events.
 
-The tenant portal uses `TenantShell.astro` across `/tenant-dashboard` (sales stats and five recent orders), `/tenant-pesanan` (active orders/actions/chat), `/tenant-menu` (menu CRUD and stock), `/tenant-riwayat` (completed/cancelled orders, ratings, date filters), and `/tenant-profil-toko` (tenant details and cover upload). Shared auth context and page-specific behavior live in `src/scripts/tenant-common.js` and `src/scripts/tenant-portal.js`. The orders page loads `order_items.add_ons`, shows add-on names and extra prices, and subscribes to tenant-filtered order INSERT/UPDATE/DELETE events.
+The tenant portal uses `TenantShell.astro` across `/tenant-dashboard` (sales stats and prominent active orders), `/tenant-pesanan` (active orders/actions/chat), `/tenant-menu` (menu CRUD and stock), `/tenant-riwayat` (completed/cancelled orders, ratings, date filters), and `/tenant-profil-toko` (tenant details and cover upload). Shared auth context and page-specific behavior live in `src/scripts/tenant-common.js` and `src/scripts/tenant-portal.js`. The dashboard filters active order statuses; the orders page loads `order_items.add_ons`, shows add-on names and extra prices, and subscribes to tenant-filtered order INSERT/UPDATE/DELETE events.
+
+The public catalog uses `tenants.foto_url` as a cover hero with a gradient fallback. When the authenticated tenant owner visits their own catalog, the `is_tenant_owner` check enables a view-only preview: cart controls are hidden, the back link returns to the tenant dashboard, and checkout cart saving is guarded. Other visitors retain normal ordering controls.
+
+After checkout, `checkout.astro` stores the new order token in the `sikantin_new_order_just_created` session-storage flag before redirecting. `cek-pesanan.astro` shows the token warning only when the flag matches the URL token; the buyer can copy the token or dismiss the banner, which clears the flag.
+
+The landing page's role guide is implemented in `src/pages/index.astro`. It offers four role paths and stores the opt-out choice as `sikantin_role_guide_dismissed` in `localStorage`; closing without opting out does not persist the dismissal.
 
 After an order reaches `Selesai`, its token can be used to submit one 1–5 star rating and optional feedback (up to 1000 characters) for the order's tenant. Ratings and feedback are stored in `tenant_reviews`; direct guest table access is disabled, and `submit_guest_order_rating` verifies the token and completed status before saving. `orders.completed_at` is set when the order reaches `Selesai`. Public catalog pages read aggregated averages through `get_public_tenant_ratings`. Apply `20261029000001_tenant_reviews.sql`, then `20261102000000_order_feedback.sql` and `20261103000000_tenant_reviews_realtime.sql` from `../supabase/migrations` to bring the repository's review schema and Realtime publication up to date. Existing per-menu ratings are migrated to one rounded average per order.
 

@@ -1,6 +1,6 @@
 # Security Baseline
 
-> Updated 16 Desember 2026 — tenant review decoupling.
+> Updated 16 Desember 2026 — C1/C2 data lifecycle and UX access boundaries.
 
 This document records the current SiKantin security controls and their intended access boundaries. The table inventory and policies follow the repository migrations and the live check reported for this phase. `mahasiswa`, `pemilik_tenant`, and `admin` are authenticated users whose `profiles.peran` determines application role. `service_role` is a server-only Supabase credential and is not a browser role.
 
@@ -64,6 +64,14 @@ The main policy definitions are in [`20261204000000_enterprise_security.sql`](./
 | `admin_search_security_audit_logs(...)` | `authenticated`; SECURITY INVOKER and table RLS limits results to admins. Used by `/admin/audit-log`. |
 
 Trigger and scheduler functions such as `prevent_profile_role_escalation`, `enforce_order_phone_rate_limit`, `set_order_completed_at`, and `refresh_tenant_open_status` are not browser RPC interfaces.
+
+## Data Lifecycle and UI Boundaries
+
+- **C1 tenant reviews:** `tenant_reviews.id` is the primary key; nullable unique `order_id` references `orders(id) ON DELETE SET NULL`. Reviewer and order snapshot columns preserve the review when a temporary order is deleted. Owner reads are scoped directly through `tenant_id`, not through the order relation. See [`DATABASE.md`](./DATABASE.md) for the full schema.
+- **C2 temporary-data recycle:** `recycle_temporary_data()` is executable only by `service_role`; the weekly job removes eligible guest-ticket orders and guest complaints older than seven days, plus expired rate-limit buckets and guest-ticket cooldowns. Guest NIM orders and mahasiswa complaints are explicitly excluded. `admin_recycle_now()` is the authenticated manual entry point and checks `public.is_admin()`. Order/reply children are removed by FK cascade; tenant reviews survive through C1.
+- **Admin complaint deletion:** the `complaints` DELETE policy is restricted to authenticated users for whom `public.is_admin()` is true. Deleting a complaint cascades to `complaint_replies`; the admin inbox listens for Realtime changes to refresh other open tabs.
+- **Owner preview:** the catalog checks the authenticated session and `is_tenant_owner` RPC before enabling `.is-owner-preview`. This is a presentation mode that hides ordering controls and guards cart saving; it is not an authorization boundary or a replacement for RLS/server validation. The public catalog data remains public by design.
+- **Role guide:** the landing-page dialog stores only its dismissal preference in `localStorage` (`sikantin_role_guide_dismissed`). It does not store identity, credentials, order tokens, or grant access.
 
 ## Edge Function Access
 

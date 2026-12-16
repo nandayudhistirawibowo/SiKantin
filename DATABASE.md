@@ -158,7 +158,7 @@ Dibuat oleh migration `20261029000004_student_dashboard.sql`.
 
 Index: `(user_id, created_at DESC)`.
 
-### 3.2 `tenant_reviews`
+### 3.2 `tenant_reviews` (C1 — decoupled order retention)
 
 Dibuat oleh migration `20261029000001_tenant_reviews.sql`.
 
@@ -246,13 +246,13 @@ Dibuat oleh migration `20261215000001_rate_limit_buckets.sql` sebagai penyimpana
 
 Index: `rate_limit_buckets_expires_at_idx` pada `expires_at`. RLS aktif, privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; tabel hanya dapat diakses melalui service role. `consume_rate_limit(text, integer, integer)` memperbarui counter secara atomik dan mereset bucket yang kedaluwarsa saat request berikutnya masuk. `cleanup_expired_rate_limits()` menghapus baris dengan `expires_at < now()` dan mengembalikan jumlah baris yang dihapus; job hourly menjalankannya setiap jam.
 
-### Recycle Data Temporary
+### Recycle Data Temporary (C2)
 
 Migration `20261216000001_recycle_temporary_data.sql` menyediakan `recycle_temporary_data()` (hanya `service_role`) dan `admin_recycle_now()` (admin authenticated, diperiksa dengan `public.is_admin()`). Job `recycle-temporary-data-weekly` berjalan Minggu pukul 03:00 WIB / Sabtu pukul 20:00 UTC; `cleanup-rate-limit-hourly` menjalankan `cleanup_expired_rate_limits()` setiap jam.
 
 Retention tujuh hari berlaku untuk order guest ticket dengan `mahasiswa_id IS NULL`, `nim_guest IS NULL`, status `Selesai` atau `Dibatalkan`, dan `created_at` lebih lama dari cutoff. Guest complaint dengan `user_id IS NULL` juga dihapus setelah tujuh hari. Order guest NIM (`nim_guest IS NOT NULL`) dan complaint mahasiswa (`user_id IS NOT NULL`) tidak disentuh demi mempertahankan audit trail. Bucket rate limit dan cooldown guest ticket dihapus setelah `expires_at`.
 
-Penghapusan order meng-cascade ke `order_items`, `order_messages` (chat), dan `menu_reviews`. Rating tenant tetap tersimpan; FK `tenant_reviews.order_id ON DELETE SET NULL` melepaskan order tanpa menghapus review.
+Penghapusan order meng-cascade ke `order_items`, `order_messages` (chat), dan `menu_reviews`; penghapusan guest complaint meng-cascade ke `complaint_replies`. Rating tenant tetap tersimpan; FK `tenant_reviews.order_id ON DELETE SET NULL` melepaskan order tanpa menghapus review. Lihat bagian `tenant_reviews` (C1) untuk skema snapshot dan constraint review yang bertahan.
 
 ### 3.6 `security_audit_logs`
 
@@ -288,7 +288,7 @@ Dibuat oleh migration `20261213000000_admin_complaints_inbox.sql` untuk menerima
 | `status` | `text NOT NULL` | Default `Baru`; check membatasi `Baru`, `Diproses`, atau `Selesai`. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
 
-Index `complaints_created_at_idx` pada `created_at DESC` mendukung daftar inbox Admin. Policy `complaints_insert_guest` dan privilege INSERT tabel/kolom untuk role `anon` telah dicabut; Mahasiswa authenticated dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Mahasiswa hanya dapat membuat laporan berstatus `Baru`; admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan. Guest mengirim laporan melalui form `/bantuan` ke `create-guest-complaint`, yang menerapkan rate limit lalu INSERT memakai service role. Migration awal menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus. Form Guest bersifat one-way; Guest tidak mendapat SELECT atau akses balasan.
+Index `complaints_created_at_idx` pada `created_at DESC` mendukung daftar inbox Admin. Policy `complaints_insert_guest` dan privilege INSERT tabel/kolom untuk role `anon` telah dicabut; Mahasiswa authenticated dapat INSERT dengan `user_id = auth.uid()` dan SELECT keluhannya sendiri. Mahasiswa hanya dapat membuat laporan berstatus `Baru`; admin yang lolos `public.is_admin()` dapat SELECT, UPDATE, dan DELETE semua keluhan melalui policy admin. FK `complaint_replies.complaint_id` memakai `ON DELETE CASCADE`. Guest mengirim laporan melalui form `/bantuan` ke `create-guest-complaint`, yang menerapkan rate limit lalu INSERT memakai service role. Migration awal menambahkan `complaints` ke publikasi `supabase_realtime`. Inbox admin menampilkan nama mahasiswa dari `profiles.nama`, snapshot `nama_guest` untuk guest, atau label akun dihapus bila identitas Auth telah dihapus. Form Guest bersifat one-way; Guest tidak mendapat SELECT atau akses balasan.
 
 ### 3.8 `complaint_replies`
 

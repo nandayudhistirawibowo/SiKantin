@@ -54,19 +54,21 @@ Tunjukkan masalah pemesanan kantin, peragakan alur pembeli sampai tenant, lalu j
 
 ## 3. Alur Demo Langkah demi Langkah
 
+> **Milestone 16 Desember 2026:** demo mencakup Panduan Peran, katalog Mode Preview, dashboard pesanan aktif, token warning, dan penghapusan keluhan admin.
+
 | Waktu | Langkah | Yang diperagakan | Narasi / poin utama |
 |---|---|---|---|
-| 0:00–0:45 | Masalah dan beranda | Tunjukkan katalog, nama tenant, lokasi, status buka/tutup, dan harga awal. | “Mahasiswa bisa melihat pilihan lebih dulu, sehingga pencarian dan keputusan makan lebih praktis.” |
-| 0:45–1:30 | Katalog tenant | Buka satu tenant; cari/filter menu, harga, jumlah, add-on, dan badge Status Stok. Tunjukkan badge Habis dan kontrol tambah yang nonaktif. | “Status Stok membedakan Tersedia dan Habis. Menu habis tidak dapat dipilih; checkout tetap memvalidasi ketersediaan di server.” |
-| 1:30–2:35 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis; bila mendemokan Guest NIM, masukkan NIM terdaftar lalu verifikasi password lewat floating modal sebelum profil diisi otomatis. Jelaskan jalur QRIS/tunai dan Ambil/Antar. | “Tiket berlaku 5 jam, dibuat dengan cooldown 10 menit per fingerprint HMAC, dan UI memperbarui expiry tanpa refresh. Saat cooldown, server mengembalikan 429 dengan waktu tunggu. Guest NIM memverifikasi password melalui `validate-nim-password`; nama dan nomor profil menjadi read-only tanpa input HP manual. QRIS masih diperiksa manual, sedangkan tunai dibayar di kasir.” |
-| 2:35–3:00 | Konfirmasi dan pelacakan | Tunjukkan skeleton saat mencari token, lalu penanda sukses di dalam card, nomor antrean, dan ikon salin token. Peragakan teks status dan countdown yang berubah tiap menit tanpa refresh. Untuk Antar yang siap, tunjukkan ikon delivery, “Segera Diantar”, instruksi alamat, dan stepper “Diantar”. | “Countdown memakai estimasi waktu pesanan dan berjalan di browser; perubahan status order tetap disinkronkan melalui Realtime.” |
-| 3:00–3:55 | Dashboard tenant | Buka order demo; tunjukkan badge Ambil/Antar, alamat/estimasi, metode bayar, dan alur status QRIS/tunai. Di tab Menu saya, toggle stok item uji sambil menampilkan katalog di sesi kedua untuk memperlihatkan update realtime; demo tambah/edit bila waktu memungkinkan. | “Tenant mengelola order serta CRUD menu dan stok melalui sesi terautentikasi; perubahan stok langsung terlihat di katalog, sementara RLS membatasi perubahan ke tenant pemilik.” |
-| 3:55–4:40 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan; tunjukkan status setelah RPC berhasil. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
-| 4:40–5:25 | Chat Realtime dan Unread Badge | Buka order yang sama di halaman pembeli dan dashboard tenant pada dua sesi. Tunjukkan widget chat sebagai bottom sheet di mobile atau pojok kanan bawah di desktop. Kirim pesan; tunjukkan pesan muncul langsung dan badge unread bertambah saat panel penerima tertutup. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Unread Badge direset saat panel dibuka dan hitungannya hanya state frontend.” |
-| 5:25–5:55 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
-| 5:55–6:35 | Login mahasiswa | Dari `/mahasiswa-dashboard`, buka katalog lalu checkout dan Cek Pesanan; tunjukkan tombol kembali menuju dashboard. | “Origin dan path katalog disimpan di `sessionStorage`; tombol kembali/redirect selesai mengikuti alur Mahasiswa. Jika storage kosong, aplikasi memakai fallback Guest.” |
-| 6:35–7:35 | Admin operasional dan audit | Tunjukkan AdminShell dan route multi-page. Buka Laporan Keuangan untuk filter waktu WIB/tenant dan CSV; Pantau Pesanan untuk filter status/tenant serta update realtime; lalu demo inbox keluhan dengan dua sesi bila tersedia. Buka `/admin/audit-log` dan tunjukkan event sintetis `CHAT_RATE_LIMIT_EXCEEDED` atau `NIM_PASSWORD_FAILED`. Reset password hanya dengan akun demo dan jangan tampilkan kredensial di proyektor. | “Admin memantau operasional dan sebagian event keamanan dari satu panel. Audit viewer menampilkan event terpilih; bukan pencatat otomatis seluruh penolakan database.” |
-| 7:35–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “SiKantin menyatukan katalog, pembayaran, antrean, status, dan komunikasi. Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
+| 0:00–0:30 | Beranda dan Panduan Peran | Buka `/` dalam sesi first visit; tunjukkan empat kartu Pemilik Tenant, Mahasiswa, Tamu dengan NIM, dan Tamu Umum. | “Panduan membantu pengguna memilih jalur yang sesuai. Pilihan ‘Jangan tampilkan lagi’ disimpan di browser, bukan sebagai data akun.” |
+| 0:30–1:15 | Katalog dan Mode Preview | Dengan sesi pemilik tenant, buka katalog publik miliknya; tunjukkan hero cover, banner Mode Preview, kontrol cart yang disembunyikan, dan link kembali ke dashboard. | “Pemilik dapat melihat tampilan katalog publik tanpa membuat order; pengunjung lain tetap menggunakan katalog untuk memesan.” |
+| 1:15–2:25 | Tiket Tamu dan Checkout | Tunjukkan pembuatan tiket dengan data sintetis; bila mendemokan Guest NIM, verifikasi password lewat floating modal. Jelaskan jalur QRIS/tunai dan Ambil/Antar. | “Tiket berlaku 5 jam dengan cooldown 10 menit per fingerprint HMAC. Guest NIM memverifikasi password melalui `validate-nim-password`; QRIS masih diperiksa manual.” |
+| 2:25–2:55 | Token warning dan pelacakan | Setelah checkout demo, tunjukkan banner kuning di `/cek-pesanan`, tombol salin token dan dismiss, lalu status, nomor antrean, serta countdown. | “Banner mengingatkan pengguna menyimpan token setelah order. Token adalah bearer credential; jangan tampilkan token nyata saat demo.” |
+| 2:55–3:45 | Dashboard tenant | Tunjukkan kartu **Pesanan Aktif Sekarang** dan status berjalan, lalu buka Pesanan, Menu Saya, Riwayat, dan Profil Toko melalui `TenantShell`. Perlihatkan update realtime pada sesi kedua bila siap. | “Dashboard memisahkan antrean aktif dari riwayat dan menyajikan aksi operasional secara langsung; lima halaman berbagi navigasi responsif.” |
+| 3:45–4:15 | Pembatalan pembeli | Pada order sintetis berstatus `Menunggu Verifikasi` atau `Menunggu`, batalkan dari Cek Pesanan dengan alasan. | “Pembeli hanya dapat membatalkan pada status awal tertentu. Notifikasi WA dicoba setelah pembatalan dan bukan syarat keberhasilan status.” |
+| 4:15–5:00 | Chat Realtime dan Unread Badge | Buka order di halaman pembeli dan dashboard tenant pada dua sesi. Kirim pesan dan tunjukkan badge unread saat panel penerima tertutup. | “Riwayat dan pengiriman memakai RPC; pesan baru menggunakan private Broadcast. Badge direset saat panel dibuka.” |
+| 5:00–5:30 | Rating dan riwayat | Tunjukkan order selesai yang sudah disiapkan, rating/masukan, dan riwayat tenant. | “Rating bersifat opsional dan hanya dapat dikirim setelah order selesai.” |
+| 5:30–6:05 | Login mahasiswa | Dari `/mahasiswa-dashboard`, buka katalog lalu checkout dan Cek Pesanan; tunjukkan tombol kembali menuju dashboard. | “Origin dan path katalog disimpan di `sessionStorage`; tombol kembali/redirect selesai mengikuti alur Mahasiswa.” |
+| 6:05–7:35 | Admin operasional, keluhan, dan audit | Tunjukkan AdminShell, laporan keuangan, Pantau Pesanan, lalu buka inbox keluhan pada dua tab admin. Hapus tiket demo setelah konfirmasi dan perlihatkan tab kedua ikut refresh. Buka `/admin/audit-log` jika waktu tersedia. | “Penghapusan keluhan memerlukan konfirmasi, menghapus balasan melalui cascade, dan disebarkan melalui Realtime. Audit viewer hanya menampilkan event keamanan terpilih.” |
+| 7:35–8:00 | Batasan dan penutup | Jelaskan risiko token/tiket dan dependensi eksternal; nyatakan konfigurasi Supabase live harus diverifikasi. | “Sebagian alur bergantung pada Supabase dan gateway; repository tidak membuktikan konfigurasi produksi.” |
 
 ### Jalur demo singkat (3–4 menit)
 
@@ -109,6 +111,12 @@ Beranda → buat Tiket Tamu → katalog → `/checkout` (tunjukkan tipe pesanan,
 - Pilar keamanan: RBAC, RLS, rate limiting, IDS berbasis event audit terpilih, dan Admin Audit Viewer.
 - Demo: buka `/admin/audit-log`, tunjukkan filter severity, lalu peragakan event sintetis `RATE_LIMIT_DENIED_*` muncul melalui Realtime.
 - Bukti test: 9 Playwright E2E tests lulus pada 15 Desember 2026 (4 security + 5 website). Video dan screenshot tersimpan di `sikantin-astro/test-results/` (gitignored).
+
+### Milestone UX dan Retensi (16 Des 2026)
+
+- Role guide mengarahkan empat jenis pengguna; owner preview katalog hanya mengubah pengalaman UI dan tidak menggantikan RLS atau validasi server.
+- C1 mempertahankan rating tenant sebagai snapshot saat order direcycle; C2 membersihkan data guest sementara tujuh hari setelah status final dan bucket/cooldown expired sesuai jadwal `pg_cron`.
+- Audit baseline target sentuh 44 px mencakup 33 file: empat kelompok kritis (landing nav 42 px, catalog quantity 32 px, verifikasi NIM sekitar 40 px, tenant nav 42 px) dan enam kelompok menengah (back links, password toggles, pagination, filter, empty-state CTAs). Regression website setelah polish lulus 5/5.
 
 ### Integrasi WhatsApp
 
@@ -225,6 +233,26 @@ Playwright security test mengirim 11 request ke `validate-nim` dan mengharapkan 
 ### 23. Gimana memastikan RLS benar?
 
 Test `admin-audit-log-requires-admin` login sebagai mahasiswa lalu membuka `/admin/audit-log`; test mengharapkan redirect atau akses diblokir.
+
+### 24. Apa fungsi Panduan Peran dan apakah pilihan disimpan di akun?
+
+Modal muncul pada kunjungan awal dan memberi empat jalur penggunaan. Pilihan "Jangan tampilkan lagi" hanya disimpan di `localStorage` browser; tidak terkait autentikasi atau profil.
+
+### 25. Apakah pemilik tenant dapat memesan dari katalog Mode Preview?
+
+Tidak melalui kontrol UI: mode preview menyembunyikan cart dan menjaga penyimpanan cart checkout. Mode ini membantu pemilik meninjau katalog publik dan bukan pengganti pemeriksaan authorization database/server.
+
+### 26. Mengapa token warning muncul setelah checkout?
+
+Token diperlukan untuk melacak order Guest. Banner muncul setelah order baru dan menyediakan salin/dismiss; token tetap rahasia karena berfungsi sebagai bearer credential.
+
+### 27. Apa dampak menghapus keluhan admin?
+
+Admin mengonfirmasi penghapusan. Balasan yang terkait terhapus oleh FK cascade dan subscription Realtime menyegarkan tab admin lain.
+
+### 28. Data apa yang dibersihkan otomatis?
+
+Job mingguan C2 menghapus guest ticket orders final dan guest complaints setelah tujuh hari, serta bucket/cooldown expired. Order guest NIM dan keluhan mahasiswa dipertahankan sebagai audit trail; rating tenant bertahan berkat C1.
 
 ## 6. Pembagian Tugas Tim
 

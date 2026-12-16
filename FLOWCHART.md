@@ -1,6 +1,6 @@
 # Flowchart SiKantin UYM
 
-> **Pembaruan terakhir: 15 Desember 2026** — penambahan alur rate limit dan audit.
+> **Pembaruan terakhir: 16 Desember 2026** — tenant portal, onboarding peran, token warning, dan recycle C1/C2.
 
 Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal yang harus disiapkan (Supabase dan gateway WhatsApp). QRIS adalah proses manual. Verifikasi pembayaran saat ini dilakukan tenant; aksi verifikasi admin belum tersedia di dashboard.
 
@@ -9,7 +9,7 @@ Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal ya
 | Area | Route |
 |---|---|
 | Katalog tenant publik | `/<tenantSlug>` melalui `src/pages/[tenantSlug].astro` |
-| Login/dashboard tenant | `/tenant-login`, `/tenant-dashboard` |
+| Portal tenant | `/tenant-login`, `/tenant-dashboard`, `/tenant-pesanan`, `/tenant-menu`, `/tenant-riwayat`, `/tenant-profil-toko` melalui `TenantShell.astro` |
 | Portal mahasiswa | `/mahasiswa-dashboard`, `/mahasiswa-login`, `/mahasiswa-pusat-bantuan`, `/mahasiswa-favorit`, `/mahasiswa-status-pesanan`, `/mahasiswa-riwayat` |
 | Katalog dari portal mahasiswa | `/mahasiswa-katalog/[slug]` |
 | Status aktif dan riwayat | `/mahasiswa-status-pesanan` untuk order belum selesai; `/mahasiswa-riwayat` untuk selesai/dibatalkan |
@@ -18,6 +18,60 @@ Diagram berikut membedakan alur yang tersedia saat ini dari kondisi eksternal ya
 | Laporan keluhan | Guest mengirim one-way dari `/bantuan`; mahasiswa login membuat/membaca tiket sendiri di `/mahasiswa-pusat-bantuan`; Admin menangani inbox di `/admin/laporan-keluhan` |
 
 Route mahasiswa dan auth tenant memakai file datar di `src/pages/`; tidak ada direktori route `mahasiswa/` atau `tenant/`. Route statis, misalnya `/checkout` dan `/mahasiswa-login`, berdampingan dengan fallback katalog tenant dinamis `/<tenantSlug>`.
+
+## 0.1 Panduan Peran Landing
+
+```mermaid
+flowchart TD
+    A[Buka /] --> B{localStorage sikantin_role_guide_dismissed = 1?}
+    B -- Ya --> C[Beranda tanpa modal]
+    B -- Tidak --> D[Tampilkan modal empat peran]
+    D --> E{Pilih jalur}
+    E -- Pemilik Tenant --> F[ /tenant-login ]
+    E -- Mahasiswa --> G[ /mahasiswa-login ]
+    E -- Tamu dengan NIM --> H[Buka panel discovery katalog]
+    E -- Tamu Umum --> I[ /ambil-tiket-tamu ]
+    D --> J{Dismiss}
+    J -- Checkbox dicentang --> K[Simpan key localStorage]
+    J -- Tanpa checkbox --> L[Tutup tanpa persistensi]
+    K --> C
+    L --> C
+    C -. pageshow/back nav jika belum dismissed .-> D
+```
+
+Modal juga dapat ditutup dengan Escape atau klik backdrop. Dialog menjaga fokus keyboard; layout role cards responsif untuk layar mobile.
+
+## 0.2 Navigasi Portal Tenant
+
+```mermaid
+flowchart LR
+    A[Login tenant] --> B[Validasi sesi, role, dan tenant]
+    B --> C[TenantShell]
+    C --> D[/tenant-dashboard: statistik + Pesanan Aktif Sekarang]
+    C --> E[/tenant-pesanan: order aktif, aksi, chat]
+    C --> F[/tenant-menu: CRUD menu dan stok]
+    C --> G[/tenant-riwayat: selesai, rating, filter tanggal]
+    C --> H[/tenant-profil-toko: detail dan upload cover]
+```
+
+`TenantShell.astro` memakai drawer pada mobile dan sidebar desktop mulai breakpoint `lg`.
+
+## 0.3 Katalog Publik dalam Owner Preview
+
+```mermaid
+flowchart TD
+    A[Pemilik membuka katalog tenant] --> B{Sesi Auth tersedia?}
+    B -- Tidak --> C[Katalog publik normal; order tersedia]
+    B -- Ya --> D[Panggil RPC is_tenant_owner tenant.id]
+    D --> E{Akun pemilik tenant ini?}
+    E -- Tidak --> C
+    E -- Ya --> F[Aktifkan .is-owner-preview]
+    F --> G[Sembunyikan cart, qty, dan kontrol add-on]
+    F --> H[Ubah navigasi kembali ke Dashboard]
+    F --> I[saveCartForCheckout menjaga cart tidak tersimpan]
+```
+
+Katalog menggunakan `tenants.foto_url` sebagai hero dengan overlay gradient; bila cover kosong, tampil gradient fallback. Mode preview adalah perilaku UI, bukan pengganti otorisasi server atau RLS.
 
 ## 1. Guest / Pembeli Flow
 
@@ -253,6 +307,15 @@ flowchart TD
     AL --> AR[Admin menyimpan balasan pada complaint_replies]
     AR -->|Realtime; RLS membatasi SELECT ke mahasiswa pemilik tiket| SD[Mahasiswa melihat balasan pada tiket terpilih]
     SL --> SD
+    AL --> DL[Admin menekan Hapus Keluhan]
+    DL --> DC{window.confirm disetujui?}
+    DC -- Tidak --> AL
+    DC -- Ya --> DD[DELETE complaints oleh admin; RLS is_admin]
+    DD --> DE[FK CASCADE menghapus complaint_replies]
+    DD -->|Realtime DELETE| DF[Tab admin lain refresh daftar]
+    DD --> DG{Keluhan yang dipilih?}
+    DG -- Ya --> DH[Reset selectedComplaintId dan panel detail]
+    DG -- Tidak --> DF
 ```
 
 Balasan tersimpan di database; Realtime hanya menyegarkan UI. Akses database tetap dibatasi RLS. Migration kedua harus diterapkan pada Supabase target agar mahasiswa dapat membaca balasan dan publikasi Realtime aktif.
@@ -295,6 +358,24 @@ flowchart LR
     I -- mahasiswa-dashboard --> J[Link atas dan redirect selesai ke /mahasiswa-dashboard]
     I -- guest atau kosong --> K[Link atas ke katalog tenant; selesai redirect ke /]
 ```
+
+## 5.1 Token Warning Setelah Order
+
+```mermaid
+flowchart TD
+    A[Checkout order berhasil] --> B[Simpan token di sessionStorage sikantin_new_order_just_created]
+    B --> C[Redirect ke /cek-pesanan?token=...]
+    C --> D{Token flag cocok dengan token URL?}
+    D -- Tidak --> E[Jangan tampilkan banner]
+    D -- Ya --> F[Tampilkan warning simpan token]
+    F --> G[Salin Token Sekarang]
+    G --> F
+    F --> H[Saya sudah salin / dismiss]
+    H --> I[Hapus sessionStorage flag]
+    I --> J[Banner ditutup; pelacakan order berlanjut]
+```
+
+Banner hanya ditampilkan untuk order baru pada sesi yang sama dan tetap terlihat sampai pembeli menutupnya. Jika penyimpanan sesi tidak tersedia, order tetap dapat dilacak lewat URL token.
 
 ## 6. Sequence Checkout dan WhatsApp
 
