@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD) — SiKantin UYM
 
-> **Pembaruan terakhir: 15 Desember 2026** — milestone keamanan dan Playwright E2E.
+> **Pembaruan terakhir: 16 Desember 2026** — milestone keamanan, recycle data temporary, dan Playwright E2E.
 
 **Produk:** SiKantin UYM — Sistem Informasi Kantin Universitas Yatsi Madani
 
@@ -209,6 +209,7 @@ UI pelacakan Guest dan Mahasiswa menyesuaikan judul/subteks dengan status dan ti
 - Migration tersebut membatasi pengiriman chat hingga lima pesan per menit per order dan per peran pengirim, serta membatasi pembuatan order hingga tiga order per menit per nomor telepon yang dinormalisasi.
 - Audit log mencatat percobaan perubahan ID/role profil yang dicegah dan pelanggaran rate limit chat. Penolakan RLS tidak otomatis dicatat oleh trigger tabel; kegagalan tersebut memerlukan pemeriksaan log PostgreSQL/Supabase atau `pgaudit`.
 - Fase 2a menambahkan `rate_limit_buckets`, RPC `consume_rate_limit`, dan `cleanup_expired_rate_limits()` untuk membatasi `validate-nim`, `validate-nim-password`, `notify-buyer-cancelled`, dan `lookup-guest-order`; Fase 2b menambahkan rate limit pada `create-guest-complaint` serta mencabut INSERT langsung anon ke `complaints`.
+- Migration `20261216000001_recycle_temporary_data.sql` menambahkan cleanup data temporary mingguan (Minggu 03:00 WIB). Order guest ticket final dan guest complaints disimpan 7 hari; guest NIM orders dan mahasiswa complaints dipertahankan sebagai audit trail. `tenant_reviews` tetap hidup setelah order dihapus melalui FK `ON DELETE SET NULL`; expired rate-limit buckets dibersihkan hourly dan expired ticket cooldowns ikut dibersihkan mingguan. Admin dapat memicu cleanup manual melalui `admin_recycle_now()`.
 - Fase 3 memperkaya `security_audit_logs` dengan severity, metadata, user agent, dan actor role; event denial Edge Function terpilih ditampilkan Admin Viewer `/admin/audit-log` dengan filter, pagination, dan Realtime.
 - Keberadaan migration di repository tidak membuktikan migration sudah diterapkan atau diuji pada Supabase live. Status deployment, policy, trigger, dan rate limit harus diverifikasi pada project target.
 

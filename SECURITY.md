@@ -58,7 +58,9 @@ The main policy definitions are in [`20261204000000_enterprise_security.sql`](./
 | `next_tenant_queue_number(uuid)` | `service_role` only. |
 | `claim_guest_ticket_cooldown(text)` | `service_role` only. |
 | `consume_rate_limit(text, integer, integer)` | `service_role` only. |
-| `cleanup_expired_rate_limits()` | `service_role` only; no scheduled invocation is configured yet. |
+| `cleanup_expired_rate_limits()` | `service_role` only; callable directly to clean expired rate-limit buckets. |
+| `recycle_temporary_data()` | `service_role` only; scheduled weekly by `pg_cron`, deletes eligible guest data and expired buckets/cooldowns. |
+| `admin_recycle_now()` | `authenticated` admin only; checks `public.is_admin()` before invoking cleanup manually. |
 | `admin_search_security_audit_logs(...)` | `authenticated`; SECURITY INVOKER and table RLS limits results to admins. Used by `/admin/audit-log`. |
 
 Trigger and scheduler functions such as `prevent_profile_role_escalation`, `enforce_order_phone_rate_limit`, `set_order_completed_at`, and `refresh_tenant_open_status` are not browser RPC interfaces.
@@ -96,7 +98,7 @@ The new Edge Function limits use the central RPC and return HTTP 429 with `Retry
 | `lookup-guest-order` | 60 per 60 seconds per HMAC IP/User-Agent fingerprint | `lookup-guest-order:fp:<fingerprint>` | Same central migration |
 | `create-guest-complaint` | 3 per 10 minutes per HMAC IP/User-Agent fingerprint **and** 10 per hour per HMAC IP-only | `create-guest-complaint:fp:<fingerprint>` and `create-guest-complaint:ip:<hash>` | [`create-guest-complaint`](./supabase/functions/create-guest-complaint/index.ts), using the central RPC |
 
-The central table, RPCs, and expiry index are defined in [`20261215000001_rate_limit_buckets.sql`](./supabase/migrations/20261215000001_rate_limit_buckets.sql). Fingerprint, RPC-validation, and 429 response helpers are in [`rate-limit.ts`](./supabase/functions/_shared/rate-limit.ts). `cleanup_expired_rate_limits()` is available to `service_role` but is not yet attached to a `pg_cron` job.
+The central table, RPCs, and expiry index are defined in [`20261215000001_rate_limit_buckets.sql`](./supabase/migrations/20261215000001_rate_limit_buckets.sql). Fingerprint, RPC-validation, and 429 response helpers are in [`rate-limit.ts`](./supabase/functions/_shared/rate-limit.ts). Migration [`20261216000001_recycle_temporary_data.sql`](./supabase/migrations/20261216000001_recycle_temporary_data.sql) schedules `recycle_temporary_data()` every Sunday at 03:00 WIB / Saturday at 20:00 UTC and `cleanup_expired_rate_limits()` hourly. Admins can invoke `admin_recycle_now()` manually.
 
 ## Audit Event Mapping
 
@@ -139,5 +141,5 @@ Video/screenshot artifacts are stored in `sikantin-astro/test-results/`; Markdow
 - Guest Ticket cooldown fingerprints include User-Agent, which a caller can change; changing IP/User-Agent can produce a different bucket.
 - Guest Ticket `sikantin_guest_ticket` has a five-hour frontend expiry; `create-guest-order` does not verify ticket expiry or ownership server-side.
 - Audit events cover selected known controls only. RLS-denied statements do not fire row triggers and are not automatically written to `security_audit_logs`; enable/configure `pg_audit` through the Supabase dashboard and review PostgreSQL logs as a manual operational step if database statement auditing is required.
-- Expired rate-limit rows reset lazily when the same bucket is used again. There is one existing `pg_cron` job for tenant operating status; the cleanup RPC exists, but no cleanup job is configured.
+- Expired rate-limit rows reset lazily when the same bucket is used again and are also cleaned hourly. Weekly `recycle_temporary_data()` deletes guest-ticket orders and guest complaints older than seven days, plus expired buckets and cooldowns. Guest NIM orders (`nim_guest IS NOT NULL`) and mahasiswa complaints (`user_id IS NOT NULL`) are excluded to preserve audit trails.
 - Supabase Auth limits and Cloudflare/WAF protections require deployment configuration/monitoring; this repository does not provide a complete IDS, alerting, or automated incident response pipeline.

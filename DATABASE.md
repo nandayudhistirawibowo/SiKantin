@@ -244,7 +244,15 @@ Dibuat oleh migration `20261215000001_rate_limit_buckets.sql` sebagai penyimpana
 | `count` | `integer NOT NULL` | Jumlah request yang dikonsumsi pada jendela. |
 | `expires_at` | `timestamptz NOT NULL` | Batas akhir jendela dan dasar pembersihan. |
 
-Index: `rate_limit_buckets_expires_at_idx` pada `expires_at`. RLS aktif, privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; tabel hanya dapat diakses melalui service role. `consume_rate_limit(text, integer, integer)` memperbarui counter secara atomik dan mereset bucket yang kedaluwarsa saat request berikutnya masuk. `cleanup_expired_rate_limits()` menghapus baris dengan `expires_at < now()` dan mengembalikan jumlah baris yang dihapus. Kedua RPC hanya dapat dieksekusi `service_role`; cleanup belum dijadwalkan melalui `pg_cron`.
+Index: `rate_limit_buckets_expires_at_idx` pada `expires_at`. RLS aktif, privilege tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; tabel hanya dapat diakses melalui service role. `consume_rate_limit(text, integer, integer)` memperbarui counter secara atomik dan mereset bucket yang kedaluwarsa saat request berikutnya masuk. `cleanup_expired_rate_limits()` menghapus baris dengan `expires_at < now()` dan mengembalikan jumlah baris yang dihapus; job hourly menjalankannya setiap jam.
+
+### Recycle Data Temporary
+
+Migration `20261216000001_recycle_temporary_data.sql` menyediakan `recycle_temporary_data()` (hanya `service_role`) dan `admin_recycle_now()` (admin authenticated, diperiksa dengan `public.is_admin()`). Job `recycle-temporary-data-weekly` berjalan Minggu pukul 03:00 WIB / Sabtu pukul 20:00 UTC; `cleanup-rate-limit-hourly` menjalankan `cleanup_expired_rate_limits()` setiap jam.
+
+Retention tujuh hari berlaku untuk order guest ticket dengan `mahasiswa_id IS NULL`, `nim_guest IS NULL`, status `Selesai` atau `Dibatalkan`, dan `created_at` lebih lama dari cutoff. Guest complaint dengan `user_id IS NULL` juga dihapus setelah tujuh hari. Order guest NIM (`nim_guest IS NOT NULL`) dan complaint mahasiswa (`user_id IS NOT NULL`) tidak disentuh demi mempertahankan audit trail. Bucket rate limit dan cooldown guest ticket dihapus setelah `expires_at`.
+
+Penghapusan order meng-cascade ke `order_items`, `order_messages` (chat), dan `menu_reviews`. Rating tenant tetap tersimpan; FK `tenant_reviews.order_id ON DELETE SET NULL` melepaskan order tanpa menghapus review.
 
 ### 3.6 `security_audit_logs`
 
@@ -339,7 +347,7 @@ ERD menunjukkan relasi logis aplikasi. Repository secara eksplisit membuat sebag
 | `messages` | RLS aktif; tidak ada akses `PUBLIC`/`anon`/`authenticated`; service role mendapat select/insert/update. | Digunakan integrasi server/gateway. |
 | `security_audit_logs` | RLS aktif; anon tidak memiliki akses. Authenticated mendapat SELECT dengan policy khusus admin; service role mendapat INSERT/SELECT. | Trigger/RPC database dan Edge Function service-role menulis event. Policy admin-only tidak berubah; tabel ditambahkan ke publikasi `supabase_realtime`. |
 | `guest_ticket_cooldowns` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Edge Function menggunakan RPC service-role untuk mencatat cooldown 10 menit berbasis fingerprint HMAC. |
-| `rate_limit_buckets` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Counter endpoint diakses melalui `consume_rate_limit`; cleanup hanya melalui `cleanup_expired_rate_limits`. |
+| `rate_limit_buckets` | RLS aktif; akses tabel dicabut dari `PUBLIC`, `anon`, dan `authenticated`; service role saja yang mendapat privilege. | Counter endpoint diakses melalui `consume_rate_limit`; cleanup melalui `cleanup_expired_rate_limits` atau `recycle_temporary_data`. |
 | `complaints` | `anon` tidak memiliki INSERT langsung; Guest membuat laporan melalui Edge Function. Mahasiswa authenticated dapat INSERT dan SELECT baris miliknya; admin dapat SELECT/UPDATE/DELETE semua baris. | Policy authenticated mahasiswa/admin tidak berubah. Rate limit Guest dijalankan sebelum Edge Function menulis dengan service role; Guest tidak dapat SELECT. |
 | `complaint_replies` | Admin authenticated dapat SELECT/INSERT; mahasiswa authenticated dapat SELECT balasan jika tiket induk dimiliki sendiri. | Guest tidak dapat SELECT. Admin dan mahasiswa menerima event Realtime `INSERT`; akses mahasiswa dibatasi RLS. |
 
@@ -353,7 +361,7 @@ Migration `20261204000002_public_menu_stock_visibility.sql` menggantikan policy 
 - Rate limit chat: `send_order_message` menolak pesan keenam atau berikutnya dalam rolling 1 menit untuk kombinasi order dan peran pengirim; penolakan dicatat pada `security_audit_logs`.
 - Rate limit keluhan Guest: `create-guest-complaint` menerapkan 3 laporan per 10 menit per fingerprint HMAC IP/User-Agent dan 10 per jam per HMAC IP-only sebelum insert service-role. Insert langsung anon dicabut, termasuk privilege insert kolom dan policy `complaints_insert_guest`.
 - Rate limit endpoint: RPC terpusat `consume_rate_limit` membatasi `validate-nim` 10/menit/fingerprint, `validate-nim-password` 10/menit/fingerprint dan 5/menit/NIM, `notify-buyer-cancelled` 5/menit/token, serta `lookup-guest-order` 60/menit/fingerprint. Fingerprint adalah HMAC IP + User-Agent; penolakan merespons HTTP 429 dengan `Retry-After`.
-- Bucket limit terpusat menggunakan fixed window yang dimulai pada request pertama; bucket reset secara lazy ketika jendela kedaluwarsa. `cleanup_expired_rate_limits()` tersedia untuk service role, tetapi belum ada job `pg_cron` untuk menjalankannya.
+- Bucket limit terpusat menggunakan fixed window yang dimulai pada request pertama; bucket reset secara lazy ketika jendela kedaluwarsa. `recycle_temporary_data()` membersihkan bucket expired secara mingguan bersama cooldown, order guest ticket final, dan guest complaint sesuai retention.
 - Log perubahan ID/role profil yang dicegah dapat disimpan karena trigger mengembalikan nilai lama dan tidak membatalkan transaksi.
 - Percobaan update/delete yang ditolak RLS tidak dapat dicatat trigger tabel. Exception order rate limit juga membatalkan transaksi; rujuk komentar migration untuk pemantauan log server/`pgaudit`.
 - Semua keterangan di atas menerangkan isi migration repository. Sebelum menganggap perlindungan aktif, verifikasi migration, policy, grants, trigger, dan fungsi pada project Supabase target.
@@ -393,7 +401,9 @@ RLS di atas adalah ringkasan migrasi repository, bukan audit konfigurasi Supabas
 | `set_tenant_manual_status(uuid, boolean)` | Memastikan pemanggil pemilik tenant dan menyimpan status manual serta batas override. |
 | `claim_guest_ticket_cooldown(text)` | Mengklaim cooldown 10 menit secara atomik untuk fingerprint HMAC; hanya `service_role` yang dapat mengeksekusi. |
 | `consume_rate_limit(text, integer, integer)` | Mengonsumsi counter bucket secara atomik dan mengembalikan `allowed`, `remaining`, serta `retry_after_seconds`; hanya `service_role` yang dapat mengeksekusi. |
-| `cleanup_expired_rate_limits()` | Menghapus bucket kedaluwarsa dan mengembalikan jumlah yang dihapus; hanya `service_role` yang dapat mengeksekusi; belum dijadwalkan. |
+| `cleanup_expired_rate_limits()` | Menghapus bucket kedaluwarsa dan mengembalikan jumlah yang dihapus; hanya `service_role` yang dapat mengeksekusi. |
+| `recycle_temporary_data()` | Menghapus data guest temporary dan bucket/cooldown expired; hanya `service_role`, dijalankan mingguan via `pg_cron`. |
+| `admin_recycle_now()` | Pemicu manual untuk admin authenticated; memeriksa `public.is_admin()` dan mengembalikan laporan cleanup. |
 | `admin_search_security_audit_logs(...)` | SECURITY INVOKER untuk Admin Audit Viewer; filter severity/action/tanggal/search dan pagination dibatasi 50, serta tetap mengikuti policy SELECT admin. |
 
 ### 6.1 Edge Functions
