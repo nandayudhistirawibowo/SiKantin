@@ -164,13 +164,17 @@ Dibuat oleh migration `20261029000001_tenant_reviews.sql`.
 
 | Kolom | Tipe | Constraint / fungsi |
 |---|---|---|
-| `order_id` | `uuid` | PK sekaligus FK ke `orders(id) ON DELETE CASCADE`; satu review tenant per order. |
+| `id` | `uuid NOT NULL` | PK baru, default `gen_random_uuid()`. |
+| `order_id` | `uuid NULL` | FK bernama `tenant_reviews_order_id_fkey` ke `orders(id) ON DELETE SET NULL`; unique untuk menjaga satu review per order selama order ada. |
 | `tenant_id` | `uuid NOT NULL` | FK ke `tenants(id) ON DELETE CASCADE`. |
 | `rating` | `integer NOT NULL` | Check `BETWEEN 1 AND 5`. |
 | `feedback_text` | `text NULL` | Ditambahkan oleh migration `20261102000000_order_feedback.sql`; saran/masukan opsional, maksimal 1000 karakter melalui RPC. |
 | `created_at` | `timestamptz NOT NULL` | Default `now()`. |
+| `reviewer_type` | `text NOT NULL` | `guest` atau `mahasiswa`; dibackfill dari order dan disimpan sebagai snapshot. |
+| `reviewer_nama` | `text NULL` | Snapshot nama reviewer dari order. |
+| `order_snapshot` | `jsonb NULL` | Snapshot nomor pesanan, nomor antrean, dan tanggal order. |
 
-Index: `tenant_id`. RPC menolak rating/feedback sebelum order berstatus `Selesai`. Submit memakai RPC berbasis token; baca review untuk dashboard hanya diizinkan bagi pemilik tenant terkait.
+Migration `20261216000000_decouple_tenant_reviews.sql` memisahkan PK review dari order. Menghapus order mengosongkan `order_id`, tetapi review, rating, feedback, dan snapshot tetap tersimpan. FK `tenant_id` tetap `ON DELETE CASCADE`. RPC menolak rating/feedback sebelum order berstatus `Selesai`; submit memakai token order dan pemilik tenant membaca review lewat `tenant_id`.
 
 ### 3.3 `menu_reviews`
 

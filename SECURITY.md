@@ -1,6 +1,6 @@
 # Security Baseline
 
-> Updated 15 Desember 2026 — audit log enrichment + Playwright E2E suite.
+> Updated 16 Desember 2026 — tenant review decoupling.
 
 This document records the current SiKantin security controls and their intended access boundaries. The table inventory and policies follow the repository migrations and the live check reported for this phase. `mahasiswa`, `pemilik_tenant`, and `admin` are authenticated users whose `profiles.peran` determines application role. `service_role` is a server-only Supabase credential and is not a browser role.
 
@@ -27,7 +27,7 @@ This document records the current SiKantin security controls and their intended 
 | `messages` | — | — | — | — |
 | `tenant_daily_order_counters` | — | — | — | — |
 | `menu_reviews` | — | — | — | — |
-| `tenant_reviews` | — | — | S for own tenant | — unless also the owner of the related tenant |
+| `tenant_reviews` | — | — | S for own tenant via `tenant_id` | — unless also the owner of the related tenant |
 | `order_messages` | — | — | — | — |
 | `security_audit_logs` | — | — | — | S |
 | `complaints` | — (submit through `create-guest-complaint`) | S/I own, status `Baru` | — | S/U/D |
@@ -37,7 +37,7 @@ This document records the current SiKantin security controls and their intended 
 
 The five pre-existing client-side deny-all tables are **`guest_ticket_cooldowns`, `menu_reviews`, `messages`, `order_messages`, and `tenant_daily_order_counters`**. The new `rate_limit_buckets` table is an additional service-role-only table. RLS is enabled and direct table privileges are withheld from `anon` and `authenticated`; selected server functions or RPCs can still access data with their own privileges.
 
-The main policy definitions are in [`20261204000000_enterprise_security.sql`](./supabase/migrations/20261204000000_enterprise_security.sql). Supporting policies are in [`20261029000004_student_dashboard.sql`](./supabase/migrations/20261029000004_student_dashboard.sql), [`20261102000000_order_feedback.sql`](./supabase/migrations/20261102000000_order_feedback.sql), [`20261204000002_public_menu_stock_visibility.sql`](./supabase/migrations/20261204000002_public_menu_stock_visibility.sql), [`20261213000000_admin_complaints_inbox.sql`](./supabase/migrations/20261213000000_admin_complaints_inbox.sql), [`20261213000001_student_complaint_replies.sql`](./supabase/migrations/20261213000001_student_complaint_replies.sql), [`20261215000002_guest_complaint_rate_limit.sql`](./supabase/migrations/20261215000002_guest_complaint_rate_limit.sql), and [`20261215000003_audit_log_enrichment.sql`](./supabase/migrations/20261215000003_audit_log_enrichment.sql).
+The main policy definitions are in [`20261204000000_enterprise_security.sql`](./supabase/migrations/20261204000000_enterprise_security.sql). Supporting policies are in [`20261029000004_student_dashboard.sql`](./supabase/migrations/20261029000004_student_dashboard.sql), [`20261102000000_order_feedback.sql`](./supabase/migrations/20261102000000_order_feedback.sql), [`20261204000002_public_menu_stock_visibility.sql`](./supabase/migrations/20261204000002_public_menu_stock_visibility.sql), [`20261213000000_admin_complaints_inbox.sql`](./supabase/migrations/20261213000000_admin_complaints_inbox.sql), [`20261213000001_student_complaint_replies.sql`](./supabase/migrations/20261213000001_student_complaint_replies.sql), [`20261215000002_guest_complaint_rate_limit.sql`](./supabase/migrations/20261215000002_guest_complaint_rate_limit.sql), [`20261215000003_audit_log_enrichment.sql`](./supabase/migrations/20261215000003_audit_log_enrichment.sql), and [`20261216000000_decouple_tenant_reviews.sql`](./supabase/migrations/20261216000000_decouple_tenant_reviews.sql). The tenant review owner policy now checks `tenant_reviews.tenant_id` directly, so owner access does not depend on the associated order still existing.
 
 ## RPC Access
 
