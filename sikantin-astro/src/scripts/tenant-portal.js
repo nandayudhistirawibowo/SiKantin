@@ -181,10 +181,10 @@
                 return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40';
             }
             if (status === 'Selesai') {
-                return 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600';
+                return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40';
             }
             if (status === 'Dibatalkan') {
-                return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/40';
+                return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40';
             }
             return 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600';
         }
@@ -199,6 +199,25 @@
             return method === 'tunai'
                 ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40'
                 : 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/40';
+        }
+
+        function buyerTypeInfo(order) {
+            if (order.mahasiswa_id) {
+                return {
+                    type_label: 'Mahasiswa',
+                    badge_class: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40',
+                };
+            }
+            if (typeof order.nim_guest === 'string' && order.nim_guest.trim()) {
+                return {
+                    type_label: 'Tamu NIM',
+                    badge_class: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/40',
+                };
+            }
+            return {
+                type_label: 'Tamu',
+                badge_class: 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600',
+            };
         }
 
         function renderRecentOrders(orders) {
@@ -1336,15 +1355,34 @@
                 identity.append(orderNumberGroup);
                 row.append(identity);
 
-                const customer = document.createElement('p');
-                customer.className = 'flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200';
-                if (order.mahasiswa_id == null) {
-                    addText(customer, 'span', 'rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200', 'Guest');
-                } else {
-                    addText(customer, 'span', 'rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300', 'Mahasiswa');
-                    addText(customer, 'span', '', order.nama_mahasiswa || 'Mahasiswa');
+                const customer = document.createElement('div');
+                customer.className = 'buyer-info mb-3 flex min-w-0 flex-col gap-1';
+                const typeInfo = buyerTypeInfo(order);
+                const customerHeader = document.createElement('div');
+                customerHeader.className = 'flex flex-wrap items-center gap-2';
+                addText(
+                    customerHeader,
+                    'span',
+                    'break-words text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg',
+                    order.nama_mahasiswa || 'Tanpa Nama'
+                );
+                addText(
+                    customerHeader,
+                    'span',
+                    `inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-bold ${typeInfo.badge_class}`,
+                    typeInfo.type_label
+                );
+                customer.append(customerHeader);
+                if (typeof order.nim_guest === 'string' && order.nim_guest.trim()) {
+                    const nimLine = document.createElement('p');
+                    nimLine.className = 'text-sm text-slate-600 dark:text-slate-400';
+                    nimLine.append(document.createTextNode('NIM: '));
+                    addText(nimLine, 'span', 'break-all font-mono font-semibold text-slate-800 dark:text-slate-200', order.nim_guest.trim());
+                    customer.append(nimLine);
                 }
-                if (order.phone) addText(customer, 'span', 'text-xs text-slate-500 dark:text-slate-400', order.phone);
+                if (order.phone) {
+                    addText(customer, 'p', 'break-all text-xs text-slate-500 dark:text-slate-500', order.phone);
+                }
                 row.append(customer);
 
                 const itemDetails = document.createElement('div');
@@ -1553,7 +1591,7 @@
             if (typeof activeTenantId !== 'string' || !activeTenantId.trim()) return;
             const { data: orders, error } = await db
                 .from('orders')
-                .select('id, tenant_id, token_pesanan, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
+                .select('id, tenant_id, token_pesanan, nomor_pesanan, nomor_antrean, mahasiswa_id, nama_mahasiswa, nim_guest, phone, status, total, created_at, metode_pembayaran, tipe_pesanan, alamat_antar, waktu_diinginkan, bukti_transfer, alasan_pembatalan, order_items(id, nama_menu, harga_satuan, jumlah, subtotal, catatan, add_ons)')
                 .eq('tenant_id', activeTenantId)
                 .order('id', { ascending: false });
             if (error) {
@@ -1688,13 +1726,28 @@
                 header.append(summary);
 
                 const isCancelled = order.status === 'Dibatalkan';
-                const status = addText(
-                    header,
+                const status = document.createElement('span');
+                status.className =
+                    `inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-bold sm:text-sm ${statusBadgeClass(order.status)}`;
+                const statusIcon = createHistorySvg('h-4 w-4 shrink-0', {
+                    fill: 'none',
+                    stroke: 'currentColor',
+                    'stroke-width': '2',
+                });
+                addHistorySvgPath(
+                    statusIcon,
+                    isCancelled ? 'm6 6 12 12M18 6 6 18' : 'm5 12 4 4L19 6',
+                    { 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+                );
+                status.append(statusIcon);
+                addText(
+                    status,
                     'span',
-                    `tenant-history-status-${isCancelled ? 'cancelled' : 'completed'} inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-bold sm:text-sm ${statusBadgeClass(order.status)}`,
-                    `${isCancelled ? '✕' : '✓'} ${order.status}`
+                    '',
+                    order.status
                 );
                 status.setAttribute('aria-label', `Status: ${order.status}`);
+                header.append(status);
                 card.append(header);
 
                 const review = Array.isArray(order.tenant_reviews) ? order.tenant_reviews[0] : order.tenant_reviews;
@@ -1718,7 +1771,7 @@
                     }
                     reviewRow.append(stars);
                 } else {
-                    addText(reviewRow, 'span', 'text-sm italic text-slate-400 dark:text-slate-500', 'Belum ada rating dari pelanggan');
+                    addText(reviewRow, 'span', 'text-sm italic text-slate-500 dark:text-slate-400', 'Belum ada rating dari pelanggan');
                 }
                 if (feedback) {
                     addText(reviewRow, 'p', 'text-sm italic text-slate-600 dark:text-slate-400', `“${feedback}”`);
@@ -1795,24 +1848,25 @@
                 const metadata = document.createElement('dl');
                 metadata.className = 'space-y-2 text-sm';
                 const customerRow = document.createElement('div');
-                customerRow.className = 'flex flex-wrap gap-x-2';
-                addText(customerRow, 'dt', 'text-slate-600 dark:text-slate-400', 'Pemesan:');
-                const customerName = order.nama_mahasiswa || 'Mahasiswa';
-                const customerType = order.mahasiswa_id == null ? 'Guest' : 'Mahasiswa';
-                const guestNim = typeof order.nim_guest === 'string' && order.nim_guest.trim()
-                    ? ` (NIM: ${order.nim_guest.trim()})`
-                    : '';
-                addText(
-                    customerRow,
-                    'dd',
-                    'font-medium text-slate-900 dark:text-slate-100',
-                    `${customerName} (${customerType})${guestNim}`
-                );
+                customerRow.className = 'flex flex-wrap items-baseline gap-x-2 gap-y-0.5';
+                addText(customerRow, 'dt', 'font-medium text-slate-600 dark:text-slate-300', 'Pemesan:');
+                const customerValue = document.createElement('dd');
+                customerValue.className = 'flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-semibold text-slate-900 dark:text-slate-100';
+                addText(customerValue, 'span', '', order.nama_mahasiswa || 'Mahasiswa');
+                const guestNim = typeof order.nim_guest === 'string' ? order.nim_guest.trim() : '';
+                if (order.mahasiswa_id) {
+                    addText(customerValue, 'span', 'font-bold text-emerald-700 dark:text-emerald-300', '(Mahasiswa)');
+                } else if (guestNim) {
+                    addText(customerValue, 'span', 'font-bold text-blue-700 dark:text-blue-300', `(Tamu NIM · ${guestNim})`);
+                } else {
+                    addText(customerValue, 'span', 'font-normal text-slate-600 dark:text-slate-400', '(Tamu)');
+                }
+                customerRow.append(customerValue);
                 metadata.append(customerRow);
 
                 const paymentRow = document.createElement('div');
                 paymentRow.className = 'flex flex-wrap items-center gap-x-2 gap-y-1';
-                addText(paymentRow, 'dt', 'text-slate-600 dark:text-slate-400', 'Pembayaran:');
+                addText(paymentRow, 'dt', 'text-slate-600 dark:text-slate-300', 'Pembayaran:');
                 const paymentLabel = order.metode_pembayaran === 'tunai' ? 'Tunai' : order.metode_pembayaran === 'qris' ? 'QRIS' : 'Tidak diketahui';
                 const paymentValue = addText(
                     paymentRow,
@@ -1826,44 +1880,17 @@
                 if (isCancelled && typeof order.alasan_pembatalan === 'string' && order.alasan_pembatalan.trim()) {
                     const cancellationRow = document.createElement('div');
                     cancellationRow.className = 'flex flex-wrap gap-x-2';
-                    addText(cancellationRow, 'dt', 'text-slate-600 dark:text-slate-400', 'Alasan batal:');
+                    addText(cancellationRow, 'dt', 'text-slate-600 dark:text-slate-300', 'Alasan batal:');
                     addText(cancellationRow, 'dd', 'font-medium text-rose-700 dark:text-rose-300', order.alasan_pembatalan.trim());
                     metadata.append(cancellationRow);
                 }
 
                 const tokenRow = document.createElement('div');
                 tokenRow.className = 'flex flex-wrap items-center gap-x-2 gap-y-1';
-                addText(tokenRow, 'dt', 'text-slate-600 dark:text-slate-400', 'ID Lengkap:');
+                addText(tokenRow, 'dt', 'text-slate-600 dark:text-slate-300', 'ID Lengkap:');
                 const tokenValue = document.createElement('dd');
-                tokenValue.className = 'flex min-w-0 items-center gap-1 font-mono text-sm text-slate-800 dark:text-slate-100';
+                tokenValue.className = 'block min-w-0 font-mono text-sm text-slate-900 dark:text-slate-100';
                 addText(tokenValue, 'span', 'break-all', token || 'Tidak tersedia');
-                const copyButton = document.createElement('button');
-                copyButton.type = 'button';
-                copyButton.className = 'copy-order-id-btn inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100 motion-reduce:transition-none';
-                copyButton.dataset.copyNumber = token;
-                copyButton.disabled = !token;
-                copyButton.setAttribute('aria-label', 'Salin ID lengkap pesanan');
-                const copyIcon = createHistorySvg('copy-icon h-4 w-4', {
-                    fill: 'none',
-                    stroke: 'currentColor',
-                    'stroke-width': '1.8',
-                });
-                const copyRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-                copyRect.setAttribute('x', '8');
-                copyRect.setAttribute('y', '8');
-                copyRect.setAttribute('width', '13');
-                copyRect.setAttribute('height', '13');
-                copyRect.setAttribute('rx', '2');
-                copyIcon.append(copyRect);
-                addHistorySvgPath(copyIcon, 'M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3');
-                const checkIcon = createHistorySvg('check-icon hidden h-4 w-4 text-emerald-500', {
-                    fill: 'none',
-                    stroke: 'currentColor',
-                    'stroke-width': '2',
-                });
-                addHistorySvgPath(checkIcon, 'm5 12 4 4L19 6', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-                copyButton.append(copyIcon, checkIcon);
-                tokenValue.append(copyButton);
                 tokenRow.append(tokenValue);
                 metadata.append(tokenRow);
                 detail.append(metadata);
@@ -2071,39 +2098,8 @@
                 document.getElementById('historyDateTo').value = '';
                 loadOrderHistory();
             });
-            document.getElementById('tenantHistoryBody')?.addEventListener('click', async (event) => {
+            document.getElementById('tenantHistoryBody')?.addEventListener('click', (event) => {
                 if (!(event.target instanceof Element)) return;
-                const copyButton = event.target.closest('button.copy-order-id-btn');
-                if (copyButton && event.currentTarget.contains(copyButton)) {
-                    const token = copyButton.dataset.copyNumber || '';
-                    if (!token) {
-                        showMessage('ID lengkap pesanan tidak tersedia untuk disalin.', true);
-                        return;
-                    }
-                    try {
-                        if (!navigator.clipboard?.writeText) {
-                            throw new Error('Clipboard API tidak tersedia di browser ini.');
-                        }
-                        await navigator.clipboard.writeText(token);
-                        const copyIcon = copyButton.querySelector('.copy-icon');
-                        const checkIcon = copyButton.querySelector('.check-icon');
-                        copyIcon?.classList.add('hidden');
-                        checkIcon?.classList.remove('hidden');
-                        copyButton.setAttribute('aria-label', 'ID lengkap pesanan tersalin');
-                        showMessage('ID lengkap pesanan berhasil disalin.', false);
-                        window.setTimeout(() => {
-                            if (!copyButton.isConnected) return;
-                            copyIcon?.classList.remove('hidden');
-                            checkIcon?.classList.add('hidden');
-                            copyButton.setAttribute('aria-label', 'Salin ID lengkap pesanan');
-                        }, 2000);
-                    } catch (error) {
-                        console.error('Gagal menyalin ID lengkap pesanan:', error);
-                        showMessage('ID lengkap pesanan gagal disalin. Silakan salin secara manual.', true);
-                    }
-                    return;
-                }
-
                 const toggle = event.target.closest('button.history-expand-toggle');
                 if (!toggle || !event.currentTarget.contains(toggle)) return;
                 const targetId = toggle.getAttribute('aria-controls');
