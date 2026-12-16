@@ -9,6 +9,7 @@ const detailTitle = document.getElementById('complaintDetailTitle');
 const detailMeta = document.getElementById('complaintDetailMeta');
 const detailContent = document.getElementById('complaintDetailContent');
 const statusBadge = document.getElementById('complaintStatusBadge');
+const deleteComplaintButton = document.createElement('button');
 const replySection = document.getElementById('complaintReplySection');
 const repliesContainer = document.getElementById('complaintReplies');
 const replyForm = document.getElementById('complaintReplyForm');
@@ -35,6 +36,11 @@ let refreshTimer;
 let detailRequest = 0;
 let pageDisposed = false;
 const unreadComplaintIds = new Set();
+
+deleteComplaintButton.type = 'button';
+deleteComplaintButton.className = 'min-h-11 rounded-lg border border-rose-500/50 px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50';
+deleteComplaintButton.textContent = 'Hapus Keluhan';
+detailTitle.parentElement.parentElement.append(deleteComplaintButton);
 
 function updateUnreadBadge() {
     if (unreadComplaintIds.size === 0) {
@@ -315,6 +321,29 @@ categoryFilter.addEventListener('change', () => {
 document.getElementById('backToComplaintList').addEventListener('click', () => {
     detailPanel.classList.add('hidden');
     listPanel.classList.remove('hidden');
+});
+
+deleteComplaintButton.addEventListener('click', async () => {
+    if (!adminUser || !selectedComplaintId) return;
+    if (!window.confirm('Hapus keluhan ini? Balasan yang sudah dikirim juga akan dihapus. Tindakan ini tidak bisa dibatalkan.')) return;
+
+    const complaintId = selectedComplaintId;
+    deleteComplaintButton.disabled = true;
+    try {
+        const { error } = await db.from('complaints').delete().eq('id', complaintId);
+        if (error) {
+            setMessage(pageMessage, `Keluhan gagal dihapus: ${error.message}`, true);
+            return;
+        }
+
+        resetComplaintDetail();
+        scheduleRefresh();
+        setMessage(pageMessage, 'Keluhan berhasil dihapus.', false);
+    } catch (error) {
+        setMessage(pageMessage, `Keluhan gagal dihapus: ${error.message}`, true);
+    } finally {
+        deleteComplaintButton.disabled = false;
+    }
 });
 
 replyForm.addEventListener('submit', async (event) => {
