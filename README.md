@@ -2,7 +2,7 @@
 
 ### Overview — Apa itu SiKantin?
 
-[URL_VIDEO_OVERVIEW]
+https://github.com/user-attachments/assets/7fb4a9bd-3033-4429-b2fe-61719cd049ab
 
 *Ringkasan produk: masalah kantin kampus, solusi SiKantin, 4 peran pengguna, dan arsitektur sistem.*
 
@@ -12,7 +12,7 @@ Panduan singkat per jenis pengguna — pilih peran Anda:
 
 #### 1. Pemilik Tenant
 
-[URL_VIDEO_TENANT]
+https://github.com/user-attachments/assets/c1bec4b3-af4e-4250-a450-b20198695708
 
 *Kelola kantin, terima pesanan, verifikasi pembayaran, chat pembeli, dan kelola menu.*
 
@@ -24,13 +24,13 @@ https://github.com/user-attachments/assets/fa4828ab-2e89-46a7-a330-71352abcc5eb
 
 #### 3. Tamu dengan NIM Kampus
 
-[URL_VIDEO_TAMU_NIM]
+[-]
 
 *Pesan pakai NIM yang terdaftar + verifikasi password akun dashboard untuk auto-fill nama & nomor HP.*
 
 #### 4. Mahasiswa Login
 
-[URL_VIDEO_MAHASISWA]
+[-]
 
 *Pesan dengan profil auto-fill, riwayat pesanan, favorit, dan pengalaman premium di dashboard.*
 
