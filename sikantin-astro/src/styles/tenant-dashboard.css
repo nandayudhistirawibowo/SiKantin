@@ -53,15 +53,24 @@ html.dark .tenant-nav-link.is-active { background: #1a2e49; color: #bfdbfe; }
             border-bottom: 1px solid #f1f5f9; padding: 1.25rem;
         }
         .tenant-order-row {
-            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-            gap: 1rem; padding: 1.15rem 1.25rem;
+            min-width: 0;
         }
         .tenant-order-row:hover { background: #f8fafc; }
+        html.dark body.tenant-dashboard .tenant-order-row,
+        html.dark body.tenant-dashboard .tenant-recent-order-card,
+        html.dark body.tenant-dashboard .tenant-recent-orders-empty {
+            border-color: #334155 !important;
+            background-color: #1e293b !important;
+        }
+        html.dark body.tenant-dashboard .tenant-order-row:hover { background-color: #1b2b42 !important; }
         .tenant-order-action {
-            min-height: 44px; border-radius: .7rem; background: #1d4ed8; padding: .6rem .85rem;
+            min-height: 44px; border-radius: .7rem;
+        }
+        .tenant-order-action:not([data-order-action]) {
+            background: #1d4ed8; padding: .6rem .85rem;
             color: white; font-size: .75rem; font-weight: 800;
         }
-        .tenant-order-action:hover { background: #1e40af; }
+        .tenant-order-action:not([data-order-action]):hover { background: #1e40af; }
         .tenant-order-action:disabled { cursor: default; background: #e2e8f0; color: #64748b; }
         .tenant-menu-item { display: flex; align-items: center; gap: .85rem; border: 1px solid #e7ebf2; border-radius: .9rem; padding: .85rem; }
         .tenant-menu-item img { width: 3.5rem; height: 3.5rem; flex: 0 0 auto; border-radius: .7rem; object-fit: cover; transition: transform 300ms ease; }
@@ -71,10 +80,6 @@ html.dark .tenant-nav-link.is-active { background: #1a2e49; color: #bfdbfe; }
         @media (max-width: 767px) {
             .tenant-dashboard-header { z-index: 60 !important; }
             .tenant-stat-card { padding: 1rem; }
-            .tenant-order-row { align-items: flex-start; padding: 1rem; }
-            .tenant-order-row > .min-w-\[12rem\] { min-width: 0; flex-basis: 100%; }
-            .tenant-order-row > .min-w-24 { min-width: auto; }
-            .tenant-order-row > .flex { width: 100%; }
         }
 
         @media (max-width: 1023px) {
