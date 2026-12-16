@@ -1,8 +1,38 @@
 ## 🎥 Video Demo
 
+### Overview — Apa itu SiKantin?
+
+[URL_VIDEO_OVERVIEW]
+
+*Ringkasan produk: masalah kantin kampus, solusi SiKantin, 4 peran pengguna, dan arsitektur sistem.*
+
+### Tutorial per Peran
+
+Panduan singkat per jenis pengguna — pilih peran Anda:
+
+#### 1. Pemilik Tenant
+
+[URL_VIDEO_TENANT]
+
+*Kelola kantin, terima pesanan, verifikasi pembayaran, chat pembeli, dan kelola menu.*
+
+#### 2. Tamu (Tiket Tamu 5 Jam)
+
 https://github.com/user-attachments/assets/fa4828ab-2e89-46a7-a330-71352abcc5eb
 
-*Video di atas menunjukkan alur pemesanan sebagai Guest / Tamu (Create Ticket).*
+*Pesan tanpa akun lewat tiket tamu yang berlaku 5 jam — auto-fill data, tracking realtime.*
+
+#### 3. Tamu dengan NIM Kampus
+
+[URL_VIDEO_TAMU_NIM]
+
+*Pesan pakai NIM yang terdaftar + verifikasi password akun dashboard untuk auto-fill nama & nomor HP.*
+
+#### 4. Mahasiswa Login
+
+[URL_VIDEO_MAHASISWA]
+
+*Pesan dengan profil auto-fill, riwayat pesanan, favorit, dan pengalaman premium di dashboard.*
 
 # SiKantin UYM
 
@@ -46,40 +76,3 @@ cd sikantin-astro
 npm install
 npm run dev
 npm run build
-```
-
-Konfigurasi Supabase dan gateway hanya melalui environment server yang sesuai. Jangan memasukkan service-role key, token, kredensial, NIM, nomor telepon, atau data pembayaran ke source code maupun dokumentasi.
-
-## Testing (Playwright E2E)
-
-Suite Playwright terdiri dari 4 security tests dan 5 website tests; seluruh 9 test terakhir lulus pada 15 Desember 2026. Regression website sesudah UX polish mencatat 5/5 test lulus.
-
-```powershell
-cd sikantin-astro
-Copy-Item .env.test.example .env.test.local
-# Isi URL/anon key Supabase dan akun khusus test di .env.test.local.
-npx playwright install chromium
-npm run test:e2e:security
-npm run test:e2e:website
-npm run test:e2e
-```
-
-Video dan screenshot disimpan di `sikantin-astro/test-results/`. Laporan Markdown dibuat di `SECURITY/hasil-audit-*.md`; kedua lokasi di-gitignore dan tidak di-commit. Gunakan akun/data sintetis untuk test.
-
-## Dokumentasi
-
-- [PRD.md](./PRD.md) — kebutuhan, batasan, dan kriteria penerimaan.
-- [DATABASE.md](./DATABASE.md) — skema, RPC, RLS, Realtime, dan catatan migration.
-- [FLOWCHART.md](./FLOWCHART.md) — alur pembeli, tenant, admin, chat, dan responsivitas.
-- [PRESENTATION.md](./PRESENTATION.md) — panduan demo dan Q&A.
-- [codebase_summary.md](./codebase_summary.md) — arsitektur, peta folder, dan panduan modifikasi.
-
-RPC pelacakan `lookup_guest_order_with_queue` mengembalikan tipe order dan detail delivery (`tipe_pesanan`, `alamat_antar`, `waktu_diinginkan`) bersama ringkasan order. Kontrak tersebut diperbarui oleh migration `20261204000001_guest_order_delivery_details.sql`. Migration `20261204000002_public_menu_stock_visibility.sql` membuka pembacaan kedua status stok bila tenant terkait ada. Migration `20261204000003_tenant_menu_crud.sql` menambahkan `menu_items.deskripsi` dan memberi pemilik tenant akses Storage pada folder fotonya. Migration harus diterapkan terpisah pada Supabase target.
-
-Migration keluhan `20261213000000_admin_complaints_inbox.sql` membuat tabel `complaints`/`complaint_replies`, sedangkan `20261213000001_student_complaint_replies.sql` menambahkan akses baca balasan yang dibatasi ke tiket mahasiswa dan Realtime pada balasan. Terapkan dan verifikasi kedua migration pada Supabase target sebelum mengandalkan fitur ticket di deployment.
-
-## Batasan dan Status Deployment
-
-QRIS diverifikasi tenant secara manual; tunai tidak diverifikasi otomatis. Masa berlaku Guest Ticket 5 jam tetap diperiksa di browser; penciptaan tiket dibatasi cooldown server-side 10 menit. Token order adalah bearer credential, sehingga harus dirahasiakan. Bukti transfer menggunakan bucket yang migration repository definisikan sebagai public-read. Chat unread count bukan read receipt dan tidak tersimpan lintas reload.
-
-Migration, policy RLS, rate limit, scheduler, dan konfigurasi Realtime yang ada di repository tidak membuktikan bahwa semuanya telah diterapkan pada Supabase live. Verifikasi deployment sebelum menyatakan kontrol tersebut aktif di produksi.
