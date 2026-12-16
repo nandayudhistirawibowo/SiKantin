@@ -56,6 +56,15 @@ html.dark .tenant-nav-link.is-active { background: #1a2e49; color: #bfdbfe; }
             min-width: 0;
         }
         .tenant-order-row:hover { background: #f8fafc; }
+        html.dark body.tenant-dashboard .tenant-history-card {
+            border-color: #334155 !important;
+            background-color: #1e293b !important;
+        }
+        html.dark body.tenant-dashboard .tenant-history-card .tenant-history-status-completed {
+            border-color: #475569 !important;
+            background-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
         html.dark body.tenant-dashboard .tenant-order-row,
         html.dark body.tenant-dashboard .tenant-recent-order-card,
         html.dark body.tenant-dashboard .tenant-recent-orders-empty {
