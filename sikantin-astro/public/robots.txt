@@ -1,19 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /login
-Disallow: /dashboard
-Disallow: /admin
-Disallow: /admin/
-Disallow: /admin-dashboard
-Disallow: /mahasiswa/
-Disallow: /mahasiswa/login
-Disallow: /mahasiswa/update-password
-Disallow: /tenant/login
-Disallow: /tenant-login
-Disallow: /tenant/*/dashboard
-Disallow: /tenant-dashboard
-Disallow: /checkout
-Disallow: /cek-pesanan
-Disallow: /profile
 
-Sitemap: https://sikantin.ndhistira.my.id/sitemap.xml
+# Keep noindex pages crawlable so crawlers can read their robots meta tags.
+# robots.txt is not an access-control mechanism.
+Sitemap: https://sikantin.cloud.uym.ac.id/sitemap.xml

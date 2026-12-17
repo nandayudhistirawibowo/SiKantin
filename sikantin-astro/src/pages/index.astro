@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import { Image } from 'astro:assets';
 import logo from '../assets/logo-uym.png';
+import { createWebsiteSchema, serializeJsonLd } from '../lib/seo';
 import { supabaseServer } from '../lib/supabase-server.js';
 import '../styles/index.css';
 
@@ -33,6 +34,9 @@ const tenants = (tenantRows ?? []).map((tenant) => ({
 	...tenant,
 	status_buka: isTenantOpen(tenant.status_buka),
 }));
+const websiteJsonLd = serializeJsonLd(
+	createWebsiteSchema(Astro.site?.toString() ?? 'https://sikantin.cloud.uym.ac.id'),
+);
 
 if (menuPriceError) {
 	console.error('Gagal memuat harga menu untuk katalog tenant:', menuPriceError.message);
@@ -69,6 +73,7 @@ tenantRatings?.forEach((rating) => {
 	themeColor="#172b40"
 	bodyClass="role-screen min-h-screen px-4 py-6 text-slate-100 sm:px-6"
 >
+	<script type="application/ld+json" set:html={websiteJsonLd}></script>
 	<main class="mx-auto max-w-6xl">
 		<header class="site-header catalog-header glass flex items-center justify-between rounded-3xl px-4 py-3 sm:px-6">
 			<a href="/" class="flex items-center gap-3" aria-label="SiKantin UYM">

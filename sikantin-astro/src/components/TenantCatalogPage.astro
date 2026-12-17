@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import TenantCatalogShell from './TenantCatalogShell.astro';
 import { supabaseServer } from '../lib/supabase-server.js';
+import { createRestaurantSchema, getValidAggregateRating, serializeJsonLd } from '../lib/seo';
 import logo from '../assets/logo-uym.png';
 import '../styles/tenant-guest.css';
 
@@ -66,22 +67,46 @@ if (ratingsError) {
 }
 
 const tenantRating = tenantRatings?.find((rating: TenantRating) => rating.tenant_id === tenant?.id);
+const validTenantRating = getValidAggregateRating(tenantRating
+  ? { average: tenantRating.rating_average, count: tenantRating.review_count }
+  : null);
+const tenantOgImage = tenant
+  ? tenant.foto_url || menuItems?.find((item) => item.foto_url)?.foto_url || undefined
+  : undefined;
+const tenantDescription = tenant
+  ? [
+      `Jelajahi menu ${tenant.nama_tenant}${tenant.lokasi ? ` di ${tenant.lokasi}` : ''} melalui SiKantin UYM`,
+      tenant.jam_operasional ? `Jam operasional ${tenant.jam_operasional}` : null,
+      validTenantRating
+        ? `Rating ${validTenantRating.average.toFixed(1)}/5 dari ${validTenantRating.count} ulasan`
+        : null,
+    ].filter(Boolean).join('. ') + '.'
+  : 'Tenant yang Anda cari tidak ditemukan di SiKantin UYM.';
+const tenantSchemaJsonLd = tenant && !student
+  ? serializeJsonLd(createRestaurantSchema({
+      name: tenant.nama_tenant,
+      url: new URL(`/${encodeURIComponent(tenant.slug)}`, Astro.site?.toString() ?? 'https://sikantin.cloud.uym.ac.id').toString(),
+      image: tenantOgImage,
+      address: tenant.lokasi,
+      openingHours: tenant.jam_operasional,
+      rating: validTenantRating,
+    }))
+  : null;
 const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori?.trim() || 'Menu kantin'))];
 ---
 
 <TenantCatalogShell
   student={student}
   title={tenant ? `Menu ${tenant.nama_tenant}` : 'Kantin tidak ditemukan'}
-  description={tenant
-    ? `Jelajahi menu ${tenant.nama_tenant}, pilih add-on, dan pesan melalui SiKantin UYM.`
-    : 'Tenant yang Anda cari tidak ditemukan di SiKantin UYM.'}
+  description={tenantDescription}
   keywords={tenant
     ? `SiKantin UYM, ${tenant.nama_tenant}, menu ${tenant.nama_tenant}, pesan makanan kampus, kantin UYM`
     : 'SiKantin UYM, kantin UYM, menu kantin kampus'}
-  ogImage={tenant ? menuItems?.find((item) => item.foto_url)?.foto_url : undefined}
+  ogImage={tenantOgImage}
   themeColor="#172b40"
   bodyClass="tenant-guest min-h-screen"
 >
+  {tenantSchemaJsonLd && <script type="application/ld+json" set:html={tenantSchemaJsonLd}></script>}
   {!tenant ? (
     <main class:list={[
       'mx-auto max-w-3xl px-4 py-20 text-center',
