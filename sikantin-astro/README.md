@@ -8,11 +8,14 @@
 npm install
 npm run dev
 npm run build
-npm start
 npm run preview
 ```
 
-The app uses Astro's Vercel adapter for the dynamic public tenant catalog route `/<tenantSlug>` and `/sitemap.xml`. Static routes such as `/checkout`, `/mahasiswa-login`, and `/tenant-login` take precedence over the tenant-slug fallback. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the app environment when deploying to another Supabase project.
+The app uses Astro's Node standalone adapter for server-rendered routes, including the dynamic public tenant catalog route `/<tenantSlug>` and `/sitemap.xml`. Static routes such as `/checkout`, `/mahasiswa-login`, and `/tenant-login` take precedence over the tenant-slug fallback. Configure `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the Astro app environment; do not add a service-role key or WhatsApp gateway credentials to the Astro deployment.
+
+### Cloud UYM Node.js deployment
+
+Select Node.js 22.x in the Cloud UYM panel. Use `npm install && npm run build` as the build command and `npm start` as the start command; `npm start` runs `node ./dist/server/entry.mjs`. Set the two public Supabase variables above in the panel and attach `https://sikantin.cloud.uym.ac.id` as the domain. See [DEPLOYMENT.md](./DEPLOYMENT.md) for the full setup and standalone smoke test.
 
 ## Main Features
 
@@ -88,20 +91,20 @@ Daily queue numbers increase continuously for each tenant and restart at `A-01` 
 
 The `create-guest-order` Edge Function sends a receipt to `orders.phone` and a new-order notification to the tenant through the local Baileys gateway over an ngrok HTTPS tunnel. `notify-order-rejected` sends the rejection reason to the buyer. Both order functions contain their WhatsApp helper inline; they do not import `_shared`. Set `WA_GATEWAY_URL`, `WA_API_KEY`, and the public application base URL in `APP_URL` as Supabase Edge Function secrets. The buyer receipt includes the tenant, queue number, saved menu details, order total, and a token link to `/cek-pesanan`. If the gateway or `APP_URL` is not configured, or a send fails, the database order operation remains independent of message delivery and the response indicates the notification result. Student registration does not send WhatsApp.
 
-To run the local gateway, set `WA_API_KEY` to a random secret with at least 32 characters in the Astro server environment, then run `npm run wa:server`. The server binds to `127.0.0.1` by default. Keep the WhatsApp session files outside the repository.
+To run the local gateway, set `WA_API_KEY` to a random secret with at least 32 characters in the gateway's separate environment, then run `npm run wa:server`. The server binds to `127.0.0.1` by default. Keep the WhatsApp session files outside the repository and do not add gateway credentials to the Cloud UYM Astro app.
 
 ## WhatsApp gateway
 
-Copy `.env.example` to `.env` and set `SUPABASE_URL` plus `SUPABASE_KEY` to the project URL and server-only service-role key. Never use the service-role key in browser code or commit it. The gateway records incoming text-message metadata in `public.messages`; it does not download media content. Apply `../supabase/migrations/20261027000008_whatsapp_messages.sql` before connecting WhatsApp.
+On the separate gateway host, configure `SUPABASE_URL`, `SUPABASE_KEY`, and `WA_API_KEY` in that host's private environment. `SUPABASE_KEY` is required only by the gateway and must never be copied into the Astro app or committed. The gateway records incoming text-message metadata in `public.messages`; it does not download media content. Apply `../supabase/migrations/20261027000008_whatsapp_messages.sql` before connecting WhatsApp.
 
 The HTTP gateway listens on `PORT` (or legacy `WA_PORT`) and accepts Indonesian mobile numbers beginning with `628` and messages up to 4096 characters. The API key is required. `WA_HOST` defaults to `127.0.0.1`; keep it bound to localhost and expose it through ngrok rather than binding the gateway directly to the network.
 
 To connect Supabase to the local gateway:
 
-1. Install and authenticate the ngrok CLI, then copy `.env.example` to `.env`. Configure `SUPABASE_URL`, the server-only `SUPABASE_KEY`, and a random `WA_API_KEY` of at least 32 characters.
+1. Install and authenticate the ngrok CLI on the gateway host. Configure `SUPABASE_URL`, the gateway-only `SUPABASE_KEY`, and a random `WA_API_KEY` of at least 32 characters in that host's private environment.
 2. Start the gateway with `npm run wa:server` (or `node index.js` from the repository root). Scan the displayed WhatsApp QR code if this session has not been linked.
 3. In another terminal, run `npm run wa:tunnel`. Copy the HTTPS forwarding URL shown by ngrok.
-4. In the linked Supabase project, set Edge Function secrets using the ngrok URL, the exact same API key configured in the gateway, and the public site URL: `supabase secrets set WA_GATEWAY_URL=https://<your-ngrok-domain> WA_API_KEY=<your-random-secret> APP_URL=https://sikantin.ndhistira.my.id`.
+4. In the linked Supabase project, set Edge Function secrets using the ngrok URL, the exact same API key configured in the gateway, and the public site URL: `supabase secrets set WA_GATEWAY_URL=https://<your-ngrok-domain> WA_API_KEY=<your-random-secret> APP_URL=https://sikantin.cloud.uym.ac.id`.
 5. Deploy or redeploy `create-guest-order` and `notify-order-rejected` as needed, then place a test order and check their function logs. In `supabase/config.toml`, both have `verify_jwt = false`; rejection still requires a valid bearer token and the owning tenant's role in function code.
 
 The free ngrok URL can change when its tunnel restarts; update the `WA_GATEWAY_URL` secret each time it changes. Keep both terminals running while Supabase needs to send messages. Do not share or commit the service-role key, gateway API key, or Baileys session files.

@@ -29,7 +29,7 @@ const seoTitle = `SiKantin UYM - ${pageTitle}`;
 const metaDescription = description.startsWith('SiKantin UYM')
 	? description
 	: `SiKantin UYM — ${description}`;
-const siteUrl = 'https://sikantin.ndhistira.my.id';
+const siteUrl = 'https://sikantin.cloud.uym.ac.id';
 const canonicalPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonicalUrl = new URL(canonicalPath, siteUrl).href;
 const socialImage = new URL(ogImage || logo.src, siteUrl).href;

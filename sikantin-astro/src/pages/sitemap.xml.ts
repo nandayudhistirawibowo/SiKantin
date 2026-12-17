@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 
-const siteUrl = 'https://sikantin.ndhistira.my.id';
+const siteUrl = 'https://sikantin.cloud.uym.ac.id';
 const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL?.trim();
 const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY?.trim();
 const tenantPageSize = 1000;
@@ -48,7 +48,7 @@ function queryErrorMessage(error: unknown): string {
 export const GET: APIRoute = async () => {
 	if (!supabaseUrl || !supabaseAnonKey) {
 		return new Response(
-			'Konfigurasi Supabase belum lengkap. Atur PUBLIC_SUPABASE_URL dan PUBLIC_SUPABASE_ANON_KEY di environment Vercel.',
+			'Konfigurasi Supabase belum lengkap. Atur PUBLIC_SUPABASE_URL dan PUBLIC_SUPABASE_ANON_KEY di environment aplikasi.',
 			{ status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
 		);
 	}

@@ -65,7 +65,7 @@ SiKantin UYM adalah aplikasi pemesanan kantin Universitas Yatsi Madani. Pembeli 
 
 ## Teknologi
 
-- Astro dengan Tailwind CSS, di-deploy melalui adapter Vercel.
+- Astro dengan Tailwind CSS, di-deploy sebagai Node.js standalone app di Cloud UYM.
 - Supabase PostgreSQL, Auth, Storage, Realtime, RPC, RLS, dan Edge Functions.
 - Gateway WhatsApp Node.js/Baileys sebagai kanal notifikasi terpisah.
 

@@ -40,3 +40,7 @@ Thumbs.db
 playwright-report/
 test-results/
 playwright/.cache/
+
+# DB backups (sensitive)
+backup-*.sql
+*.sql

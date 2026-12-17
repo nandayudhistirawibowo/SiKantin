@@ -1,12 +1,13 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import vercel from '@astrojs/vercel';
+import node from '@astrojs/node';
 import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://sikantin.cloud.uym.ac.id',
 	output: 'server',
-	adapter: vercel(), // <-- Ganti adapter Node ke Vercel
+	adapter: node({ mode: 'standalone' }),
 	redirects: {
 		'/index.html': '/',
 		'/login.html': '/login',
