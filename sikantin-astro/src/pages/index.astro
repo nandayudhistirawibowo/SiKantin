@@ -55,7 +55,11 @@ tenantMenuPrices?.forEach(({ tenant_id, harga }) => {
 	if (currentPrice === undefined || price < currentPrice) cheapestPriceByTenant.set(tenant_id, price);
 });
 
-tenantRatings?.forEach((rating) => {
+tenantRatings?.forEach((rating: {
+	tenant_id: string | null;
+	review_count: number | string | null;
+	rating_total: number | string | null;
+}) => {
 	const tenantId = rating.tenant_id;
 	const count = Number(rating.review_count) || 0;
 	if (!tenantId || count <= 0) return;
@@ -211,7 +215,7 @@ tenantRatings?.forEach((rating) => {
 													<span class="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-blue-100/70">Belum ada rating</span>
 												);
 											})()}
-											{cheapestPriceByTenant.has(tenant.id) && <span class="whitespace-nowrap text-emerald-300">Mulai Rp {cheapestPriceByTenant.get(tenant.id).toLocaleString('id-ID')}</span>}
+											{cheapestPriceByTenant.has(tenant.id) && <span class="whitespace-nowrap text-emerald-300">Mulai Rp {cheapestPriceByTenant.get(tenant.id)!.toLocaleString('id-ID')}</span>}
 										</div>
 										<a href={`/${encodeURIComponent(tenant.slug)}`} class="arrow-action mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-emerald-950 shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-300">
 											Pesan Sekarang <span class="arrow-icon" aria-hidden="true">→</span>

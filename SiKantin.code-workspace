@@ -10,6 +10,9 @@
 		}
 	],
 	"settings": {
+		"files.associations": {
+			"*.astro": "astro"
+		},
 		"files.exclude": {
 			"**/node_modules": true,
 			"**/.git": true
