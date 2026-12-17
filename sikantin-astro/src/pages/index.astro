@@ -177,7 +177,7 @@ tenantRatings?.forEach((rating) => {
 								>
 									<a href={`/${encodeURIComponent(tenant.slug)}`} class="tenant-card-cover group relative block aspect-video overflow-hidden" aria-label={`Lihat menu ${tenant.nama_tenant}`}>
 										{tenant.foto_url ? (
-											<img src={tenant.foto_url} alt="" width="640" height="360" loading="lazy" class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+											<img src={tenant.foto_url} alt={`Foto kantin ${tenant.nama_tenant}`} width="640" height="360" loading="lazy" class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
 										) : (
 											<>
 												<span class="tenant-card-cover-art" aria-hidden="true"></span>
@@ -481,6 +481,10 @@ tenantRatings?.forEach((rating) => {
 				block: 'start',
 			});
 		});
+
+		if (window.location.hash === '#tenant-discovery') {
+			showTenantDiscoveryButton?.click();
+		}
 
 		const catalogMenuButton = document.getElementById('catalogMenuButton');
 		const catalogLinks = document.getElementById('catalogLinks');

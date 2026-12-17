@@ -36,7 +36,9 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
 
 <Layout
   title={tenant ? `Checkout | ${tenant.nama_tenant}` : 'Checkout'}
-  description="Periksa pesanan, isi identitas, dan selesaikan pembayaran."
+  description={tenant
+    ? `Periksa pesanan dari ${tenant.nama_tenant} dan selesaikan pembayaran di SiKantin UYM.`
+    : 'Periksa keranjang, lengkapi identitas, dan selesaikan pembayaran di SiKantin UYM.'}
   themeColor="#172b40"
   bodyClass="tenant-guest checkout-page min-h-screen"
   noIndex
@@ -109,7 +111,7 @@ const tenantIsOpen = isTenantOpen(tenant?.status_buka);
               <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">Login</span>
             </div>
             <div class="flex min-w-0 items-center gap-3">
-              <img id="checkoutStudentAvatar" src="" alt="" width="48" height="48" class="h-12 w-12 rounded-full bg-white object-cover" />
+              <img id="checkoutStudentAvatar" src="" alt="Foto profil mahasiswa" width="48" height="48" class="h-12 w-12 rounded-full bg-white object-cover" />
               <div class="min-w-0">
                 <p id="checkoutStudentName" class="truncate font-extrabold text-slate-800 dark:text-white"></p>
                 <p id="checkoutStudentPhone" class="mt-0.5 text-sm text-slate-800 dark:text-slate-400"></p>

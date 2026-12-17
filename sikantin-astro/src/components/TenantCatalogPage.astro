@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import TenantCatalogShell from './TenantCatalogShell.astro';
 import { supabaseServer } from '../lib/supabase-server.js';
-import { createRestaurantSchema, getValidAggregateRating, serializeJsonLd } from '../lib/seo';
+import { createBreadcrumbListSchema, createRestaurantSchema, getValidAggregateRating, serializeJsonLd } from '../lib/seo';
 import logo from '../assets/logo-uym.png';
 import '../styles/tenant-guest.css';
 
@@ -73,6 +73,10 @@ const validTenantRating = getValidAggregateRating(tenantRating
 const tenantOgImage = tenant
   ? tenant.foto_url || menuItems?.find((item) => item.foto_url)?.foto_url || undefined
   : undefined;
+const siteUrl = Astro.site?.toString() ?? 'https://sikantin.cloud.uym.ac.id';
+const tenantUrl = tenant
+  ? new URL(`/${encodeURIComponent(tenant.slug)}`, siteUrl).toString()
+  : null;
 const tenantDescription = tenant
   ? [
       `Jelajahi menu ${tenant.nama_tenant}${tenant.lokasi ? ` di ${tenant.lokasi}` : ''} melalui SiKantin UYM`,
@@ -82,15 +86,22 @@ const tenantDescription = tenant
         : null,
     ].filter(Boolean).join('. ') + '.'
   : 'Tenant yang Anda cari tidak ditemukan di SiKantin UYM.';
-const tenantSchemaJsonLd = tenant && !student
+const tenantSchemaJsonLd = tenant && !student && tenantUrl
   ? serializeJsonLd(createRestaurantSchema({
       name: tenant.nama_tenant,
-      url: new URL(`/${encodeURIComponent(tenant.slug)}`, Astro.site?.toString() ?? 'https://sikantin.cloud.uym.ac.id').toString(),
+      url: tenantUrl,
       image: tenantOgImage,
       address: tenant.lokasi,
       openingHours: tenant.jam_operasional,
       rating: validTenantRating,
     }))
+  : null;
+const tenantBreadcrumbJsonLd = tenant && !student && tenantUrl
+  ? serializeJsonLd(createBreadcrumbListSchema([
+      { name: 'Beranda', url: siteUrl },
+      { name: 'Daftar Kantin', url: new URL('/#tenant-discovery', siteUrl).toString() },
+      { name: tenant.nama_tenant, url: tenantUrl },
+    ]))
   : null;
 const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori?.trim() || 'Menu kantin'))];
 ---
@@ -107,6 +118,7 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
   bodyClass="tenant-guest min-h-screen"
 >
   {tenantSchemaJsonLd && <script type="application/ld+json" set:html={tenantSchemaJsonLd}></script>}
+  {tenantBreadcrumbJsonLd && <script type="application/ld+json" set:html={tenantBreadcrumbJsonLd}></script>}
   {!tenant ? (
     <main class:list={[
       'mx-auto max-w-3xl px-4 py-20 text-center',
@@ -127,6 +139,23 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
         student ? 'rounded-3xl bg-slate-900 sm:p-6 dark:bg-slate-950' : '',
       ]}
     >
+      <nav aria-label="Breadcrumb" class="text-sm text-blue-100/80">
+        <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <li>
+            <a class="hover:text-white hover:underline" href={student ? '/mahasiswa-dashboard' : '/'}>
+              {student ? 'Dashboard Mahasiswa' : 'Beranda'}
+            </a>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <a class="hover:text-white hover:underline" href={student ? '/mahasiswa-dashboard#dashboardTenantHeading' : '/#tenant-discovery'}>
+              {student ? 'Katalog Kantin' : 'Daftar Kantin'}
+            </a>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" class="font-semibold text-white">{tenant.nama_tenant}</li>
+        </ol>
+      </nav>
       <section class="tenant-menu-hero relative min-h-56 overflow-hidden rounded-3xl border border-white/10 bg-slate-900 p-5 text-white shadow-xl sm:min-h-56 sm:p-8 lg:min-h-64">
         {tenant.foto_url && (
           <img

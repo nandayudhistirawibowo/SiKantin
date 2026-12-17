@@ -12,6 +12,11 @@ interface RestaurantSchemaInput {
 	rating?: AggregateRatingInput | null;
 }
 
+interface BreadcrumbItem {
+	name: string;
+	url: string;
+}
+
 export function getValidAggregateRating(
 	rating?: AggregateRatingInput | null,
 ): { average: number; count: number } | null {
@@ -57,6 +62,19 @@ export function createRestaurantSchema(input: RestaurantSchemaInput): Record<str
 					},
 				}
 			: {}),
+	};
+}
+
+export function createBreadcrumbListSchema(items: BreadcrumbItem[]): Record<string, unknown> {
+	return {
+		'@context': 'https://schema.org',
+		'@type': 'BreadcrumbList',
+		itemListElement: items.map((item, index) => ({
+			'@type': 'ListItem',
+			position: index + 1,
+			name: item.name,
+			item: item.url,
+		})),
 	};
 }
 
