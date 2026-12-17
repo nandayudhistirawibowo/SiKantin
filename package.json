@@ -1,8 +1,14 @@
 {
-  "dependencies": {
-    "@astrojs/vercel": "^11.0.17"
+  "name": "sikantin",
+  "private": true,
+  "description": "SiKantin UYM — root delegator untuk panel Cloud UYM",
+  "scripts": {
+    "install:astro": "cd sikantin-astro && npm ci --no-audit --no-fund",
+    "build": "cd sikantin-astro && npm ci --no-audit --no-fund && npm run build",
+    "start": "cd sikantin-astro && node ./dist/server/entry.mjs",
+    "dev": "cd sikantin-astro && npm run dev"
   },
   "engines": {
-    "node": "22.x"
+    "node": ">=22"
   }
 }
