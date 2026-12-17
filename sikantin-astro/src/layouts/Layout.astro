@@ -33,6 +33,9 @@ const siteUrl = 'https://sikantin.cloud.uym.ac.id';
 const canonicalPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonicalUrl = new URL(canonicalPath, siteUrl).href;
 const socialImage = new URL(ogImage || logo.src, siteUrl).href;
+const supabaseConnectionUrl = new URL(
+	import.meta.env.PUBLIC_SUPABASE_URL?.trim() || 'https://zafuozcduvijohjnbycw.supabase.co',
+);
 const optimizedLogo = await getImage({ src: logo, width: 80, height: 80, format: 'webp' });
 ---
 
@@ -41,6 +44,8 @@ const optimizedLogo = await getImage({ src: logo, width: 80, height: 80, format:
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="preconnect" href={supabaseConnectionUrl.origin} crossorigin />
+		<link rel="dns-prefetch" href={`//${supabaseConnectionUrl.host}`} />
 		<meta name="theme-color" content={themeColor} />
 		<meta name="description" content={metaDescription} />
 		<meta name="keywords" content={keywords} />

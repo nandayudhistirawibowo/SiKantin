@@ -161,6 +161,9 @@ const menuCategories = [...new Set((menuItems ?? []).map((item) => item.kategori
           <img
             src={tenant.foto_url}
             alt={`Cover ${tenant.nama_tenant}`}
+            width="1280"
+            height="720"
+            fetchpriority="high"
             class="absolute inset-0 h-full w-full object-cover object-center"
             loading="eager"
           />
