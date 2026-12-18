@@ -2,7 +2,7 @@
 
 ### Overview — Apa itu SiKantin?
 
-https://github.com/user-attachments/assets/7fb4a9bd-3033-4429-b2fe-61719cd049ab
+https://github.com/user-attachments/assets/432d5bff-b219-4b7d-82be-65891b739920
 
 *Ringkasan produk: masalah kantin kampus, solusi SiKantin, 4 peran pengguna, dan arsitektur sistem.*
 
@@ -12,7 +12,7 @@ Panduan singkat per jenis pengguna — pilih peran Anda:
 
 #### 1. Pemilik Tenant
 
-https://github.com/user-attachments/assets/c1bec4b3-af4e-4250-a450-b20198695708
+https://github.com/user-attachments/assets/e8874463-4855-4e2a-a44f-838c683d36e0
 
 *Kelola kantin, terima pesanan, verifikasi pembayaran, chat pembeli, dan kelola menu.*
 
