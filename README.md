@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/c1bec4b3-af4e-4250-a450-b20198695708
 
 #### 2. Tamu (Tiket Tamu 5 Jam)
 
-https://github.com/user-attachments/assets/fa4828ab-2e89-46a7-a330-71352abcc5eb
+https://github.com/user-attachments/assets/c9436d8a-186a-47ca-b126-e8678e3c3aca
 
 *Pesan tanpa akun lewat tiket tamu yang berlaku 5 jam — auto-fill data, tracking realtime.*
 
