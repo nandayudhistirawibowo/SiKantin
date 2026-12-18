@@ -360,6 +360,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     return jsonResponse({ error: "Tenant tidak valid." }, 400);
   }
+  if (!isGuest && !nim) {
+    return jsonResponse({ error: "Sesi login tidak valid. Silakan login kembali." }, 401);
+  }
   if (!isGuest && !/^\d{6,20}$/.test(nim)) {
     return jsonResponse({ error: "NIM tidak valid." }, 400);
   }
@@ -466,18 +469,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   let authenticatedStudentId: string | null = null;
+  let guestNim: string | null = null;
   if (!isGuest) {
     const bearerToken = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "")?.[1];
+    let sessionUserId: string | null = null;
     if (bearerToken && bearerToken !== anonKey) {
-      const { data: { user }, error: userError } = await serviceClient.auth.getUser(bearerToken);
-      if (userError || !user) {
-        return jsonResponse({ error: "Sesi login tidak valid. Silakan login kembali." }, 401);
-      }
+      const { data: { user } } = await serviceClient.auth.getUser(bearerToken);
+      sessionUserId = user?.id ?? null;
+    }
 
+    if (sessionUserId) {
       const { data: authenticatedProfile, error: authenticatedProfileError } = await serviceClient
         .from("profiles")
         .select("id, nim, no_telepon, peran")
-        .eq("id", user.id)
+        .eq("id", sessionUserId)
         .maybeSingle();
       if (authenticatedProfileError) {
         return jsonResponse({ error: `Gagal memvalidasi profil mahasiswa: ${authenticatedProfileError.message}` }, 500);
@@ -495,8 +500,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
         if (profilePhone !== phone) {
           return jsonResponse({ error: "Nomor HP harus sesuai dengan Profil akun yang login." }, 400);
         }
-        authenticatedStudentId = user.id;
+        authenticatedStudentId = sessionUserId;
       }
+    }
+
+    if (!authenticatedStudentId) {
+      // Known limitation: Guest NIM flow trusts client-verified password (via validate-nim-password modal).
+      // A direct API call with nim but without password verification would bypass the UI gate.
+      // Improvement (HMAC proof token) planned for future hardening.
+      guestNim = nim;
     }
   }
 
@@ -644,7 +656,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     .insert({
       tenant_id: tenant.id,
       mahasiswa_id: authenticatedStudentId,
-      nim_guest: authenticatedStudentId || isGuest ? null : nim,
+      nim_guest: guestNim,
       tipe_pesanan: orderType,
       alamat_antar: orderType === "antar" ? deliveryAddress : null,
       waktu_diinginkan: desiredTime,
