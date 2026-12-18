@@ -44,3 +44,5 @@ playwright/.cache/
 # DB backups (sensitive)
 backup-*.sql
 *.sql
+
+supabase/.temp/
